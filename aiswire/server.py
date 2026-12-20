@@ -60,6 +60,12 @@ SLOW_CLOSE_S = 30.0            # a subscriber dropping messages this long is clo
 STATION_LIVE_S = 300.0         # /status: a station heard in the last 5 minutes is connected
 RATE_WINDOW_S = 3600           # /status: messages sent in the last 60 minutes
 CONNECTS_WINDOW_S = 3600.0     # connects_per_ip_per_hour's window
+PUBLIC_CACHE_S = 60.0          # /stations.json: read from the database at most once a minute
+SHIPS_WINDOW_S = 3600.0        # /stations.json: ships heard per station in the last hour (held in memory only)
+SHIPS_MAX = 20_000             # ships remembered per station
+ONLINE_S = 600                 # /stations.json: posted in the last 10 minutes = online
+OFFLINE_S = 86_400             # offline up to 24 hours; then offline for days; dead after 7 days
+DEAD_S = 7 * 86_400
 USAGE_MAX = 100_000            # key-hours kept through a long database outage (the newest)
 
 
@@ -279,6 +285,8 @@ class StreamServer:
         self.counts = {"feed_dropped": 0, "undecoded": 0, "connections": 0, "refused": 0, "slow_closed": 0,
                        "revoked_closed": 0, "session_closed": 0}
         self.stations: dict[str, float] = {}       # public name -> last sentence into the stream
+        self.heard: dict[str, OrderedDict[int, float]] = {}   # public name -> MMSI -> last heard (the last hour)
+        self._public: tuple[float, bytes] | None = None       # /stations.json's cached body
         self.rate = RateMeter()
         self._runner: web.AppRunner | None = None
         self._tasks: list[asyncio.Task] = []
@@ -442,6 +450,13 @@ class StreamServer:
             self.counts["undecoded"] += 1   # a fragment awaiting its next part, a bad line, or a type not decoded
             return
         out = self.cleaner.take(station, envelope, now)
+        mmsi = envelope["MetaData"].get("MMSI")
+        if mmsi is not None and not self.cleaner.excluded(mmsi):
+            ships = self.heard.setdefault(station, OrderedDict())
+            ships[mmsi] = now
+            ships.move_to_end(mmsi)
+            while len(ships) > SHIPS_MAX:
+                ships.popitem(last=False)
         if out is None:
             return
         self.rate.add(now)
@@ -526,6 +541,54 @@ class StreamServer:
                                  f"messages per hour {st['messages_per_hour']}, "
                                  f"subscribers connected {st['subscribers_connected']}\n")
 
+    def ships(self, now: float) -> dict[str, tuple[int, int]]:
+        """Per station: ships heard in the last hour, and how many of them no other station heard."""
+        for ships in self.heard.values():
+            while ships and now - next(iter(ships.values())) > SHIPS_WINDOW_S:
+                ships.popitem(last=False)
+        seen_by: dict[int, int] = {}
+        for ships in self.heard.values():
+            for m in ships:
+                seen_by[m] = seen_by.get(m, 0) + 1
+        return {name: (len(ships), sum(1 for m in ships if seen_by[m] == 1)) for name, ships in self.heard.items()}
+
+    async def public_stations(self) -> dict:
+        """The public list: every station with its stream on, its state, 7-day uptime and the last hour's ships."""
+        now = self.clock()
+        stations, offered = await asyncio.gather(self.db.stations_public(), self.db.hosts_offered())
+        ships = self.ships(now)
+        out = []
+        for st in stations:
+            if st.last_post_at is None:
+                state, uptime = "not_connected", None
+            else:
+                ago = now - st.last_post_at.timestamp()
+                state = ("online" if ago < ONLINE_S else "offline" if ago < OFFLINE_S
+                         else "offline_days" if ago < DEAD_S else "dead")
+                window = max(1.0, min(7 * 1440.0, (now - st.created_at.timestamp()) / 60))
+                uptime = round(min(100.0, 100 * st.minutes_7d / window), 1)
+            heard, only = ships.get(st.name, (0, 0))
+            out.append({"name": st.name, "area": st.area, "state": state,
+                        "last_heard": st.last_post_at.astimezone(timezone.utc).isoformat() if st.last_post_at else None,
+                        "uptime_7d": uptime, "messages_24h": st.messages_24h,
+                        "ships_last_hour": heard, "only_here_last_hour": only})
+        return {"stations": out, "hosts_offered": offered,
+                "as_of": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds")}
+
+    async def handle_stations_json(self, _request: web.Request) -> web.Response:
+        now = self.clock()
+        if self._public is None or now - self._public[0] >= PUBLIC_CACHE_S:
+            try:
+                body = json.dumps(await self.public_stations(), separators=(",", ":")).encode()
+            except Exception as exc:
+                log("db_failed", step="stations_public", error=type(exc).__name__)
+                if self._public is None:
+                    return web.json_response({"error": "unavailable"}, status=503)
+            else:
+                self._public = (now, body)
+        return web.Response(body=self._public[1], content_type="application/json",
+                            headers={"Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*"})
+
     def health_counts(self) -> dict:
         now = self.clock()
         return {"subscribers": len(self.hub.subscribers), "keys": len(self.hub.by_key),
@@ -547,6 +610,7 @@ class StreamServer:
         a.router.add_get(STREAM_PATH, self.handle_stream)
         a.router.add_post(STATION_PATH, self.intake.handle)
         a.router.add_get("/status", self.handle_status)
+        a.router.add_get("/stations.json", self.handle_stations_json)
         a.router.add_get("/health", self.handle_health)
         if self.admin is not None:
             a.add_routes(self.admin.routes())

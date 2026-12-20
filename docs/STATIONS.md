@@ -63,6 +63,44 @@ minute), and the list is re-read every 5 minutes anyway.
   (`public.station_minutes`), and the station's last post (`last_post_at`). Counted whether its stream is on or off;
   this is the station's usage, shown on `/admin` as minutes heard in the last 24 hours.
 - **Nothing else.** The sentences themselves are not recorded; they are decoded and sent, or dropped.
+- **In memory only:** for each station whose stream is on, the ships it heard in the last hour (their MMSIs and when),
+  for the public list below; never written, forgotten after an hour and on every restart. Government and Navy vessels
+  are never counted.
+
+## The public list
+
+`GET /stations.json` (and aiswire.com's coverage section) lists every station that is on and whose stream is on: its
+name is already public, in every message's `MetaData.Station`. Read from the database at most once a minute.
+
+| Field | Meaning |
+|---|---|
+| `name`, `area` | As entered on `/admin` |
+| `state` | `online` (posted in the last 10 minutes), `offline` (up to 24 hours), `offline_days` (up to 7 days), `dead` (longer), `not_connected` (never posted) |
+| `last_heard` | Its last post (UTC), or null |
+| `uptime_7d` | Percent of minutes with a good sentence over the last 7 days (or since it was added, if newer) |
+| `messages_24h` | Good sentences in the last 24 hours |
+| `ships_last_hour` | Ships it heard in the last hour |
+| `only_here_last_hour` | Of those, ships no other station heard: what this station adds |
+
+Beside them, `hosts_offered`: how many waitlist answers said they could host a station (a count, nothing else).
+No location beyond the area a host agreed to, and never a host's name or contact.
+
+## The host standard
+
+What a station should reach before its stream is turned on, measured on the public list over 7 days. These are the
+bar for a host's free access, not a promise the service makes; the host agreement (waiting on counsel) is the binding
+text.
+
+| Measure | Minimum |
+|---|---|
+| Uptime (`uptime_7d`) | 90% |
+| Ships heard | 10 in a typical hour |
+| Delay | AIS-catcher's `interval` 15 seconds or less (the line above uses 15) |
+| Downsampling | None: every sentence it hears, as AIS-catcher's HTTP output sends them |
+| Its own receiver | A radio the host runs; never data relayed from another network or service |
+
+A station below the bar for a week is told, then its stream turned off until it is back; its host keeps the stream
+free for as long as the station is on watch.
 
 ## Its two switches
 

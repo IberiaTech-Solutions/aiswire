@@ -75,6 +75,10 @@ class Cleaner:
         while len(cache) > cap:
             cache.popitem(last=False)
 
+    def excluded(self, mmsi) -> bool:
+        """True for a vessel the rules leave out (by MMSI block or by a declared ship type learned so far)."""
+        return excluded_mmsi(mmsi) or self._statics.get(mmsi) in EXCLUDED_SHIP_TYPES
+
     def position(self, envelope: dict) -> tuple[float | None, float | None]:
         """Where a message is, for the box filters: its MetaData position, else the last one heard for its MMSI."""
         meta = envelope.get("MetaData") or {}

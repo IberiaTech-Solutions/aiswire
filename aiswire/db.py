@@ -73,6 +73,17 @@ class StationListing:
 
 
 @dataclass(frozen=True)
+class PublicStation:
+    """A station on the public list (aiswire.com): active with its stream on, so its name is already public."""
+    name: str
+    area: str
+    created_at: datetime
+    last_post_at: datetime | None
+    minutes_7d: int       # minutes in the last 7 days with at least one good sentence
+    messages_24h: int
+
+
+@dataclass(frozen=True)
 class WaitlistRow:
     email: str
     port: str
@@ -112,6 +123,9 @@ class Database(Protocol):
     async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
     async def waitlist(self) -> list[WaitlistRow]: ...
+    # The public list.
+    async def stations_public(self) -> list[PublicStation]: ...
+    async def hosts_offered(self) -> int: ...   # waitlist answers that said they could host a station
     async def close(self) -> None: ...
 
 
@@ -288,6 +302,21 @@ class PgDatabase:
             "select email, port, plan, can_host, created_at from public.waitlist order by created_at desc")
         return [WaitlistRow(email=r["email"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
                             created_at=r["created_at"]) for r in rows]
+
+    async def stations_public(self) -> list[PublicStation]:
+        rows = await self._p().fetch(
+            "select s.name, s.area, s.created_at, s.last_post_at, "
+            "count(m.minute) filter (where m.messages > 0 and m.minute >= now() - interval '7 days')::bigint as n7, "
+            "coalesce(sum(m.messages) filter (where m.minute >= now() - interval '24 hours'), 0)::bigint as m24 "
+            "from public.stations s left join public.station_minutes m "
+            "on m.station_id = s.id and m.minute >= now() - interval '7 days' "
+            "where s.active and s.stream_on group by s.id order by s.created_at")
+        return [PublicStation(name=r["name"], area=r["area"], created_at=r["created_at"],
+                              last_post_at=r["last_post_at"], minutes_7d=int(r["n7"]), messages_24h=int(r["m24"]))
+                for r in rows]
+
+    async def hosts_offered(self) -> int:
+        return int(await self._p().fetchval("select count(*) from public.waitlist where can_host"))
 
     async def close(self) -> None:
         if self._pool is not None:

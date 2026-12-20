@@ -11,7 +11,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (DuplicateName, KeyListing, KeyRow, NewKey, StationListing, StationRow, WaitlistRow, utc)
+from aiswire.db import (DuplicateName, KeyListing, KeyRow, NewKey, PublicStation, StationListing, StationRow,
+                        WaitlistRow, utc)
 
 
 def now() -> datetime:
@@ -177,6 +178,23 @@ class MemoryDatabase:
     async def waitlist(self) -> list[WaitlistRow]:
         self._call("waitlist")
         return sorted(self.waitlist_, key=lambda r: r.created_at, reverse=True)
+
+    async def stations_public(self) -> list[PublicStation]:
+        self._call("stations_public")
+        t = now()
+        out = []
+        for s in sorted(self.stations_.values(), key=lambda s: s.created_at):
+            if not (s.active and s.stream_on):
+                continue
+            n7 = sum(1 for (sid, m), n in self.minutes.items() if sid == s.id and n > 0 and m >= t - timedelta(days=7))
+            m24 = sum(n for (sid, m), n in self.minutes.items() if sid == s.id and m >= t - timedelta(hours=24))
+            out.append(PublicStation(name=s.name, area=s.area, created_at=s.created_at, last_post_at=s.last_post_at,
+                                     minutes_7d=n7, messages_24h=m24))
+        return out
+
+    async def hosts_offered(self) -> int:
+        self._call("hosts_offered")
+        return sum(1 for r in self.waitlist_ if r.can_host)
 
     async def close(self) -> None:
         self.closed = True

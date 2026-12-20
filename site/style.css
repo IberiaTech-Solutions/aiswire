@@ -157,6 +157,17 @@ pre mark { background: var(--accent-wash); color: var(--ink); border-radius: 4px
 .photos figcaption { font-size: 13px; color: var(--quiet); margin-top: 6px; }
 .station-copy p { color: var(--quiet); }
 
+/* The station list */
+.stations-card { margin-top: 16px; }
+.stations th .area { display: block; font-weight: 400; font-size: 14px; color: var(--quiet); }
+.stations td.num { font-family: var(--mono); color: var(--ink); }
+.stations td:last-child { background: none; }
+.stations thead th:last-child { color: var(--quiet); }
+.state { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); white-space: nowrap; }
+.state-dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--quiet); flex: none; }
+.state.online .state-dot { background: var(--add); border-color: var(--add); }
+.state.offline .state-dot, .state.offline_days .state-dot, .state.dead .state-dot { border-color: var(--del); }
+
 /* Comparison */
 .table-card { border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; background: var(--panel); }
 table { width: 100%; border-collapse: collapse; min-width: 560px; }
@@ -212,6 +223,13 @@ footer a { color: var(--quiet); }
   .closing { padding: 40px 20px; }
   .map-wide { display: none; } .map-phone { display: block; }
   table { min-width: 0; font-size: 14px; } th, td { padding: 12px 10px; } tbody th { width: 34%; }
+  .stations { min-width: 0; }
+  .stations thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .stations tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .stations tbody tr:last-child { border-bottom: 0; }
+  .stations th, .stations td { padding: 0; border: 0; width: auto; }
+  .stations td[data-label] { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 14px; }
+  .stations td[data-label]::before { content: attr(data-label); font-family: var(--sans); color: var(--quiet); }
 }
 /* Pages and the key form */
 .page { padding: 64px 0 0; }

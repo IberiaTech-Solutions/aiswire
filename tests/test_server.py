@@ -112,6 +112,44 @@ class ServerTests(unittest.TestCase):
         t[0] += 3600
         self.assertEqual(s.status()["messages_per_hour"], 0, "an hour on")
 
+    def test_public_stations(self):
+        t = [1_800_000_000.0]
+        db = MemoryDatabase()
+        s = srv.StreamServer(db, clock=lambda: t[0])
+        from datetime import datetime, timedelta, timezone
+        from aiswire.keys import key_hash
+
+        async def setup():
+            a = await db.station_add("Harbor One", "Charleston Harbor", key_hash("st_a"))
+            b = await db.station_add("Harbor Two", "Savannah", key_hash("st_b"))
+            await db.station_add("Quiet", "", key_hash("st_c"))   # stream off: never listed
+            await db.station_set(a, stream_on=True)
+            await db.station_set(b, stream_on=True)
+            db.stations_[a].created_at = datetime.fromtimestamp(t[0], timezone.utc) - timedelta(days=30)
+            db.stations_[a].last_post_at = datetime.fromtimestamp(t[0] - 60, timezone.utc)
+            await db.waitlist_insert("host@example.org", "Savannah", "personal", True)
+            await db.waitlist_insert("user@example.org", "Savannah", "personal", False)
+        asyncio.run(setup())
+        for mmsi in (367000001, 367000002):
+            [line] = sentences(class_a(mmsi, 32.75, -79.86, 54, 1720, 170, 0))
+            s.take("Harbor One", line, None, t[0])
+        [line] = sentences(class_a(367000002, 32.75, -79.86, 54, 1720, 170, 0))
+        s.take("Harbor Two", line, None, t[0])
+        [line] = sentences(class_a(366900001, 32.75, -79.86, 54, 1720, 170, 0))   # US federal block: left out
+        s.take("Harbor One", line, None, t[0])
+        got = asyncio.run(s.public_stations())
+        self.assertEqual(got["hosts_offered"], 1)
+        one, two = got["stations"]
+        self.assertEqual((one["name"], one["state"], one["ships_last_hour"], one["only_here_last_hour"]),
+                         ("Harbor One", "online", 2, 1), "a government vessel is never counted")
+        self.assertEqual(one["uptime_7d"], 0.0, "no minutes recorded yet")
+        self.assertEqual((two["state"], two["uptime_7d"], two["last_heard"]), ("not_connected", None, None))
+        self.assertEqual(len(got["stations"]), 2, "a station with its stream off is not listed")
+        t[0] += srv.SHIPS_WINDOW_S + 1
+        self.assertEqual(s.ships(t[0]), {"Harbor One": (0, 0), "Harbor Two": (0, 0)}, "an hour on, forgotten")
+        t[0] += srv.DEAD_S
+        self.assertEqual(asyncio.run(s.public_stations())["stations"][0]["state"], "dead")
+
     def test_connects_per_address_per_hour(self):
         c = srv.ConnectLimiter()
         t = 1_000.0

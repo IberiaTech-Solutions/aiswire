@@ -54,6 +54,16 @@ Vercel function that checks the four answers and inserts them into AISWire's `wa
 (insert only, RLS); the project URL and key are Vercel environment variables. fiveblasts.com/stream posts to the same
 endpoint, so both doors land in this one table and Five Blasts keeps no copy.
 
+**The public station list (Dec 20, 2026; Luis chose "Real hosts-offered count", and AISHub's station list,
+host bar and credit line as ideas to build).** `GET /stations.json`, cached a minute, lists every station that is on
+with its stream on (its name already public in `MetaData.Station`): state in five tiers, 7-day uptime from
+`station_minutes`, the last hour's ships and the ships only it heard (held in memory, never written, government and
+Navy never counted), and `hosts_offered`, the waitlist's can-host count. aiswire.com shows it under the map, and the
+map's word for each station comes from it. No count is ever typed: "pending" stations are shown only as the real
+number of hosts who offered. The host standard (90% uptime, 10 ships an hour, 15 s interval, no downsampling, the
+host's own receiver) is in docs/STATIONS.md; the terms, with the credit line "Data: AISWire hosts" and no relaying
+of the feed, are a draft for counsel (docs/TERMS-DRAFT.md), not in force.
+
 **Hosts choose per product.** A station sends to AISWire only under AISWire's own host agreement, accepted for AISWire
 alone; signing up to host for Five Blasts is not consent for AISWire, nor the other way. aiswire.com takes hosting
 interest on its own key form, never through fiveblasts.com. The agreement waits on counsel, and no host's station feeds

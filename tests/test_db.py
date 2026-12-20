@@ -83,6 +83,13 @@ class Contract:
         self.assertEqual((s.minutes_24h, s.messages_24h), (2, 6))
         self.assertEqual(s.last_post_at, t2, "last_post_at never moves back")
         self.assertFalse(await self.db.station_set("00000000-0000-4000-8000-000000000000", active=True))
+        self.assertEqual(await self.db.stations_public(), [], "a turned-off station is not on the public list")
+        await self.db.station_set(sid, active=True)
+        await self.db.station_add("Station Two", "", token_hash("st_test_two"))   # stream off: not listed
+        await self.db.station_minutes_add([(sid, m - timedelta(days=8), 5)], {})   # outside the 7 days
+        [p] = await self.db.stations_public()
+        self.assertEqual((p.name, p.area, p.minutes_7d, p.messages_24h, p.last_post_at),
+                         ("Station One", "Charleston Harbor", 2, 6, t2))
 
     async def test_waitlist(self):
         self.assertTrue(await self.waitlist_insert("first@example.org", "Charleston", "personal", True))
@@ -92,6 +99,7 @@ class Contract:
         rows = await self.db.waitlist()
         self.assertEqual([r.email for r in rows], ["second@example.org", "first@example.org"], "newest first")
         self.assertEqual((rows[1].port, rows[1].plan, rows[1].can_host), ("Charleston", "personal", True))
+        self.assertEqual(await self.db.hosts_offered(), 1, "only the answers that said they could host")
 
 
 class MemoryContract(Contract, unittest.IsolatedAsyncioTestCase):
