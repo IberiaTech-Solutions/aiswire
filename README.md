@@ -1,19 +1,65 @@
-# AISStream is shutting down. Here are your options.
+# AISWire
+
+**The drop-in replacement for AISStream's websocket. Change one URL.**
 
 AISStream closes on December 31, 2026, after four years as a free global AIS
-websocket. A lot of projects, mine included, built on it. This page is a plain
-list of what you can switch to, written by someone who had to answer the same
-question. I run Five Blasts, a harbor app that logs ship movements in nine
-harbors, and it ran on AISStream too.
+websocket. AISWire speaks its protocol: the same subscription message, the
+same message JSON, the same message types. Your client keeps its parser. You
+change the address and the key, and that's the switch. One field is added:
+`MetaData.Station`, the station that heard the message.
+
+```diff
+- wss://stream.aisstream.io/v0/stream
++ wss://aiswire.fly.dev/v0/stream
+```
+
+## Where it stands
+
+- **Coverage:** Charleston, South Carolina, from our own station. More US
+  harbors as hosts put stations up. It is not a global feed, and this page
+  won't pretend it is. If your port isn't covered yet, the options at the
+  bottom of this page are what else there is.
+- **Keys:** free during early access, handed out by hand. Ask at
+  fiveblasts.com/stream and tell me which port you need.
+- **Dates:** early access starts as soon as the server is deployed. The
+  stream opens to everyone on December 23, 2026. Pricing is decided on
+  January 31, 2027, and everyone on the list hears it first. Nothing is for
+  sale until then.
+
+## Clean by rule
+
+A message heard by two stations is sent once. Government and Navy vessels
+are left out, by a rule anyone can read: docs/SUPPRESSION.md. Everything that
+differs from AISStream, and the limits on a key: docs/PROTOCOL.md.
+
+## Host a station
+
+If you already run an AIS station, or you would put one up in a US port, that
+is how AISWire grows. Hosts get the stream and Five Blasts Pro free while
+their station is on watch.
+
+Host signup: fiveblasts.com/stations
+
+## The code
+
+The server is this repo, under the AGPL-3.0 licence (LICENSE): the stream,
+the intake stations post to, and the rules above, with their tests.
+
+## Other options
+
+If AISWire doesn't cover your port yet, here is what else you can switch to,
+written by someone who had to answer the same question. I run Five Blasts, a
+harbor app that logs ship movements in nine harbors, and it ran on AISStream
+too.
 
 Prices and terms below are as of December 19, 2026. Check each service's own
 page before you count on any of it.
 
-## Services in the same format
+### Services in the same format
 
-**Open Waters AIS.** The closest thing to a drop in replacement. Same message
-format as AISStream, so most projects switch by changing the URL and the key.
-Free for personal use. Paid plans run 14, 24 and 49 dollars a month, and paid
+**Open Waters AIS.** A drop in replacement with a far wider network than
+AISWire's today. Same message format as AISStream, so most projects switch
+by changing the URL and the key. Free for personal use. Paid plans run 14, 24 and 49 dollars a month, and paid
 plans allow commercial use. Contributors share their receptions under CC0 and
 the combined database under ODbL. One honest caveat: part of its network today
 is relayed from AISHub and from AISStream itself, so its coverage in some
@@ -31,7 +77,7 @@ this is a real answer. It is the one Five Blasts uses now.
 **aprs.fi.** Free for free apps. Paid apps negotiate. Worth a look if your
 project is a hobby project.
 
-## Other live streams
+### Other live streams
 
 **Pelyr.** A live websocket stream, an HTTPS API and an MCP server, run from
 Austria. It uses its own message format, so switching means rewriting your
@@ -45,7 +91,7 @@ subscription, priced on request by area and traffic. Its terms grant the right
 to view the data; copies, distribution and use in online services need a
 separate licence.
 
-## Paid APIs
+### Paid APIs
 
 **VesselFinder.** 175 to 1,470 euros a month in credits. Its terms bar
 redistribution and bar building a competing service on its data.
@@ -58,7 +104,7 @@ facing app, so it fits internal tools better than products.
 **Kpler, which owns MarineTraffic.** No public price. Everything by contract.
 Real coverage, real money.
 
-## Receive it yourself
+### Receive it yourself
 
 The cheapest long term answer is a receiver of your own. A software defined
 radio or a dedicated AIS receiver, a small computer, and an antenna will hear
@@ -67,38 +113,15 @@ yours because you received it. AIS Catcher is the open source software most
 people run. This is work, not a signup, and it only covers where you live. It
 is also how every network on this page got its data in the first place.
 
-## If you do not need it live
+### If you do not need it live
 
 NOAA publishes United States AIS through MarineCadastre, free under CC0, about
 two months behind. Useless for a live map. Fine for research and history.
 
-## What I am testing
-
-I am testing whether a small stream of United States ports, heard by stations
-our hosts run themselves, is worth building. Same format as AISStream. Clean
-by rule, with government vessels left out and each message tagged with the
-station that heard it. Nothing is for sale and nothing is built. There is a
-waitlist at fiveblasts.com/stream. Tell me which port you need. I decide on
-January 31, 2027, and everyone on the list hears the answer either way.
-
-If you already run a station, or you would put one up in a US port, the
-waitlist asks about that too. Hosts would get the stream and Five Blasts Pro
-free while their station is on watch.
-
-Host signup: fiveblasts.com/stations
-
-## The code in this repo
-
-The stream server lives here, beside this guide, under the AGPL-3.0 licence
-(LICENSE). It speaks AISStream's protocol, with one added field naming the
-station that heard each message. The protocol and how it differs from
-AISStream: docs/PROTOCOL.md. Which vessels are left out, and why:
-docs/SUPPRESSION.md.
-
 ## Who wrote this
 
-Luis Lozoya. I build Five Blasts (fiveblasts.com) and I am based in
-Charleston, South Carolina. If I got something on this page wrong, open an
+Luis Lozoya. I build Five Blasts (fiveblasts.com) and AISWire, and I am based
+in Charleston, South Carolina. If I got something on this page wrong, open an
 issue and I will fix it.
 
 ## Sources
