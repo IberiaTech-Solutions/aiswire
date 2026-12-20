@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AISWire: the drop-in replacement for AISStream's websocket</title>
+<meta name="description" content="AISStream closes on December 31, 2026. AISWire speaks its protocol: change one URL. AIS from US harbor stations, open source.">
+<style>
+  :root { color-scheme: dark; --bg: #07101c; --ink: #e8ecf3; --quiet: #8f9aab; --line: rgba(255,255,255,.1); --accent: #5fb4d6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 72px 20px 96px; }
+  h1 { font-size: 15px; letter-spacing: .18em; text-transform: uppercase; color: var(--quiet); margin: 0 0 24px; font-weight: 600; }
+  .claim { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin: 0 0 20px; font-weight: 700; }
+  p { margin: 0 0 16px; }
+  .quiet { color: var(--quiet); }
+  pre, code, .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-size: 14px; line-height: 1.7; margin: 24px 0 40px; }
+  .del { color: #d9898c; } .add { color: #7fd1a8; }
+  h2 { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--quiet); font-weight: 600; margin: 48px 0 12px; }
+  .figures { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .figures div { padding: 16px 12px 16px 0; }
+  .num { font-size: 28px; display: block; min-height: 1.3em; }
+  .label { font-size: 13px; color: var(--quiet); }
+  ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+  li { border-bottom: 1px solid var(--line); padding: 14px 0; }
+  a { color: var(--accent); text-underline-offset: 4px; }
+  footer { margin-top: 64px; font-size: 13px; color: var(--quiet); }
+  @media (max-width: 480px) { .num { font-size: 22px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>AISWire</h1>
+  <p class="claim">The drop-in replacement for AISStream's websocket. Change one URL.</p>
+  <p>AISStream closes on December 31, 2026. AISWire speaks its protocol: the same subscription message, the same
+    message JSON, the same message types. You change the address and the key. One field is added,
+    <code>MetaData.Station</code>, the station that heard the message.</p>
+  <pre><span class="del">- wss://stream.aisstream.io/v0/stream</span>
+<span class="add">+ wss://aiswire.fly.dev/v0/stream</span></pre>
+
+  <h2>Right now</h2>
+  <div class="figures" aria-live="polite">
+    <div><span class="num" id="stations">&nbsp;</span><span class="label">stations connected</span></div>
+    <div><span class="num" id="messages">&nbsp;</span><span class="label">messages in the last hour</span></div>
+    <div><span class="num" id="subscribers">&nbsp;</span><span class="label">subscribers connected</span></div>
+  </div>
+  <p class="quiet" id="status-note" style="margin-top:12px">Read from the server's own <a href="/status">/status</a>.
+    Coverage: Charleston, South Carolina, from our own station. More US harbors as hosts put stations up.</p>
+
+  <h2>Where to go</h2>
+  <ul>
+    <li><a href="https://github.com/IberiaTech-Solutions/aiswire">The code and the guide</a>: the server, open
+      source under AGPL-3.0, and every other option to AISStream, compared.</li>
+    <li><a href="https://www.fiveblasts.com/stream">Ask for a key</a>: free during early access, by hand. Tell us
+      which port you need.</li>
+    <li><a href="https://www.fiveblasts.com/stations">Host a station</a>: an AIS receiver near the water is how
+      AISWire grows.</li>
+  </ul>
+
+  <footer>Opens to everyone on December 23, 2026. Not for navigation.</footer>
+</main>
+<script>
+  // The server's one line: "stations connected N, messages per hour N, subscribers connected N".
+  async function read() {
+    try {
+      const r = await fetch("/status", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      const line = await r.text();
+      const get = (k) => { const m = line.match(new RegExp(k + "\\s+(\\d+)")); return m ? Number(m[1]).toLocaleString("en-US") : "?"; };
+      document.getElementById("stations").textContent = get("stations connected");
+      document.getElementById("messages").textContent = get("messages per hour");
+      document.getElementById("subscribers").textContent = get("subscribers connected");
+    } catch (e) {
+      for (const id of ["stations", "messages", "subscribers"]) document.getElementById(id).textContent = "–";
+    }
+  }
+  read();
+  setInterval(read, 30000);
+</script>
+</body>
+</html>
