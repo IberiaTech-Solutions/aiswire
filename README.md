@@ -87,6 +87,14 @@ free while their station is on watch.
 
 Host signup: fiveblasts.com/stations
 
+## The code in this repo
+
+The stream server lives here, beside this guide, under the AGPL-3.0 licence
+(LICENSE). It speaks AISStream's protocol, with one added field naming the
+station that heard each message. The protocol and how it differs from
+AISStream: docs/PROTOCOL.md. Which vessels are left out, and why:
+docs/SUPPRESSION.md.
+
 ## Who wrote this
 
 Luis Lozoya. I build Five Blasts (fiveblasts.com) and I am based in
