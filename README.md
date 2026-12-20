@@ -31,6 +31,15 @@ this is a real answer. It is the one Five Blasts uses now.
 **aprs.fi.** Free for free apps. Paid apps negotiate. Worth a look if your
 project is a hobby project.
 
+## Other live streams
+
+**Pelyr.** A live websocket stream, an HTTPS API and an MCP server, run from
+Austria. It uses its own message format, so switching means rewriting your
+parser. The free tier is for non-commercial use; paid tiers allow commercial
+use and are priced at checkout. Its terms bar passing the raw data on to
+anyone. Its sources page names government feeds in Finland and Norway and its
+own community stations, and no source in the United States.
+
 ## Paid APIs
 
 **VesselFinder.** 175 to 1,470 euros a month in credits. Its terms bar
@@ -83,6 +92,7 @@ issue and I will fix it.
 - Open Waters AIS: https://openwaters.io/ais/pricing/ and https://openwaters.io/ais/faq/license/
 - AISHub: https://www.aishub.net/terms
 - aprs.fi: https://aprs.fi/page/api
+- Pelyr: https://pelyr.com/pricing/, https://pelyr.com/pelyr-data-license and https://pelyr.com/sources
 - VesselFinder: https://www.vesselfinder.com/vessel-positions-api and https://www.vesselfinder.com/terms
 - Datalastic: https://datalastic.com/pricing/ and https://datalastic.com/terms-of-services/
 - Data Docked: https://datadocked.com/pricing
