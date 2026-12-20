@@ -37,8 +37,13 @@ project is a hobby project.
 Austria. It uses its own message format, so switching means rewriting your
 parser. The free tier is for non-commercial use; paid tiers allow commercial
 use and are priced at checkout. Its terms bar passing the raw data on to
-anyone. Its sources page names government feeds in Finland and Norway and its
-own community stations, and no source in the United States.
+anyone. Its sources page names government feeds in Finland and Norway, plus
+community stations without saying where they are.
+
+**VT Explorer.** Raw NMEA feeds over TCP or UDP and a live API, by
+subscription, priced on request by area and traffic. Its terms grant the right
+to view the data; copies, distribution and use in online services need a
+separate licence.
 
 ## Paid APIs
 
@@ -93,6 +98,7 @@ issue and I will fix it.
 - AISHub: https://www.aishub.net/terms
 - aprs.fi: https://aprs.fi/page/api
 - Pelyr: https://pelyr.com/pricing/, https://pelyr.com/pelyr-data-license and https://pelyr.com/sources
+- VT Explorer: https://vtexplorer.com/ais-data-en and https://vtexplorer.com/terms-of-use-en
 - VesselFinder: https://www.vesselfinder.com/vessel-positions-api and https://www.vesselfinder.com/terms
 - Datalastic: https://datalastic.com/pricing/ and https://datalastic.com/terms-of-services/
 - Data Docked: https://datadocked.com/pricing
