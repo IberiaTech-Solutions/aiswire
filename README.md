@@ -85,6 +85,8 @@ If you already run a station, or you would put one up in a US port, the
 waitlist asks about that too. Hosts would get the stream and Five Blasts Pro
 free while their station is on watch.
 
+Host signup: fiveblasts.com/stations
+
 ## Who wrote this
 
 Luis Lozoya. I build Five Blasts (fiveblasts.com) and I am based in
