@@ -1,0 +1,3 @@
+# The tests: an AISStream-style client (AISStream's own examples use websockets).
+-r requirements.txt
+websockets>=13

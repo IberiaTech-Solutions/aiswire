@@ -1,0 +1,47 @@
+# aiswire secret scan (gitleaks). Run: python scripts/secret_scan.py (also part of the test suite).
+# The default gitleaks rules, plus Supabase key shapes. No allowances for any key: none belongs in this repo.
+
+title = "aiswire secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret key"
+regex = '''sb_secret_[A-Za-z0-9_-]{16,}'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "supabase-publishable-key"
+description = "Supabase publishable key (low privilege, but it belongs in Fly secrets, not in this repo)"
+regex = '''sb_publishable_[A-Za-z0-9_-]{16,}'''
+keywords = ["sb_publishable_"]
+
+[[rules]]
+id = "supabase-access-token"
+description = "Supabase personal access token"
+regex = '''sbp_[A-Za-z0-9]{40}'''
+keywords = ["sbp_"]
+
+[[rules]]
+id = "jwt"
+description = "A JSON Web Token (Supabase legacy anon and service_role keys are JWTs)"
+regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'''
+keywords = ["eyJ"]
+
+[[rules]]
+id = "fly-token"
+description = "Fly.io access token"
+regex = '''(FlyV1 fm[12]_[A-Za-z0-9+/=_,-]{20,}|fo1_[A-Za-z0-9_-]{20,})'''
+keywords = ["FlyV1", "fo1_"]
+
+# Directory scans: skip local environments and caches (never committed: .gitignore).
+[[allowlists]]
+description = "Local environments and caches (directory scans)"
+paths = [
+  '''(^|/)\.venv/''',
+  '''(^|/)venv/''',
+  '''(^|/)__pycache__/''',
+  '''^\.git/''',
+]

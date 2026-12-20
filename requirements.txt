@@ -1,0 +1,2 @@
+# The server's one dependency.
+aiohttp>=3.11,<4

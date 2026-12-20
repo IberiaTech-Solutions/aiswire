@@ -1,0 +1,29 @@
+# Secrets and local config never enter this public repo: they live in environment variables and Fly secrets.
+.env
+.env.*
+*.local
+*.local.*
+local/
+config.local*
+.secrets/
+secrets.env
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Fly and editors
+.fly/
+.DS_Store
+.idea/
+.vscode/
+
+# Scan reports
+gitleaks-report*.json

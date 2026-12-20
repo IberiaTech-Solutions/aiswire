@@ -1,0 +1,47 @@
+# The stream server on Fly (docs/DEPLOY.md). One machine, always on.
+# Secrets, never in this file: STREAM_FEED_SECRET, STREAM_DB_URL, STREAM_DB_KEY (fly secrets set).
+#
+# Two listeners: the public websocket, /status and /health on 8080, behind Fly's proxy with TLS
+# (wss://<app>.fly.dev/v0/stream); the intake's feed on 8081, bound on :: for Fly's private network only
+# (http://<app>.internal:8081/internal/feed). 8081 is deliberately in no [[services]] or [http_service] block, so
+# Fly's proxy never exposes it; the feed's shared secret guards it on the private network.
+app = "fiveblasts-stream"
+primary_region = "iad"
+kill_signal = "SIGTERM"
+kill_timeout = 15
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  INTERNAL_PORT = "8081"
+  INTERNAL_HOST = "::"
+
+# Websockets ride the HTTP service (Fly's proxy upgrades them). Never auto-stopped: a subscriber's socket is
+# long-lived and the feed arrives on the private port, which the proxy doesn't see (deploy with --ha=false).
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[restart]]
+  policy = "always"
+  retries = 10

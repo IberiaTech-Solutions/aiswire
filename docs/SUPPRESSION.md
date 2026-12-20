@@ -1,0 +1,60 @@
+# What the stream leaves out, and why
+
+Every message goes through the same rules before any subscriber sees it, whatever key the subscriber holds. The
+rules live in [`aiswire/rules.py`](../aiswire/rules.py). This page states them in words, and
+`tests/test_docs.py` fails the build if this table and the code ever disagree.
+
+## The rule, as the code applies it
+
+| Rule | Values |
+|---|---|
+| Excluded MMSI prefixes (nine-digit MMSIs) | `3669`, `111` |
+| Excluded ship types | `35`, `55` |
+| Dedupe window | `30` seconds |
+
+## Government and Navy vessels
+
+A message is left out when either of these is true:
+
+1. **Its MMSI is in an excluded block.** The MMSI has nine digits and starts with:
+   - `3669`: the block the United States assigns to federal government vessels;
+   - `111`: search and rescue aircraft (ITU-R M.585).
+
+   An MMSI that starts `366` but not `3669` is a normal US vessel and is sent.
+2. **Its ship's declared type is excluded.** AIS static messages declare a ship type (ITU-R M.1371):
+   - `35`: military operations;
+   - `55`: law enforcement.
+
+   The type is read from `ShipStaticData.Type` (Class A), from `StaticDataReport` part B's `ShipType` when part B
+   is valid (Class B), and from `ExtendedClassBPositionReport.Type`. It is learned from any station: a ship declared
+   military in a static message heard by one station is left out of every station's messages.
+
+**Before a ship's type is known**, that is, before any station has heard a static message from her, her messages
+are sent (unless her MMSI is in an excluded block). Static messages come every six minutes from a Class A ship, so
+a military or law enforcement vessel that declares its type can appear for up to a few minutes after the server
+starts or after she comes into range, until her first static message is heard. From then on nothing more of hers is
+sent, the static message that declared it included.
+
+**A later declaration wins.** If a later static message from the same MMSI declares another type, her messages are
+sent again. The server remembers up to 200,000 ships' types; the least recently declared are forgotten first.
+
+Vessels that turn their AIS off, or never declare one of these types, are not detected by this rule. It is a rule
+applied to what is broadcast, not a promise about every government vessel.
+
+## One transmission, sent once
+
+Two stations near each other often hear the same transmission. The stream sends it once.
+
+A copy is the same transmission when it has the same MMSI, the same message type and exactly the same message body
+(`Message`), and arrives within 30 seconds of the previous copy of it. A single station is never deduplicated
+against itself: a moored ship can send the very same report every few seconds, and each one is real. So for each
+transmission the server counts the copies each station heard, and sends one only when a station has heard more
+copies than have been sent. Two stations that each hear the same three reports send three, not six, and not one.
+
+The copy sent is the first one to arrive, tagged with the station that heard it.
+
+## The station tag
+
+Every message sent carries one added field, `MetaData.Station`: the public name of the station that heard it (for a
+deduplicated transmission, the first station whose copy arrived). Nothing else in AISStream's envelope is changed.
+See [PROTOCOL.md](PROTOCOL.md).

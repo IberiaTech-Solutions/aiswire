@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The hub and the server's parts without sockets: connection limits per key and per address, a slow subscriber never
+holding back a fast one, the feed's item shape, the decoders per station, and /status's counts."""
+from __future__ import annotations
+
+import asyncio
+import unittest
+
+from aiswire import server as srv
+from aiswire.keys import KeyRecord
+from aiswire.protocol import ERR_TOO_MANY, ERR_TOO_MANY_IP, Subscription
+from tests.encoder import class_a, sentences, static_5
+
+WORLD = ((-90, 90, -180, 180),)
+
+
+def position(mmsi: int) -> dict:
+    return {"MessageType": "PositionReport", "MetaData": {"MMSI": mmsi, "latitude": 32.78, "longitude": -79.92},
+            "Message": {"PositionReport": {"UserID": mmsi}}}
+
+
+class FakeWS:
+    def __init__(self, stall: bool = False):
+        self.got: list[str] = []
+        self.stall = stall
+        self._never = asyncio.Event()
+
+    async def send_str(self, text):
+        if self.stall:
+            await self._never.wait()
+        self.got.append(text)
+
+
+class NoStore:
+    async def lookup(self, h):
+        return None
+
+    async def seen(self, h):
+        pass
+
+
+class HubTests(unittest.IsolatedAsyncioTestCase):
+    def sub(self, key: KeyRecord, peer: str, ws=None) -> srv.Subscriber:
+        return srv.Subscriber(ws=ws, sub=Subscription("k", WORLD), key=key, key_hash="h", peer=peer)
+
+    async def test_limits_per_key_and_per_address(self):
+        hub = srv.Hub()
+        one = KeyRecord("one", max_connections=1)
+        s1, s2 = self.sub(one, "198.51.100.1"), self.sub(one, "198.51.100.2")
+        self.assertIsNone(hub.admit(s1))
+        self.assertEqual(hub.admit(s2), ERR_TOO_MANY)
+        hub.remove(s1)
+        self.assertIsNone(hub.admit(s2))
+        self.assertEqual(hub.by_key["one"], {s2})
+
+        demo = KeyRecord("demo", max_connections=3, per_ip_connections=1)
+        a1, a2, b1 = self.sub(demo, "198.51.100.1"), self.sub(demo, "198.51.100.1"), self.sub(demo, "198.51.100.2")
+        self.assertIsNone(hub.admit(a1))
+        self.assertEqual(hub.admit(a2), ERR_TOO_MANY_IP, "one connection per address")
+        self.assertIsNone(hub.admit(b1), "another address has its own slot")
+        hub.remove(a1)
+        self.assertIsNone(hub.admit(a2))
+        hub.remove(a2)
+        hub.remove(b1)
+        hub.remove(s2)
+        self.assertFalse(hub.by_key or hub.by_key_ip or hub.subscribers, "nothing left behind")
+
+    async def test_slow_subscriber(self):
+        hub = srv.Hub()
+        key = KeyRecord("k", 5)
+        fast, slow = self.sub(key, "a", FakeWS()), self.sub(key, "b", FakeWS(stall=True))
+        hub.admit(fast)
+        hub.admit(slow)
+        tasks = [asyncio.create_task(fast.pump()), asyncio.create_task(slow.pump())]
+        total = srv.SEND_QUEUE * 2
+        t0 = 100.0
+        for i in range(total):
+            hub.publish(position(366000000 + i), 32.78, -79.92, t0)
+            if i % 100 == 99:
+                await asyncio.sleep(0)
+        await asyncio.sleep(0.05)
+        self.assertEqual(len(fast.ws.got), total, "the fast subscriber got every message")
+        self.assertEqual(slow.dropped, total - srv.SEND_QUEUE - 1)
+        self.assertFalse(hub.slow, "not closed yet: behind for less than SLOW_CLOSE_S")
+        hub.publish(position(366999999), 32.78, -79.92, t0 + srv.SLOW_CLOSE_S + 1)
+        self.assertEqual(hub.slow, [slow], "persistently behind: marked to close")
+        self.assertIsNone(fast.behind_since)
+        self.assertEqual(fast.dropped, 0)
+        for t in tasks:
+            t.cancel()
+
+
+class FeedTests(unittest.TestCase):
+    def test_item_shape(self):
+        ok = {"station": "Station One", "nmea": "!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C", "rx": 1.5}
+        self.assertTrue(srv.feed_item_ok(ok))
+        self.assertTrue(srv.feed_item_ok({**ok, "rx": None}))
+        for bad in (7, [], {**ok, "station": ""}, {**ok, "station": "x" * 81}, {**ok, "nmea": ""},
+                    {**ok, "nmea": "!" * 600}, {**ok, "nmea": 5}, {**ok, "rx": "now"}, {**ok, "rx": True},
+                    {"station": "A", "envelope": {}}):
+            self.assertFalse(srv.feed_item_ok(bad), bad)
+
+    def test_decoders_per_station_and_status(self):
+        t = [1_800_000_000.0]
+        s = srv.StreamServer(NoStore(), "test-feed-secret", clock=lambda: t[0])
+        mmsi = 367001234
+        parts = sentences(static_5(mmsi, 9876543, "WDF1234", "HARBOR STAR", 70, 150, 50, 16, 16, "US CHS"))
+        # Part 1 from station A and part 2 from station B never make a message: one decoder per station.
+        s.take("A", parts[0], None, t[0])
+        s.take("B", parts[1], None, t[0])
+        self.assertEqual(s.cleaner.counts["in"], 0)
+        s.take("A", parts[1], None, t[0])
+        self.assertEqual(s.cleaner.counts["out"], 1)
+        # time_utc is the feed's rx when plausible, the server's clock otherwise.
+        [line] = sentences(class_a(mmsi, 32.75, -79.86, 54, 1720, 170, 0))
+        got = []
+        s.hub.publish = lambda envelope, lat, lon, now: got.append(envelope)
+        s.take("A", line, t[0] - 10, t[0])
+        self.assertEqual(got[-1]["MetaData"]["time_utc"], "2027-01-15 07:59:50.000000000 +0000 UTC")
+        [line] = sentences(class_a(mmsi, 32.76, -79.86, 54, 1720, 170, 0))
+        s.take("A", line, t[0] - 99_999, t[0])
+        self.assertEqual(got[-1]["MetaData"]["time_utc"], "2027-01-15 08:00:00.000000000 +0000 UTC")
+        self.assertEqual(s.status(), {"stations_connected": 2, "messages_per_hour": 3, "subscribers_connected": 0})
+        t[0] += srv.STATION_LIVE_S + 1
+        self.assertEqual(s.status()["stations_connected"], 0, "silent five minutes: not connected")
+        self.assertEqual(s.status()["messages_per_hour"], 3)
+        t[0] += 3600
+        self.assertEqual(s.status()["messages_per_hour"], 0, "an hour on")
+
+    def test_rate_meter(self):
+        m = srv.RateMeter()
+        for i in range(120):
+            m.add(i * 60.0)
+        self.assertEqual(m.total(119 * 60.0), 60)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,4 @@
+# Whitelist: only what the server's process reads.
+*
+!requirements.txt
+!aiswire/*.py
