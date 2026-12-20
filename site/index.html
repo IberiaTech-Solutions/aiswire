@@ -6,78 +6,222 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AISWire: the drop-in replacement for AISStream's websocket</title>
 <meta name="description" content="AISStream closes on December 31, 2026. AISWire speaks its protocol: change one URL. AIS from US harbor stations, open source.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#050A13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aiswire.com/">
+<meta property="og:title" content="AISWire: the drop-in replacement for AISStream's websocket">
+<meta property="og:description" content="Change one URL. AIS from US harbor stations, open source.">
+<meta property="og:image" content="https://aiswire.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { color-scheme: dark; --bg: #07101c; --ink: #e8ecf3; --quiet: #8f9aab; --line: rgba(255,255,255,.1); --accent: #5fb4d6; }
+  :root {
+    color-scheme: dark light;
+    --bg: #050A13; --panel: #0B1422; --ink: #E8EDF4; --quiet: #93A0B2; --line: rgba(255,255,255,.09);
+    --accent: #18CFED; --accent-ink: #18CFED; --on-accent: #04121A;
+    --del: #F0A3A6; --add: #7EE0B4; --key: #9CC9FF;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #FFFFFF; --panel: #F4F6F9; --ink: #0C1420; --quiet: #4F5B6B; --line: rgba(12,20,32,.12);
+      --accent: #18CFED; --accent-ink: #0A6F82; --on-accent: #04121A;
+      --del: #A3262C; --add: #106B44; --key: #1D4E89;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 72px 20px 96px; }
-  h1 { font-size: 15px; letter-spacing: .18em; text-transform: uppercase; color: var(--quiet); margin: 0 0 24px; font-weight: 600; }
-  .claim { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin: 0 0 20px; font-weight: 700; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
+  a { color: var(--accent-ink); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  code, pre, .mono { font-family: var(--mono); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  .col { max-width: 720px; }
+
+  /* Header */
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 600 18px/1 var(--mono); letter-spacing: -.01em; }
+  .brand svg { color: var(--accent-ink); flex: none; }
+  nav { display: flex; align-items: center; gap: 24px; font-size: 15px; }
+  nav a { color: var(--ink); text-decoration: none; }
+  nav a:hover { color: var(--accent-ink); }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: 8px;
+            background: var(--accent); color: var(--on-accent) !important; font-weight: 600; text-decoration: none; }
+  .button:hover { filter: brightness(1.08); }
+  nav .button { min-height: 38px; padding: 0 14px; }
+
+  /* Hero */
+  .hero { padding: 80px 0 32px; }
+  h1 { font-size: clamp(34px, 6.2vw, 56px); line-height: 1.06; letter-spacing: -.03em; font-weight: 700; margin: 0 0 20px; max-width: 20ch; }
+  .lede { font-size: 19px; color: var(--quiet); margin: 0 0 32px; max-width: 60ch; }
+  .lede strong { color: var(--ink); font-weight: 600; }
+
+  .switch { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; max-width: 720px; }
+  .switch .row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; font: 15px/1.5 var(--mono); }
+  .switch .row + .row { border-top: 1px solid var(--line); }
+  .switch .sign { width: 1ch; flex: none; }
+  .switch .url { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; }
+  .del { color: var(--del); } .del .url { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .add { color: var(--add); }
+  .copy { flex: none; font: 600 13px/1 var(--sans); color: var(--ink); background: transparent; border: 1px solid var(--line);
+          border-radius: 6px; padding: 8px 10px; min-height: 32px; cursor: pointer; }
+  .copy:hover { border-color: var(--quiet); }
+
+  .now { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 24px 0 0; font-size: 15px; color: var(--quiet); }
+  .now b { font: 600 15px var(--mono); color: var(--ink); }
+  .now .sk { display: inline-block; width: 2.2ch; height: 1em; vertical-align: -2px; border-radius: 3px; background: var(--line); }
+
+  /* Sections */
+  section { padding: 56px 0 0; }
+  h2 { font-size: 24px; line-height: 1.25; letter-spacing: -.015em; margin: 0 0 12px; font-weight: 650; }
   p { margin: 0 0 16px; }
   .quiet { color: var(--quiet); }
-  pre, code, .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  pre { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-size: 14px; line-height: 1.7; margin: 24px 0 40px; }
-  .del { color: #d9898c; } .add { color: #7fd1a8; }
-  h2 { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--quiet); font-weight: 600; margin: 48px 0 12px; }
-  .figures { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .figures div { padding: 16px 12px 16px 0; }
-  .num { font-size: 28px; display: block; min-height: 1.3em; }
-  .label { font-size: 13px; color: var(--quiet); }
-  ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
-  li { border-bottom: 1px solid var(--line); padding: 14px 0; }
-  a { color: var(--accent); text-underline-offset: 4px; }
-  footer { margin-top: 64px; font-size: 13px; color: var(--quiet); }
-  @media (max-width: 480px) { .num { font-size: 22px; } }
+
+  pre { margin: 20px 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px;
+        overflow-x: auto; font-size: 14px; line-height: 1.7; tab-size: 2; }
+  pre .k { color: var(--key); }
+  pre mark { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); border-radius: 3px; padding: 1px 2px; }
+  .caption { font-size: 13px; color: var(--quiet); margin: 10px 0 0; }
+
+  dl { margin: 20px 0 0; border-top: 1px solid var(--line); }
+  dl div { display: grid; grid-template-columns: 11rem 1fr; gap: 4px 24px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  dt { font-weight: 600; }
+  dd { margin: 0; color: var(--quiet); min-width: 0; overflow-wrap: break-word; }
+  dd code, p code { font-size: .92em; color: var(--ink); }
+
+  .links { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin-top: 24px; }
+
+  footer { margin-top: 96px; border-top: 1px solid var(--line); padding: 28px 0 48px; font-size: 14px; color: var(--quiet); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+  footer a { color: var(--quiet); }
+
+  @media (max-width: 640px) {
+    nav .hide-sm { display: none; }
+    .hero { padding-top: 48px; }
+    .lede { font-size: 17px; }
+    dl div { grid-template-columns: 1fr; }
+    .switch .row { font-size: 11.5px; padding: 12px; gap: 8px; }
+    .copy { padding: 8px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>AISWire</h1>
-  <p class="claim">The drop-in replacement for AISStream's websocket. Change one URL.</p>
-  <p>AISStream closes on December 31, 2026. AISWire speaks its protocol: the same subscription message, the same
-    message JSON, the same message types. You change the address and the key. One field is added,
-    <code>MetaData.Station</code>, the station that heard the message.</p>
-  <pre><span class="del">- wss://stream.aisstream.io/v0/stream</span>
-<span class="add">+ wss://stream.aiswire.com/v0/stream</span></pre>
-
-  <h2>Right now</h2>
-  <div class="figures" aria-live="polite">
-    <div><span class="num" id="stations">&nbsp;</span><span class="label">stations connected</span></div>
-    <div><span class="num" id="messages">&nbsp;</span><span class="label">messages in the last hour</span></div>
-    <div><span class="num" id="subscribers">&nbsp;</span><span class="label">subscribers connected</span></div>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+    <nav aria-label="Main">
+      <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
+      <a href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <a class="button" href="https://www.fiveblasts.com/stream">Get a key</a>
+    </nav>
   </div>
-  <p class="quiet" id="status-note" style="margin-top:12px">Read from the server's own <a href="/status">/status</a>.
-    Coverage: Charleston, South Carolina, from our own station. More US harbors as hosts put stations up.</p>
+</header>
 
-  <h2>Where to go</h2>
-  <ul>
-    <li><a href="https://github.com/IberiaTech-Solutions/aiswire">The code and the guide</a>: the server, open
-      source under AGPL-3.0, and every other option to AISStream, compared.</li>
-    <li><a href="https://www.fiveblasts.com/stream">Ask for a key</a>: free during early access, by hand. Tell us
-      which port you need.</li>
-    <li><a href="https://www.fiveblasts.com/stations">Host a station</a>: an AIS receiver near the water is how
-      AISWire grows.</li>
-  </ul>
+<main class="wrap">
+  <div class="hero">
+    <h1>The drop-in replacement for AISStream's websocket.</h1>
+    <p class="lede">AISStream closes on <strong>December 31, 2026</strong>. AISWire speaks its protocol, so your client
+      keeps working: <strong>change the URL and the key</strong>, nothing else.</p>
 
-  <footer>Opens to everyone on December 23, 2026. Not for navigation.</footer>
+    <div class="switch" role="group" aria-label="The one change">
+      <div class="row del"><span class="sign" aria-hidden="true">−</span><span class="url">wss://stream.aisstream.io/v0/stream</span></div>
+      <div class="row add"><span class="sign" aria-hidden="true">+</span><span class="url" id="new-url">wss://stream.aiswire.com/v0/stream</span>
+        <button class="copy" type="button" id="copy" aria-label="Copy the AISWire address">Copy</button></div>
+    </div>
+
+    <p class="now" aria-live="polite">
+      <span><b id="stations"><span class="sk"></span></b> <span id="stations-w">stations</span> connected</span>
+      <span><b id="messages"><span class="sk"></span></b> <span id="messages-w">messages</span> in the last hour</span>
+      <span><b id="subscribers"><span class="sk"></span></b> <span id="subscribers-w">subscribers</span> connected</span>
+    </p>
+  </div>
+
+  <section class="col" aria-labelledby="h-msg">
+    <h2 id="h-msg">The same messages, plus where they were heard</h2>
+    <p class="quiet">Every message keeps AISStream's envelope, field names and types. One field is added:
+      <code>MetaData.Station</code>, the station that heard it.</p>
+<pre><code>{
+  <span class="k">"MessageType"</span>: "PositionReport",
+  <span class="k">"MetaData"</span>: {
+    <span class="k">"MMSI"</span>: 368207620,
+    <span class="k">"ShipName"</span>: "",
+    <span class="k">"latitude"</span>: 32.78,
+    <span class="k">"longitude"</span>: -79.92,
+    <span class="k">"time_utc"</span>: "2026-12-20 15:00:00.000000000 +0000 UTC",
+    <mark><span class="k">"Station"</span>: "Charleston 1"</mark>
+  },
+  <span class="k">"Message"</span>: { <span class="k">"PositionReport"</span>: { … } }
+}</code></pre>
+    <p class="caption">Shortened. The full message and every type are in <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">PROTOCOL.md</a>.</p>
+  </section>
+
+  <section class="col" aria-labelledby="h-diff">
+    <h2 id="h-diff">What's the same, and what isn't</h2>
+    <dl>
+      <div><dt>Subscription</dt><dd>The same JSON within 3 seconds: <code>APIKey</code>, <code>BoundingBoxes</code>,
+        <code>FiltersShipMMSI</code>, <code>FilterMessageTypes</code>.</dd></div>
+      <div><dt>Message types</dt><dd>PositionReport, ShipStaticData, StandardClassBPositionReport,
+        ExtendedClassBPositionReport and StaticDataReport today, decoded from raw AIS.</dd></div>
+      <div><dt>Errors</dt><dd>AISStream's wording, as <code>{"error": "…"}</code>, then the socket closes.</dd></div>
+      <div><dt>Added</dt><dd><code>MetaData.Station</code>.</dd></div>
+      <div><dt>Left out</dt><dd>Government and Navy vessels. A message heard by two stations is sent once.</dd></div>
+      <div><dt>Coverage</dt><dd>Charleston, South Carolina, from our own station. More US harbors as hosts put stations
+        up. AISWire is not a global feed.</dd></div>
+    </dl>
+  </section>
+
+  <section class="col" aria-labelledby="h-start">
+    <h2 id="h-start">Start</h2>
+    <p>Keys are free during early access and issued by hand: tell us the port you need. The server is open source
+      under AGPL-3.0, with every other option to AISStream compared in the README. Near the water with an AIS
+      receiver? Hosting a station is how AISWire grows.</p>
+    <div class="links">
+      <a class="button" href="https://www.fiveblasts.com/stream">Get a key</a>
+      <a href="https://github.com/IberiaTech-Solutions/aiswire">Code and comparison</a>
+      <a href="https://www.fiveblasts.com/stations">Host a station</a>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="wrap">
+    <span>Opens to everyone on December 23, 2026. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
+  </div>
+</footer>
+
 <script>
   // The server's one line: "stations connected N, messages per hour N, subscribers connected N".
+  const ids = { stations: "stations connected", messages: "messages per hour", subscribers: "subscribers connected" };
   async function read() {
     try {
       const r = await fetch("/status", { cache: "no-store" });
       if (!r.ok) throw new Error(r.status);
       const line = await r.text();
-      const get = (k) => { const m = line.match(new RegExp(k + "\\s+(\\d+)")); return m ? Number(m[1]).toLocaleString("en-US") : "?"; };
-      document.getElementById("stations").textContent = get("stations connected");
-      document.getElementById("messages").textContent = get("messages per hour");
-      document.getElementById("subscribers").textContent = get("subscribers connected");
+      for (const [id, k] of Object.entries(ids)) {
+        const m = line.match(new RegExp(k + "\\s+(\\d+)"));
+        document.getElementById(id).textContent = m ? Number(m[1]).toLocaleString("en-US") : "–";
+        document.getElementById(id + "-w").textContent = m && Number(m[1]) === 1 ? id.slice(0, -1) : id;
+      }
     } catch (e) {
-      for (const id of ["stations", "messages", "subscribers"]) document.getElementById(id).textContent = "–";
+      for (const id of Object.keys(ids)) document.getElementById(id).textContent = "–";
     }
   }
   read();
   setInterval(read, 30000);
+
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(document.getElementById("new-url").textContent); copy.textContent = "Copied"; }
+    catch (e) { copy.textContent = "Select it"; }
+    setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+  });
 </script>
 </body>
 </html>
