@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""One set of checks for the server's database interface, run against the in-process stand-in always and against a
+real Postgres (as the role aiswire_server, with only the migration's grants) when one is reachable (tests/pg.py)."""
+from __future__ import annotations
+
+import secrets
+import unittest
+from datetime import datetime, timedelta, timezone
+
+from aiswire import db as dbm
+from aiswire.db import DuplicateName, NewKey
+from aiswire.intake import token_hash
+from aiswire.keys import key_hash, new_key
+from tests import pg
+from tests.fake_db import MemoryDatabase
+
+
+def hour_now() -> datetime:
+    return datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+
+def new(label="Test key", **kw) -> tuple[str, NewKey]:
+    key = new_key()
+    args = dict(key_hash=key_hash(key), label=label, email=None, max_connections=2, per_ip_connections=None,
+                max_session_seconds=None, connects_per_ip_per_hour=None, demo=False)
+    args.update(kw)
+    return key, NewKey(**args)
+
+
+class Contract:
+    """The checks; a subclass gives self.db (the interface) and self.waitlist_insert (the public form's insert)."""
+
+    async def test_keys(self):
+        key, nk = new("Alpha", email="a@example.org", max_connections=3, per_ip_connections=1,
+                      max_session_seconds=600, connects_per_ip_per_hour=6, demo=True)
+        kid = await self.db.key_issue(nk)
+        row = await self.db.key_lookup(key_hash(key))
+        self.assertEqual((row.id, row.max_connections, row.per_ip_connections, row.max_session_seconds,
+                          row.connects_per_ip_per_hour, row.demo, row.revoked), (kid, 3, 1, 600, 6, True, False))
+        self.assertIsNone(await self.db.key_lookup(key_hash(new_key())))
+        listed = {k.id: k for k in await self.db.keys_list()}
+        self.assertIsNone(listed[kid].last_seen_at)
+        await self.db.key_seen(kid)
+        first = {k.id: k for k in await self.db.keys_list()}[kid].last_seen_at
+        self.assertIsNotNone(first)
+        await self.db.key_seen(kid)
+        self.assertEqual({k.id: k for k in await self.db.keys_list()}[kid].last_seen_at, first,
+                         "last_seen_at at most once a minute")
+        self.assertTrue(await self.db.key_revoke(kid))
+        self.assertFalse(await self.db.key_revoke(kid), "revoking twice changes nothing")
+        self.assertTrue((await self.db.key_lookup(key_hash(key))).revoked)
+        listed = {k.id: k for k in await self.db.keys_list()}
+        self.assertIsNotNone(listed[kid].revoked_at)
+        self.assertEqual(listed[kid].email, "a@example.org")
+
+    async def test_key_usage_adds_up(self):
+        _, nk = new()
+        kid = await self.db.key_issue(nk)
+        h = hour_now()
+        await self.db.key_usage_add([(kid, h, 1, 10)])
+        await self.db.key_usage_add([(kid, h, 2, 5), (kid, h - timedelta(hours=1), 1, 1),
+                                     (kid, h - timedelta(hours=30), 9, 9)])
+        k = {k.id: k for k in await self.db.keys_list()}[kid]
+        self.assertEqual((k.connections_24h, k.messages_24h), (4, 16), "the last 24 hours only, added up")
+
+    async def test_stations_and_minutes(self):
+        sid = await self.db.station_add("Station One", "Charleston Harbor", token_hash("st_test_one"))
+        with self.assertRaises(DuplicateName):
+            await self.db.station_add("Station One", "", token_hash("st_test_two"))
+        [row] = await self.db.stations()
+        self.assertEqual((row.id, row.name, row.area, row.token_hash, row.active, row.stream_on),
+                         (sid, "Station One", "Charleston Harbor", token_hash("st_test_one"), True, False),
+                         "a new station starts with the stream off")
+        self.assertTrue(await self.db.station_set(sid, stream_on=True))
+        self.assertTrue(await self.db.station_set(sid, active=False))
+        [row] = await self.db.stations()
+        self.assertEqual((row.active, row.stream_on), (False, True))
+        m = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+        t1, t2 = m + timedelta(seconds=10), m + timedelta(seconds=20)
+        await self.db.station_minutes_add([(sid, m, 3)], {sid: t2})
+        await self.db.station_minutes_add([(sid, m, 2), (sid, m - timedelta(minutes=1), 1)], {sid: t1})
+        [s] = await self.db.stations_list()
+        self.assertEqual((s.minutes_24h, s.messages_24h), (2, 6))
+        self.assertEqual(s.last_post_at, t2, "last_post_at never moves back")
+        self.assertFalse(await self.db.station_set("00000000-0000-4000-8000-000000000000", active=True))
+
+    async def test_waitlist(self):
+        self.assertTrue(await self.waitlist_insert("first@example.org", "Charleston", "personal", True))
+        self.assertTrue(await self.waitlist_insert("second@example.org", "Savannah", "commercial", False))
+        self.assertFalse(await self.waitlist_insert("first@example.org", "Elsewhere", "unsure", False),
+                         "an address already there is refused (the form reads it as success)")
+        rows = await self.db.waitlist()
+        self.assertEqual([r.email for r in rows], ["second@example.org", "first@example.org"], "newest first")
+        self.assertEqual((rows[1].port, rows[1].plan, rows[1].can_host), ("Charleston", "personal", True))
+
+
+class MemoryContract(Contract, unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.db = MemoryDatabase()
+        self.waitlist_insert = self.db.waitlist_insert
+
+
+@unittest.skipUnless(pg.admin_url(), "no Postgres reachable: the in-process stand-in ran alone")
+class PostgresContract(Contract, unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.scratch = await pg.ScratchDatabase().__aenter__()
+        self.db = await dbm.PgDatabase(self.scratch.server_url).connect()
+        self.waitlist_insert = self.scratch.waitlist_insert
+
+    async def asyncTearDown(self):
+        await self.db.close()
+        await self.scratch.__aexit__(None, None, None)
+
+
+class UrlTests(unittest.TestCase):
+    def test_database_url(self):
+        ok = dbm.check_database_url
+        self.assertEqual(ok("postgresql://u:p@db.example.org:5432/postgres"),
+                         ("postgresql://u:p@db.example.org:5432/postgres", "require"), "TLS required by default")
+        self.assertEqual(ok("postgres://u:p@db.example.org/postgres?sslmode=verify-full")[1], "verify-full")
+        self.assertEqual(ok("postgresql://u@127.0.0.1:5432/x"), ("postgresql://u@127.0.0.1:5432/x", False))
+        for bad in ("https://db.example.org", "postgresql://u:p@db.example.org/x?sslmode=disable",
+                    "postgresql://u:p@db.example.org/x?sslmode=prefer", "", "db.example.org"):
+            with self.assertRaises(ValueError):
+                ok(bad)
+        password = secrets.token_hex(8)
+        try:
+            ok(f"postgresql://u:{password}@db.example.org/x?sslmode=allow")
+        except ValueError as exc:
+            self.assertNotIn(password, str(exc), "the URL never appears in an error")
+        self.assertNotIn("p@db", repr(dbm.PgDatabase("postgresql://u:p@db.example.org/x")))
+
+
+if __name__ == "__main__":
+    unittest.main()

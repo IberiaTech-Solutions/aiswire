@@ -41,6 +41,7 @@ ERR_TIMEOUT = "Subscription message not received within 3 seconds of connecting"
 ERR_TOO_MANY = "Too many connections for this Api Key"
 ERR_TOO_MANY_IP = "Too many connections for this Api Key from this address"
 ERR_KEY_CHANGED = "APIKey cannot change on an open connection"
+ERR_TOO_MANY_CONNECTS = "Too many new connections for this Api Key from this address in the last hour; try again later"
 
 
 def err_session(seconds: int) -> str:

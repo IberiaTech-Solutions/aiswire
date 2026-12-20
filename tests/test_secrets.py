@@ -36,11 +36,18 @@ class SecretScanTests(unittest.TestCase):
             "github-token": "gh" + "p_" + "a" * 36,
             "private-key-block": "-----BEGIN " + "RSA PRIVATE KEY-----",
             "fly-token": "Fly" + "V1 fm2_" + filler,
+            "postgres-url-password": "postgres" + "ql://aiswire_server:" + filler + "@db.example.org:5432/postgres",
+            "aiswire-key": "a" + "w_" + "A" * 43,
+            "aiswire-admin-hash": "scr" + "ypt:32768:8:1:" + "s" * 22 + ":" + "h" * 43,
         }
         for rule, value in shapes.items():
             with self.subTest(rule=rule):
                 self.assertIn(f"f:1: {rule}", secret_scan.scan_text("f", f"x = '{value}'"))
-        self.assertEqual(secret_scan.scan_text("f", "STREAM_DB_KEY = os.environ['STREAM_DB_KEY']"), [])
+        for harmless in ("STREAM_DATABASE_URL = os.environ['STREAM_DATABASE_URL']",
+                         "postgres" + "ql://aiswire_server:<password>@<host>:5432/postgres?sslmode=require",
+                         "postgres" + "ql://aiswire_server:{password}@127.0.0.1/x",
+                         "postgres" + "ql://postgres@127.0.0.1:5432/postgres"):
+            self.assertEqual(secret_scan.scan_text("f", harmless), [], harmless)
 
     def test_forbidden_project_ref_matched_by_hash(self):
         fake_ref = "zyxwvutsrqponmlkjihg"

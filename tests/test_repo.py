@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Repository hygiene: the licence, SPDX headers, the private feed port never published, and secrets ignored."""
+"""Repository hygiene: the licence, SPDX headers, one public port and no secret in fly.toml, secrets ignored, and
+nothing that reaches into another project: no import of, call to or address of another codebase, database or private
+network."""
 from __future__ import annotations
 
 import re
@@ -26,26 +28,66 @@ class RepoTests(unittest.TestCase):
 
     def test_fly_config(self):
         fly = tomllib.loads((ROOT / "fly.toml").read_text("utf-8"))
-        self.assertEqual(fly["app"], "fiveblasts-stream")
+        self.assertEqual(fly["app"], "aiswire")
         self.assertEqual(fly["primary_region"], "iad")
         self.assertEqual(fly["http_service"]["internal_port"], 8080)
-        self.assertEqual(fly["env"]["INTERNAL_PORT"], "8081")
-        self.assertNotIn("services", fly, "no [[services]] block: 8081 is never published")
-        self.assertNotIn("8081", str(fly["http_service"]))
+        self.assertNotIn("services", fly, "one public service: the http_service on 8080")
         self.assertEqual(fly["vm"][0]["memory"], "256mb")
-        for name in ("STREAM_FEED_SECRET", "STREAM_DB_URL", "STREAM_DB_KEY"):
-            self.assertNotIn(name, fly.get("env", {}), "secrets only as Fly secrets")
+        env = fly.get("env", {})
+        for name in ("STREAM_DATABASE_URL", "ADMIN_PASSWORD_HASH", "ADMIN_SESSION_SECRET"):
+            self.assertNotIn(name, env, "secrets only as Fly secrets")
+        self.assertFalse({k for k in env if k.startswith("INTERNAL")}, "no private-network listener")
+        self.assertNotIn("8081", (ROOT / "fly.toml").read_text("utf-8") + (ROOT / "Dockerfile").read_text("utf-8"))
 
     def test_secrets_ignored(self):
-        for name in (".env", ".env.production", "settings.local", ".venv/x", "aiswire/__pycache__/x.pyc", ".fly/x"):
+        for name in (".env", ".env.production", "settings.local", ".venv/x", "aiswire/__pycache__/x.pyc", ".fly/x",
+                     "supabase/.temp/project-ref", "supabase/.branches/x", "backups/aiswire-x.sql.gz.gpg"):
             r = subprocess.run(["git", "check-ignore", "-q", "--no-index", name], cwd=ROOT)
             self.assertEqual(r.returncode, 0, f"{name} is not ignored")
 
     def test_no_defaults_for_secrets(self):
-        src = (ROOT / "aiswire" / "server.py").read_text("utf-8")
-        for env in ("ENV_FEED_SECRET", "ENV_DB_URL", "ENV_DB_KEY"):
-            self.assertRegex(src, rf"os\.environ\.get\({env}, \"\"\)")
-        self.assertIsNone(re.search(r"https://[a-z0-9.-]+\.(co|io|com|net|org)", src), "no service URL in code")
+        server = (ROOT / "aiswire" / "server.py").read_text("utf-8")
+        admin = (ROOT / "aiswire" / "admin.py").read_text("utf-8")
+        self.assertRegex(server, r"os\.environ\.get\(ENV_DATABASE_URL, \"\"\)")
+        self.assertRegex(server, r"os\.environ\.get\(ENV_PASSWORD_HASH, \"\"\)")
+        self.assertRegex(server, r"os\.environ\.get\(ENV_SESSION_SECRET, \"\"\)")
+        for name in ("STREAM_FEED_SECRET", "STREAM_DB_URL", "STREAM_DB_KEY", "INTERNAL_PORT"):
+            for path in self.code_files():
+                self.assertNotIn(name, path.read_text("utf-8"), f"{name} is gone ({path.name})")
+        for src in (server, admin):
+            self.assertIsNone(re.search(r"https://[a-z0-9.-]+\.(co|io|com|net|org|dev)", src), "no service URL in code")
+
+    @staticmethod
+    def code_files() -> list:
+        return (sorted(ROOT.glob("aiswire/*.py")) + sorted(p for p in ROOT.glob("scripts/*") if p.is_file())
+                + [ROOT / "fly.toml", ROOT / "Dockerfile"]
+                + sorted(ROOT.glob("supabase/migrations/*.sql")))
+
+    def test_separate_from_any_other_project(self):
+        """The server is its own: it imports, calls and reads nothing of another project's code, database or private
+        network. Only its own package, the standard library and its declared dependencies."""
+        import ast
+        import sys
+        allowed = {"aiohttp", "asyncpg", "aiswire"} | set(sys.stdlib_module_names)
+        for path in sorted(ROOT.glob("aiswire/*.py")):
+            tree = ast.parse(path.read_text("utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    names = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                    names = [node.module or ""]
+                else:
+                    continue
+                for n in names:
+                    self.assertIn(n.split(".")[0], allowed, f"{path.name} imports {n}")
+        pattern = re.compile(r"five_?blasts|fiveblasts|\.internal\b|\.flycast\b|station_nmea|station_intake", re.I)
+        for path in self.code_files() + sorted(ROOT.glob("tests/*.py")) + sorted(ROOT.glob("docs/*.md")):
+            if path == Path(__file__) or path.name == "BUILD.md":
+                continue
+            for n, line in enumerate(path.read_text("utf-8").splitlines(), 1):
+                self.assertIsNone(pattern.search(line), f"{path.relative_to(ROOT)}:{n} names another project")
+        deps = (ROOT / "requirements.txt").read_text("utf-8")
+        self.assertEqual(sorted(re.findall(r"^([a-z0-9_-]+)", deps, re.M)), ["aiohttp", "asyncpg"])
 
 
 if __name__ == "__main__":

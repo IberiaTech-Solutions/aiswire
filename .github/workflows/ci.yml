@@ -1,4 +1,5 @@
-# Tests (the secret scan included) and gitleaks over the full history, on every push and pull request.
+# Tests (the secret scan included, against a real throwaway Postgres) and gitleaks over the full history, on every
+# push and pull request.
 name: CI
 
 on:
@@ -11,6 +12,19 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    # A throwaway Postgres on the runner, so the database tests and the end-to-end run use a real one
+    # (tests/pg.py). Trust auth, on a database that lives only as long as the job; no password anywhere.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      AISWIRE_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
         with:

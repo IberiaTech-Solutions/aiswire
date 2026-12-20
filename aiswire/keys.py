@@ -1,35 +1,28 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""API keys, checked with least privilege (docs/KEYS.md).
+"""API keys, checked (docs/KEYS.md).
 
-The server never issues, stores or revokes keys, and holds no database admin credential. It knows only two Postgres
-functions, called over PostgREST with a low-privilege key (STREAM_DB_KEY):
-
-    POST {STREAM_DB_URL}/rest/v1/rpc/stream_key_check  {"p_key_hash": "<sha256 hex>"}
-         -> [] or [{"id", "max_connections", "per_ip_connections", "max_session_seconds", "revoked"}]
-    POST {STREAM_DB_URL}/rest/v1/rpc/stream_key_seen   {"p_key_hash": "<sha256 hex>"}   (last seen, once a minute)
-
-Each answers only for the exact SHA-256 of a key a client presented. Answers are cached KEY_CACHE_S; during a
-database outage a key already known keeps its last answer and an unknown key is asked to retry.
+A key is issued on the server's own /admin page (aiswire/admin.py) and shown once; the database holds only its
+SHA-256 (public.stream_keys). Here a presented key is hashed and looked up through the Database interface
+(aiswire/db.py). Answers are cached KEY_CACHE_S; during a database outage a key already known keeps its last answer
+and an unknown key is asked to retry.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
-import ipaddress
+import secrets
 import time
 from dataclasses import dataclass
 from typing import Callable, Protocol
-from urllib.parse import urlsplit
-
-import aiohttp
 
 from .protocol import ERR_KEY, ERR_KEY_UNVERIFIED
 
+KEY_PREFIX = "aw_"
 KEY_CACHE_S = 60.0             # a key's answer, re-asked at most once a minute per key
 KEY_CACHE_MAX = 10_000         # unknown keys are cached too (a key-guessing loop never reaches the database each time)
 REVALIDATE_S = 30.0            # live keys re-asked: a revoked key's sockets close within about a minute
-TOUCH_S = 60.0                 # stream_key_seen, at most once a minute per key
+TOUCH_S = 60.0                 # last_seen_at, at most once a minute per key
 SAY_EVERY_S = 60.0             # a failing database step is logged at most once a minute
-DB_TIMEOUT_S = 10.0
 DEFAULT_MAX_CONNECTIONS = 2
 
 
@@ -38,81 +31,40 @@ def key_hash(key: str) -> str:
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
+def new_key() -> str:
+    """A new key: "aw_" and 32 random bytes, base64url without padding. Shown once, never stored."""
+    return KEY_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b"=").decode("ascii")
+
+
 @dataclass(frozen=True)
 class KeyRecord:
     id: str
     max_connections: int = DEFAULT_MAX_CONNECTIONS
-    per_ip_connections: int | None = None     # connections per client address; None = no per-address limit
-    max_session_seconds: int | None = None    # longest a connection lasts; None = no limit
+    per_ip_connections: int | None = None         # connections per client address; None = no per-address limit
+    max_session_seconds: int | None = None        # longest a connection lasts; None = no limit
     revoked: bool = False
+    connects_per_ip_per_hour: int | None = None   # new connections per client address in any hour; None = no limit
+    demo: bool = False
 
 
 class KeyStore(Protocol):
-    async def lookup(self, key_hash: str) -> KeyRecord | None: ...
-    async def seen(self, key_hash: str) -> None: ...
+    async def key_lookup(self, key_hash: str): ...
+    async def key_seen(self, key_id: str) -> None: ...
 
 
 def _positive_int(v) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v > 0 else None
 
 
-def record_from_row(row: dict) -> KeyRecord:
-    return KeyRecord(id=str(row["id"]),
-                     max_connections=_positive_int(row.get("max_connections")) or DEFAULT_MAX_CONNECTIONS,
-                     per_ip_connections=_positive_int(row.get("per_ip_connections")),
-                     max_session_seconds=_positive_int(row.get("max_session_seconds")),
-                     revoked=bool(row.get("revoked")))
-
-
-def check_db_url(url: str) -> str:
-    """https only, except a loopback address (the tests' fake PostgREST)."""
-    parts = urlsplit(url)
-    host = parts.hostname or ""
-    if parts.scheme == "https" and host:
-        return url.rstrip("/")
-    if parts.scheme == "http":
-        try:
-            if host == "localhost" or ipaddress.ip_address(host).is_loopback:
-                return url.rstrip("/")
-        except ValueError:
-            pass
-    raise ValueError("STREAM_DB_URL must be an https:// URL")
-
-
-class PostgrestKeys:
-    """The two functions over PostgREST. Never the key or the URL in an error or a repr."""
-
-    def __init__(self, url: str, db_key: str, timeout_s: float = DB_TIMEOUT_S):
-        self._base = check_db_url(url) + "/rest/v1/rpc"
-        self._headers = {"apikey": db_key, "Authorization": f"Bearer {db_key}", "Content-Type": "application/json"}
-        self._timeout = aiohttp.ClientTimeout(total=timeout_s)
-        self._session: aiohttp.ClientSession | None = None
-
-    def __repr__(self) -> str:
-        return "<PostgrestKeys key=****>"
-
-    def _client(self) -> aiohttp.ClientSession:
-        if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(headers=self._headers, timeout=self._timeout)
-        return self._session
-
-    async def lookup(self, key_hash: str) -> KeyRecord | None:
-        async with self._client().post(f"{self._base}/stream_key_check", json={"p_key_hash": key_hash}) as r:
-            if r.status >= 300:
-                raise RuntimeError(f"stream_key_check failed: HTTP {r.status}")
-            rows = await r.json(content_type=None)
-        if not isinstance(rows, list):
-            raise RuntimeError("stream_key_check: unexpected answer")
-        return record_from_row(rows[0]) if rows else None
-
-    async def seen(self, key_hash: str) -> None:
-        async with self._client().post(f"{self._base}/stream_key_seen", json={"p_key_hash": key_hash}) as r:
-            if r.status >= 300:
-                raise RuntimeError(f"stream_key_seen failed: HTTP {r.status}")
-
-    async def close(self) -> None:
-        if self._session is not None:
-            await self._session.close()
+def record_from_row(row) -> KeyRecord:
+    """A KeyRecord from the database's row (aiswire.db.KeyRow, or any object with the same attributes)."""
+    return KeyRecord(id=str(row.id),
+                     max_connections=_positive_int(row.max_connections) or DEFAULT_MAX_CONNECTIONS,
+                     per_ip_connections=_positive_int(row.per_ip_connections),
+                     max_session_seconds=_positive_int(row.max_session_seconds),
+                     revoked=bool(row.revoked),
+                     connects_per_ip_per_hour=_positive_int(row.connects_per_ip_per_hour),
+                     demo=bool(row.demo))
 
 
 class Keys:
@@ -141,10 +93,11 @@ class Keys:
         if cached is not None and not fresh and now - cached[1] < KEY_CACHE_S:
             return cached[0], True
         try:
-            rec = await self.store.lookup(h)
+            row = await self.store.key_lookup(h)
         except Exception as exc:
-            self._say_once("stream_key_check", exc)
+            self._say_once("key_lookup", exc)
             return (cached[0], True) if cached is not None else (None, False)
+        rec = record_from_row(row) if row is not None else None
         if len(self._cache) >= KEY_CACHE_MAX:
             self._cache = {k: v for k, v in self._cache.items() if now - v[1] < KEY_CACHE_S}
             if len(self._cache) >= KEY_CACHE_MAX:
@@ -160,6 +113,10 @@ class Keys:
             return None, ERR_KEY
         return rec, None
 
+    def forget(self, key_id: str) -> None:
+        """Drop every cached answer for one key (revoked on /admin: its next connection asks the database)."""
+        self._cache = {h: v for h, v in self._cache.items() if v[0] is None or v[0].id != key_id}
+
     def touch_due(self, key_id: str) -> bool:
         now = self.clock()
         if now - self._touched.get(key_id, -1e9) < TOUCH_S:
@@ -167,8 +124,8 @@ class Keys:
         self._touched[key_id] = now
         return True
 
-    async def touch(self, h: str) -> None:
+    async def touch(self, key_id: str) -> None:
         try:
-            await self.store.seen(h)
+            await self.store.key_seen(key_id)
         except Exception as exc:
-            self._say_once("stream_key_seen", exc)
+            self._say_once("key_seen", exc)

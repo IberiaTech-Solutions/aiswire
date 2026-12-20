@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The hub and the server's parts without sockets: connection limits per key and per address, a slow subscriber never
-holding back a fast one, the feed's item shape, the decoders per station, and /status's counts."""
+"""The hub and the server's parts without sockets: connection limits per key and per address, new connections per
+address per hour, a slow subscriber never holding back a fast one, the decoders per station, /status's counts, and the
+usage counts per key and hour."""
 from __future__ import annotations
 
 import asyncio
@@ -10,6 +11,7 @@ from aiswire import server as srv
 from aiswire.keys import KeyRecord
 from aiswire.protocol import ERR_TOO_MANY, ERR_TOO_MANY_IP, Subscription
 from tests.encoder import class_a, sentences, static_5
+from tests.fake_db import MemoryDatabase
 
 WORLD = ((-90, 90, -180, 180),)
 
@@ -29,14 +31,6 @@ class FakeWS:
         if self.stall:
             await self._never.wait()
         self.got.append(text)
-
-
-class NoStore:
-    async def lookup(self, h):
-        return None
-
-    async def seen(self, h):
-        pass
 
 
 class HubTests(unittest.IsolatedAsyncioTestCase):
@@ -90,19 +84,10 @@ class HubTests(unittest.IsolatedAsyncioTestCase):
             t.cancel()
 
 
-class FeedTests(unittest.TestCase):
-    def test_item_shape(self):
-        ok = {"station": "Station One", "nmea": "!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C", "rx": 1.5}
-        self.assertTrue(srv.feed_item_ok(ok))
-        self.assertTrue(srv.feed_item_ok({**ok, "rx": None}))
-        for bad in (7, [], {**ok, "station": ""}, {**ok, "station": "x" * 81}, {**ok, "nmea": ""},
-                    {**ok, "nmea": "!" * 600}, {**ok, "nmea": 5}, {**ok, "rx": "now"}, {**ok, "rx": True},
-                    {"station": "A", "envelope": {}}):
-            self.assertFalse(srv.feed_item_ok(bad), bad)
-
+class ServerTests(unittest.TestCase):
     def test_decoders_per_station_and_status(self):
         t = [1_800_000_000.0]
-        s = srv.StreamServer(NoStore(), "test-feed-secret", clock=lambda: t[0])
+        s = srv.StreamServer(MemoryDatabase(), clock=lambda: t[0])
         mmsi = 367001234
         parts = sentences(static_5(mmsi, 9876543, "WDF1234", "HARBOR STAR", 70, 150, 50, 16, 16, "US CHS"))
         # Part 1 from station A and part 2 from station B never make a message: one decoder per station.
@@ -111,7 +96,7 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(s.cleaner.counts["in"], 0)
         s.take("A", parts[1], None, t[0])
         self.assertEqual(s.cleaner.counts["out"], 1)
-        # time_utc is the feed's rx when plausible, the server's clock otherwise.
+        # time_utc is the sentence's own receive time when plausible, the server's clock otherwise.
         [line] = sentences(class_a(mmsi, 32.75, -79.86, 54, 1720, 170, 0))
         got = []
         s.hub.publish = lambda envelope, lat, lon, now: got.append(envelope)
@@ -126,6 +111,30 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(s.status()["messages_per_hour"], 3)
         t[0] += 3600
         self.assertEqual(s.status()["messages_per_hour"], 0, "an hour on")
+
+    def test_connects_per_address_per_hour(self):
+        c = srv.ConnectLimiter()
+        t = 1_000.0
+        for _ in range(3):
+            self.assertTrue(c.allow("k", "198.51.100.1", 3, t))
+        self.assertFalse(c.allow("k", "198.51.100.1", 3, t + 10), "the fourth in the hour is refused")
+        self.assertTrue(c.allow("k", "198.51.100.2", 3, t + 10), "another address has its own count")
+        self.assertTrue(c.allow("other", "198.51.100.1", 3, t + 10), "and another key")
+        self.assertTrue(c.allow("k", "198.51.100.1", None, t + 10), "no limit, never refused")
+        self.assertTrue(c.allow("k", "198.51.100.1", 3, t + srv.CONNECTS_WINDOW_S + 1), "an hour on")
+
+    def test_usage(self):
+        u = srv.Usage()
+        h = 1_800_000_000 - 1_800_000_000 % 3600
+        u.add("k", h + 5, connections=1)
+        u.add("k", h + 50, messages=3)
+        u.add("k", h + 3600, messages=1)
+        rows = u.take()
+        self.assertEqual(sorted((k, d.timestamp(), c, m) for k, d, c, m in rows),
+                         [("k", h, 1, 3), ("k", h + 3600, 0, 1)])
+        self.assertEqual(u.take(), [])
+        u.put_back(rows)
+        self.assertEqual(len(u.take()), 2, "a failed write comes back whole")
 
     def test_rate_meter(self):
         m = srv.RateMeter()

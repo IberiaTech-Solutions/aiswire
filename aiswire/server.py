@@ -1,24 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The live AIS stream server: AISStream's websocket protocol, fed raw NMEA by receiving stations' intake.
+"""The live AIS stream server: AISStream's websocket protocol, fed raw NMEA by receiving stations that post to it.
 
-Two listeners:
+One listener, PORT (8080), behind the host's TLS proxy:
 
-- PORT (8080), public behind the host's TLS proxy: the websocket at /v0/stream (docs/PROTOCOL.md), GET /status
-  (one public line: stations connected, messages per hour, subscribers connected) and GET /health.
-- INTERNAL_PORT (8081), private network only, never published: POST /internal/feed with the header
-  X-Stream-Feed-Secret and the body {"messages": [{"station": "<public name>", "nmea": "<one raw !AIVDM sentence>",
-  "rx": <epoch seconds>}]}. Each station's sentences go through its own decoder (aiswire/decoder.py), then the rules
-  (aiswire/rules.py, docs/SUPPRESSION.md), then out to every subscriber whose filters want them.
+- GET /v0/stream: the websocket (docs/PROTOCOL.md). Keys are checked against AISWire's own database (aiswire/keys.py,
+  docs/KEYS.md).
+- POST /v1/station: the stations' intake (aiswire/intake.py, docs/STATIONS.md). Each stream-on station's sentences go
+  through its own decoder (aiswire/decoder.py), then the rules (aiswire/rules.py, docs/SUPPRESSION.md), then out to
+  every subscriber whose filters want them.
+- GET /status (one public line: stations connected, messages per hour, subscribers connected) and GET /health.
+- /admin: keys, stations and the waitlist (aiswire/admin.py), only when ADMIN_PASSWORD_HASH is set.
 
-Keys are checked, never issued, here (aiswire/keys.py, docs/KEYS.md). Configuration comes only from the environment:
-STREAM_FEED_SECRET, STREAM_DB_URL, STREAM_DB_KEY (required; no defaults), PORT, INTERNAL_PORT, INTERNAL_HOST.
+Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
+ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP (docs/DEPLOY.md).
 
 A slow subscriber loses messages rather than holding back anyone else, and one that stays behind is closed.
 """
 from __future__ import annotations
 
 import asyncio
-import hmac
 import json
 import os
 import signal
@@ -31,33 +31,26 @@ from typing import Awaitable, Callable
 
 from aiohttp import WSMsgType, web
 
+from .admin import ENV_PASSWORD_HASH, ENV_SESSION_SECRET, Admin, AdminHooks, Signer, parse_password_hash
+from .db import Database, PgDatabase
 from .decoder import NmeaDecoder
-from .keys import REVALIDATE_S, KeyRecord, Keys, KeyStore, PostgrestKeys, key_hash
-from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_TIMEOUT, ERR_TOO_MANY, ERR_TOO_MANY_IP, MAX_CLIENT_MESSAGE,
-                       STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError, err_session,
-                       parse_subscription)
+from .intake import FLUSH_S, MAX_BODY, PATH as STATION_PATH, RELOAD_S, Intake
+from .keys import REVALIDATE_S, KeyRecord, Keys, key_hash
+from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_TIMEOUT, ERR_TOO_MANY, ERR_TOO_MANY_CONNECTS, ERR_TOO_MANY_IP,
+                       MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
+                       err_session, parse_subscription)
 from .rules import Cleaner
 
 # -- configuration (env) -----------------------------------------------------------------------------------------------
 ENV_PORT = "PORT"
 ENV_HOST = "HOST"
-ENV_INTERNAL_PORT = "INTERNAL_PORT"
-ENV_INTERNAL_HOST = "INTERNAL_HOST"
-ENV_FEED_SECRET = "STREAM_FEED_SECRET"
-ENV_DB_URL = "STREAM_DB_URL"
-ENV_DB_KEY = "STREAM_DB_KEY"
+ENV_DATABASE_URL = "STREAM_DATABASE_URL"
 ENV_TRUST_CLIENT_IP = "TRUST_FLY_CLIENT_IP"   # "1" to read Fly-Client-IP; on by default on a Fly machine
 
-FEED_PATH = "/internal/feed"
-FEED_HEADER = "X-Stream-Feed-Secret"
 CLIENT_IP_HEADER = "Fly-Client-IP"
 
 # -- limits ------------------------------------------------------------------------------------------------------------
 HEARTBEAT_S = 30.0             # websocket pings: a dead client is found and its slot freed
-MAX_FEED_BODY = 4_000_000
-MAX_BATCH = 5_000
-MAX_SENTENCE = 512             # one NMEA sentence is at most 82 characters; a tag block in front adds some
-MAX_STATION_NAME = 80
 MAX_STATIONS = 1_000           # decoders kept, one per station, least recently heard dropped first
 FEED_QUEUE = 20_000            # sentences waiting to be decoded and sent; beyond it the newest are dropped, counted
 RX_PAST_S = 900.0              # a sentence's rx is its time_utc if within this of now (else the server's clock)
@@ -66,10 +59,13 @@ SEND_QUEUE = 2_000             # messages waiting for one subscriber's socket
 SLOW_CLOSE_S = 30.0            # a subscriber dropping messages this long is closed
 STATION_LIVE_S = 300.0         # /status: a station heard in the last 5 minutes is connected
 RATE_WINDOW_S = 3600           # /status: messages sent in the last 60 minutes
+CONNECTS_WINDOW_S = 3600.0     # connects_per_ip_per_hour's window
+USAGE_MAX = 100_000            # key-hours kept through a long database outage (the newest)
 
 
 def log(event: str, **fields) -> None:
-    """One structured line per event (JSON). Never a key: a key is named by its row id."""
+    """One structured line per event (JSON). Never a key, a token, a password or a cookie: a key is named by its row
+    id, a station by its id or public name."""
     try:
         print(json.dumps({"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": event, **fields},
                          separators=(",", ":")), flush=True)
@@ -79,18 +75,6 @@ def log(event: str, **fields) -> None:
 
 def _number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
-
-
-def feed_item_ok(item) -> bool:
-    """A feed item's shape: {"station": str, "nmea": str, "rx": number (optional)}."""
-    if not isinstance(item, dict):
-        return False
-    station, nmea = item.get("station"), item.get("nmea")
-    if not isinstance(station, str) or not 1 <= len(station.strip()) <= MAX_STATION_NAME:
-        return False
-    if not isinstance(nmea, str) or not 1 <= len(nmea.strip()) <= MAX_SENTENCE:
-        return False
-    return item.get("rx") is None or _number(item["rx"])
 
 
 class RateMeter:
@@ -117,6 +101,55 @@ class RateMeter:
         return sum(c for _, c in self._buckets)
 
 
+class ConnectLimiter:
+    """New connections per key and client address over the last hour (a key's connects_per_ip_per_hour)."""
+
+    def __init__(self, window_s: float = CONNECTS_WINDOW_S):
+        self.window_s = window_s
+        self._seen: dict[tuple[str, str], deque[float]] = {}
+        self._pruned_at = 0.0
+
+    def allow(self, key_id: str, peer: str, limit: int | None, now: float) -> bool:
+        """True (and counted) when another connection is allowed; always True with no limit."""
+        if now - self._pruned_at >= 300:
+            self._pruned_at = now
+            for k in [k for k, q in self._seen.items() if not q or q[-1] <= now - self.window_s]:
+                del self._seen[k]
+        if limit is None:
+            return True
+        q = self._seen.setdefault((key_id, peer), deque())
+        while q and q[0] <= now - self.window_s:
+            q.popleft()
+        if len(q) >= limit:
+            return False
+        q.append(now)
+        return True
+
+
+class Usage:
+    """Each key's connections and messages per UTC hour, written once a minute (public.key_usage)."""
+
+    def __init__(self):
+        self.pending: dict[tuple[str, int], list[int]] = {}   # (key id, hour epoch) -> [connections, messages]
+
+    def add(self, key_id: str, now: float, connections: int = 0, messages: int = 0) -> None:
+        cell = self.pending.setdefault((key_id, int(now // 3600) * 3600), [0, 0])
+        cell[0] += connections
+        cell[1] += messages
+
+    def take(self) -> list[tuple[str, datetime, int, int]]:
+        rows = [(k, datetime.fromtimestamp(h, tz=timezone.utc), c, m) for (k, h), (c, m) in self.pending.items()]
+        self.pending = {}
+        return rows
+
+    def put_back(self, rows: list[tuple[str, datetime, int, int]]) -> None:
+        for k, hour, c, m in rows:
+            self.add(k, hour.timestamp(), c, m)
+        if len(self.pending) > USAGE_MAX:
+            for key in sorted(self.pending, key=lambda k: k[1])[: len(self.pending) - USAGE_MAX]:
+                del self.pending[key]
+
+
 # -- subscribers -------------------------------------------------------------------------------------------------------
 @dataclass(eq=False)
 class Subscriber:
@@ -132,6 +165,7 @@ class Subscriber:
     dropped: int = 0
     behind_since: float | None = None
     closing: bool = False
+    on_sent: Callable[["Subscriber"], None] | None = None
 
     def offer(self, text: str, now: float) -> bool:
         """Queue one message; False when this subscriber has been behind too long and should be closed."""
@@ -151,12 +185,14 @@ class Subscriber:
             text = await self.queue.get()
             await self.ws.send_str(text)
             self.sent += 1
+            if self.on_sent is not None:
+                self.on_sent(self)
 
 
 class Hub:
     """Every subscriber, each key's live sockets, and each key's sockets per client address. publish() serializes a
     message once and offers it to every subscriber whose filters want it; it never awaits, so no socket can hold back
-    another or the feed."""
+    another or the intake."""
 
     def __init__(self):
         self.subscribers: set[Subscriber] = set()
@@ -164,19 +200,26 @@ class Hub:
         self.by_key_ip: dict[tuple[str, str], set[Subscriber]] = {}
         self.slow: list[Subscriber] = []
 
-    def admit(self, s: Subscriber) -> str | None:
-        """Add a subscriber if its key has a free slot, overall and for its address (checked and taken with no await
-        between); otherwise the error to send."""
-        live = self.by_key.get(s.key.id, set())
-        if len(live) >= s.key.max_connections:
+    def refusal(self, s: Subscriber) -> str | None:
+        """The error to send if the key has no free slot, overall or for this address; None if it has one."""
+        if len(self.by_key.get(s.key.id, ())) >= s.key.max_connections:
             return ERR_TOO_MANY
-        at_ip = self.by_key_ip.get((s.key.id, s.peer), set())
-        if s.key.per_ip_connections is not None and len(at_ip) >= s.key.per_ip_connections:
+        if (s.key.per_ip_connections is not None
+                and len(self.by_key_ip.get((s.key.id, s.peer), ())) >= s.key.per_ip_connections):
             return ERR_TOO_MANY_IP
+        return None
+
+    def add(self, s: Subscriber) -> None:
         self.by_key.setdefault(s.key.id, set()).add(s)
         self.by_key_ip.setdefault((s.key.id, s.peer), set()).add(s)
         self.subscribers.add(s)
-        return None
+
+    def admit(self, s: Subscriber) -> str | None:
+        """Add a subscriber if its key has a free slot (checked and taken with no await between); else the error."""
+        refusal = self.refusal(s)
+        if refusal is None:
+            self.add(s)
+        return refusal
 
     def remove(self, s: Subscriber) -> None:
         self.subscribers.discard(s)
@@ -202,15 +245,22 @@ class Hub:
 
 
 # -- the server --------------------------------------------------------------------------------------------------------
-class StreamServer:
-    """The two listeners, the feed's queue, the decoders, the rules and the chores."""
+@dataclass(frozen=True)
+class AdminConfig:
+    password_hash: str
+    session_secret: str
 
-    def __init__(self, store: KeyStore, feed_secret: str, *, clock: Callable[[], float] = time.time,
+    def __repr__(self) -> str:
+        return "AdminConfig(****)"
+
+
+class StreamServer:
+    """The listener, the intake, the feed's queue, the decoders, the rules, the admin page and the chores."""
+
+    def __init__(self, db: Database, *, admin: AdminConfig | None = None, clock: Callable[[], float] = time.time,
                  keys_clock: Callable[[], float] = time.monotonic, trust_client_ip_header: bool = False):
-        if not feed_secret:
-            raise ValueError("a feed secret is required")
-        self.keys = Keys(store, clock=keys_clock, log=log)
-        self.feed_secret = feed_secret.encode("utf-8")
+        self.db = db
+        self.keys = Keys(db, clock=keys_clock, log=log)
         self.clock = clock
         self.trust_client_ip_header = trust_client_ip_header
         self.hub = Hub()
@@ -218,11 +268,19 @@ class StreamServer:
         self.decoders: OrderedDict[str, NmeaDecoder] = OrderedDict()
         self._decode_time = 0.0
         self.feed: asyncio.Queue | None = None
-        self.counts = {"feed_posts": 0, "feed_refused": 0, "feed_bad": 0, "feed_dropped": 0, "undecoded": 0,
-                       "connections": 0, "refused": 0, "slow_closed": 0, "revoked_closed": 0, "session_closed": 0}
-        self.stations: dict[str, float] = {}       # public name -> last sentence
+        self.intake = Intake(db.stations, self.enqueue, clock=clock, log=log)
+        self.connects = ConnectLimiter()
+        self.usage = Usage()
+        self.admin = None
+        if admin is not None:
+            self.admin = Admin(db, admin.password_hash, admin.session_secret,
+                               AdminHooks(client_address=self.client_address, key_revoked=self.key_revoked,
+                                          stations_changed=self.stations_changed), clock=clock, log=log)
+        self.counts = {"feed_dropped": 0, "undecoded": 0, "connections": 0, "refused": 0, "slow_closed": 0,
+                       "revoked_closed": 0, "session_closed": 0}
+        self.stations: dict[str, float] = {}       # public name -> last sentence into the stream
         self.rate = RateMeter()
-        self._runners: list[web.AppRunner] = []
+        self._runner: web.AppRunner | None = None
         self._tasks: list[asyncio.Task] = []
         self._closing: set[asyncio.Task] = set()
 
@@ -244,6 +302,9 @@ class StreamServer:
             pass
         return ws
 
+    def _sent(self, s: Subscriber) -> None:
+        self.usage.add(s.key.id, self.clock(), messages=1)
+
     async def handle_stream(self, request: web.Request) -> web.WebSocketResponse:
         ws = web.WebSocketResponse(heartbeat=HEARTBEAT_S, max_msg_size=MAX_CLIENT_MESSAGE)
         await ws.prepare(request)
@@ -262,15 +323,19 @@ class StreamServer:
         rec, err = await self.keys.check(sub.api_key)
         if rec is None:
             return await self._refuse(ws, err or ERR_KEY, peer)
-        h = key_hash(sub.api_key)
-        s = Subscriber(ws=ws, sub=sub, key=rec, key_hash=h, peer=peer)
-        refusal = self.hub.admit(s)
+        s = Subscriber(ws=ws, sub=sub, key=rec, key_hash=key_hash(sub.api_key), peer=peer, on_sent=self._sent)
+        # The slot checks, the hourly count and the add, with no await between them.
+        refusal = self.hub.refusal(s)
+        if refusal is None and not self.connects.allow(rec.id, peer, rec.connects_per_ip_per_hour, self.clock()):
+            refusal = ERR_TOO_MANY_CONNECTS
         if refusal is not None:
             return await self._refuse(ws, refusal, peer)
+        self.hub.add(s)
         self.counts["connections"] += 1
+        self.usage.add(rec.id, self.clock(), connections=1)
         log("connected", key=rec.id, peer=peer, boxes=len(sub.boxes), live=len(self.hub.subscribers))
         if self.keys.touch_due(rec.id):
-            self._spawn(self.keys.touch(h))
+            self._spawn(self.keys.touch(rec.id))
         sender = asyncio.create_task(s.pump())
 
         def sender_done(t: asyncio.Task) -> None:
@@ -334,38 +399,30 @@ class StreamServer:
         self._closing.add(task)
         task.add_done_callback(self._closing.discard)
 
-    # -- the feed --------------------------------------------------------------------------------------------------
-    async def handle_feed(self, request: web.Request) -> web.Response:
-        given = request.headers.get(FEED_HEADER, "").encode("utf-8")
-        if not hmac.compare_digest(given, self.feed_secret):
-            self.counts["feed_refused"] += 1
-            return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
-        if request.content_length is not None and request.content_length > MAX_FEED_BODY:
-            return web.json_response({"ok": False, "error": "too large"}, status=413)
+    # -- admin hooks -----------------------------------------------------------------------------------------------
+    async def key_revoked(self, key_id: str) -> None:
+        """Revoked on /admin: the key's cached answer dropped and its open sockets closed now."""
+        self.keys.forget(key_id)
+        for s in list(self.hub.by_key.get(key_id, ())):
+            self.counts["revoked_closed"] += 1
+            log("revoked_closed", key=key_id, peer=s.peer)
+            await self.close(s, ERR_KEY)
+
+    async def stations_changed(self) -> None:
         try:
-            doc = json.loads(await request.read())
-            items = doc["messages"]
-            if not isinstance(items, list):
-                raise ValueError
-        except web.HTTPRequestEntityTooLarge:
-            return web.json_response({"ok": False, "error": "too large"}, status=413)
-        except Exception:
-            return web.json_response({"ok": False, "error": "expected {\"messages\": [...]}"}, status=400)
-        self.counts["feed_posts"] += 1
-        queued = dropped = bad = 0
-        for item in items[:MAX_BATCH]:
-            if not feed_item_ok(item):
-                bad += 1
-                continue
-            try:
-                self.feed.put_nowait((item["station"].strip(), item["nmea"].strip(), item.get("rx")))
-                queued += 1
-            except asyncio.QueueFull:
-                dropped += 1
-        bad += max(0, len(items) - MAX_BATCH)
-        self.counts["feed_bad"] += bad
-        self.counts["feed_dropped"] += dropped
-        return web.json_response({"ok": True, "queued": queued, "dropped": dropped, "bad": bad}, status=202)
+            await self.intake.reload()
+        except Exception as exc:
+            log("db_failed", step="stations", error=type(exc).__name__)
+
+    # -- the feed (from the intake) --------------------------------------------------------------------------------
+    def enqueue(self, station: str, nmea: str, rx: float | None) -> None:
+        """One good sentence of a stream-on station, from the intake: queued, never awaited."""
+        if self.feed is None:
+            return
+        try:
+            self.feed.put_nowait((station, nmea, rx))
+        except asyncio.QueueFull:
+            self.counts["feed_dropped"] += 1
 
     def decoder_for(self, station: str) -> NmeaDecoder:
         dec = self.decoders.get(station)
@@ -407,7 +464,7 @@ class StreamServer:
 
     # -- chores ----------------------------------------------------------------------------------------------------
     async def revalidate(self) -> None:
-        """Every live key re-asked: a revoked or deleted key's sockets closed; stream_key_seen at most once a minute."""
+        """Every live key re-asked: a revoked or deleted key's sockets closed; last_seen_at at most once a minute."""
         for kid, live in list(self.hub.by_key.items()):
             if not live:
                 continue
@@ -420,19 +477,41 @@ class StreamServer:
                     await self.close(s, ERR_KEY)
                 continue
             if self.keys.touch_due(kid):
-                await self.keys.touch(h)
+                await self.keys.touch(kid)
+
+    async def flush(self) -> None:
+        """The counts written: each key's usage and each station's minutes. A failed write keeps them for the next."""
+        rows = self.usage.take()
+        if rows:
+            try:
+                await self.db.key_usage_add(rows)
+            except Exception as exc:
+                self.usage.put_back(rows)
+                log("db_failed", step="key_usage", error=type(exc).__name__)
+        try:
+            await self.intake.flush(self.db)
+        except Exception as exc:
+            log("db_failed", step="station_minutes", error=type(exc).__name__)
 
     async def _chores(self) -> None:
-        reported = self.clock()
+        reported = flushed = self.clock()
         while True:
             await asyncio.sleep(REVALIDATE_S)
-            try:
-                await self.revalidate()
-            except Exception as exc:
-                log("chore_failed", error=type(exc).__name__)
-            if self.clock() - reported >= 3600:
-                reported = self.clock()
-                log("summary", **self.health_counts())
+            now = self.clock()
+            steps = [self.revalidate]
+            if now - flushed >= FLUSH_S:
+                flushed = now
+                steps.append(self.flush)
+            if now - self.intake.loaded_at >= RELOAD_S:
+                steps.append(self.stations_changed)
+            for step in steps:
+                try:
+                    await step()
+                except Exception as exc:
+                    log("chore_failed", error=type(exc).__name__)
+            if now - reported >= 3600:
+                reported = now
+                log("summary", **self.health_counts(), intake=self.intake.summary())
 
     # -- /status and /health ---------------------------------------------------------------------------------------
     def status(self) -> dict:
@@ -452,6 +531,8 @@ class StreamServer:
         return {"subscribers": len(self.hub.subscribers), "keys": len(self.hub.by_key),
                 "queued": self.feed.qsize() if self.feed is not None else 0,
                 "stations_last_hour": sorted(n for n, t in self.stations.items() if now - t < 3600),
+                "stations_known": len(self.intake.by_hash),
+                **{f"intake_{k}": v for k, v in self.intake.refused.items()},
                 **self.cleaner.counts, **self.counts}
 
     async def handle_health(self, _request: web.Request) -> web.Response:
@@ -460,81 +541,102 @@ class StreamServer:
         return web.Response(text="\n".join(lines) + "\n")
 
     # -- start and stop --------------------------------------------------------------------------------------------
-    def public_app(self) -> web.Application:
-        a = web.Application(client_max_size=MAX_CLIENT_MESSAGE)
+    def app(self) -> web.Application:
+        # client_max_size bounds a request body (the intake's posts); a websocket message has its own limit.
+        a = web.Application(client_max_size=MAX_BODY)
         a.router.add_get(STREAM_PATH, self.handle_stream)
+        a.router.add_post(STATION_PATH, self.intake.handle)
         a.router.add_get("/status", self.handle_status)
         a.router.add_get("/health", self.handle_health)
+        if self.admin is not None:
+            a.add_routes(self.admin.routes())
         return a
 
-    def internal_app(self) -> web.Application:
-        a = web.Application(client_max_size=MAX_FEED_BODY)
-        a.router.add_post(FEED_PATH, self.handle_feed)
-        a.router.add_get("/health", self.handle_health)
-        return a
-
-    async def start(self, port: int, internal_port: int, host: str = "0.0.0.0", internal_host: str = "::") -> None:
-        """The public listener on host:port and the feed on internal_host:internal_port (the private network)."""
+    async def start(self, port: int, host: str = "0.0.0.0") -> None:
         self.feed = asyncio.Queue(FEED_QUEUE)
-        for application, h, p in ((self.public_app(), host, port), (self.internal_app(), internal_host, internal_port)):
-            runner = web.AppRunner(application, access_log=None, handle_signals=False)
-            await runner.setup()
-            await web.TCPSite(runner, h, p).start()
-            self._runners.append(runner)
+        try:
+            await self.intake.reload()
+        except Exception as exc:   # the database away at start: the chores and the first post try again
+            log("db_failed", step="stations", error=type(exc).__name__)
+        runner = web.AppRunner(self.app(), access_log=None, handle_signals=False)
+        await runner.setup()
+        await web.TCPSite(runner, host, port).start()
+        self._runner = runner
         self._tasks = [asyncio.create_task(self._drain_feed()), asyncio.create_task(self._chores())]
-        log("listening", stream=f"{host}:{port}{STREAM_PATH}", feed=f"[{internal_host}]:{internal_port}{FEED_PATH}")
+        log("listening", address=f"{host}:{port}", stream=STREAM_PATH, intake=STATION_PATH,
+            admin="on" if self.admin is not None else "off", stations=len(self.intake.by_hash))
 
     async def stop(self) -> None:
-        """Every subscriber told the server is going (1001), then the listeners closed."""
+        """Every subscriber told the server is going (1001), the counts written, then the listener closed."""
         for t in self._tasks:
             t.cancel()
         await asyncio.gather(*(self.close(s, None, code=1001) for s in list(self.hub.subscribers)),
                              return_exceptions=True)
-        for runner in self._runners:
-            await runner.cleanup()
-        self._runners = []
+        try:
+            await asyncio.wait_for(self.flush(), 10.0)
+        except Exception as exc:
+            log("db_failed", step="final_flush", error=type(exc).__name__)
+        if self._runner is not None:
+            await self._runner.cleanup()
+            self._runner = None
         for t in list(self._closing):
             t.cancel()
         log("stopped")
 
 
-async def serve_forever(server: StreamServer, host: str, port: int, internal_host: str, internal_port: int) -> None:
+async def serve_forever(server: StreamServer, host: str, port: int) -> None:
     task = asyncio.current_task()
     try:
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
     except (NotImplementedError, RuntimeError):
         pass
-    await server.start(port, internal_port, host=host, internal_host=internal_host)
+    await server.start(port, host=host)
     try:
         await asyncio.Event().wait()
     finally:
         await server.stop()
-        store = server.keys.store
-        if hasattr(store, "close"):
-            await store.close()
+        await server.db.close()
+
+
+def admin_from_env() -> AdminConfig | None:
+    """Both admin variables, or neither (no /admin). Raises ValueError when only one is set or either is malformed."""
+    pw = os.environ.get(ENV_PASSWORD_HASH, "").strip()
+    secret = os.environ.get(ENV_SESSION_SECRET, "").strip()
+    if not pw and not secret:
+        return None
+    if not pw or not secret:
+        raise ValueError(f"set both {ENV_PASSWORD_HASH} and {ENV_SESSION_SECRET}, or neither (no /admin)")
+    parse_password_hash(pw)
+    Signer(secret)
+    return AdminConfig(password_hash=pw, session_secret=secret)
+
+
+async def _run(url: str, admin: AdminConfig | None, trust: bool, host: str, port: int) -> None:
+    db = await PgDatabase(url).connect()
+    await serve_forever(StreamServer(db, admin=admin, trust_client_ip_header=trust), host, port)
 
 
 def main() -> int:
-    feed_secret = os.environ.get(ENV_FEED_SECRET, "").strip()
-    db_url = os.environ.get(ENV_DB_URL, "").strip()
-    db_key = os.environ.get(ENV_DB_KEY, "").strip()
-    missing = [n for n, v in ((ENV_FEED_SECRET, feed_secret), (ENV_DB_URL, db_url), (ENV_DB_KEY, db_key)) if not v]
-    if missing:
-        print(f"aiswire: missing {', '.join(missing)} (set them as environment variables; docs/DEPLOY.md)",
+    url = os.environ.get(ENV_DATABASE_URL, "").strip()
+    if not url:
+        print(f"aiswire: missing {ENV_DATABASE_URL} (set it as an environment variable; docs/DEPLOY.md)",
               file=sys.stderr)
         return 2
     try:
-        store = PostgrestKeys(db_url, db_key)
+        PgDatabase(url)   # checks the URL's shape and TLS mode; connects nothing
+        admin = admin_from_env()
     except ValueError as exc:
         print(f"aiswire: {exc}", file=sys.stderr)
         return 2
+    if admin is None:
+        print(f"aiswire: {ENV_PASSWORD_HASH} unset: no /admin", file=sys.stderr)
     trust = os.environ.get(ENV_TRUST_CLIENT_IP, "1" if os.environ.get("FLY_APP_NAME") else "0").strip() == "1"
-    server = StreamServer(store, feed_secret, trust_client_ip_header=trust)
     try:
-        asyncio.run(serve_forever(server, os.environ.get(ENV_HOST, "0.0.0.0").strip() or "0.0.0.0",
-                                  int(os.environ.get(ENV_PORT, "8080")),
-                                  os.environ.get(ENV_INTERNAL_HOST, "::").strip() or "::",
-                                  int(os.environ.get(ENV_INTERNAL_PORT, "8081"))))
+        asyncio.run(_run(url, admin, trust, os.environ.get(ENV_HOST, "0.0.0.0").strip() or "0.0.0.0",
+                         int(os.environ.get(ENV_PORT, "8080"))))
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
+    except Exception as exc:
+        print(f"aiswire: could not start ({type(exc).__name__})", file=sys.stderr)
+        return 1
     return 0

@@ -80,6 +80,7 @@ Anything refused is answered with one message, `{"error": "<text>"}`, and the so
 | The key already has its maximum number of open connections | `Too many connections for this Api Key` |
 | The key already has its maximum from this client address | `Too many connections for this Api Key from this address` |
 | The key's session limit is reached | `Session limit reached: connections with this Api Key last at most <n> seconds; reconnect to continue` |
+| The key's new connections from this client address in the last hour are at its limit | `Too many new connections for this Api Key from this address in the last hour; try again later` |
 | A later subscription names another key | `APIKey cannot change on an open connection` |
 | The subscription is malformed | a sentence saying what is wrong, e.g. `BoundingBoxes is required: ...` |
 
@@ -96,6 +97,7 @@ Limits), `1011` when a send failed.
 | Connections per key | set per key by the operator (2 by default) |
 | Connections per key per client address | set per key, optional |
 | Session length | set per key, optional; the socket is closed with the error above |
+| New connections per key per client address per hour | set per key, optional |
 | Bounding boxes per subscription | 100 |
 | MMSIs per subscription | 50 |
 | Subscription message size | 64 KB |
@@ -114,10 +116,11 @@ The client address is the one the hosting proxy reports (`Fly-Client-IP` on Fly)
   where AISStream may send zeros.
 - **No usable position**: a position report whose position is "not available" (latitude 91 or longitude 181) is
   dropped, not sent.
-- **`time_utc`** is the time the station's batch reached the intake (sent with each sentence in the feed), or the
-  server's clock when that time is missing or implausible. Stations post every few seconds (AIS-catcher's default is
-  15), so it can be up to about 15 seconds after the station heard the message.
-- **Coverage**: only what the stations feeding this server hear.
+- **`time_utc`** is the time the station heard the message, to the second, when its post carries one (AIS-catcher's
+  `rxtime`) within the last 15 minutes; otherwise the time its post reached the server. Stations post every 15
+  seconds or so, so a message without its own time can be up to about 15 seconds older than its `time_utc` says.
+- **Coverage**: only what the stations posting to this server hear, and only those whose stream is on
+  ([STATIONS.md](STATIONS.md)).
 - **Errors** other than the invalid key use this server's own wording (table above), and the limits above are this
   server's.
 - **The rules**: government and Navy vessels are left out and duplicates across stations are sent once
@@ -131,5 +134,5 @@ The client address is the one the hosting proxy reports (`Fly-Client-IP` on Fly)
 stations connected 1, messages per hour 4321, subscribers connected 2
 ```
 
-A station is connected when it has been heard in the last 5 minutes; messages per hour counts messages sent to the
-stream (after the rules) in the last 60 minutes. `GET /health` answers `ok` and the server's counters.
+A station is connected when it has sent a sentence into the stream in the last 5 minutes (a station whose stream is
+off is not counted); messages per hour counts messages sent to the stream (after the rules) in the last 60 minutes. `GET /health` answers `ok` and the server's counters.

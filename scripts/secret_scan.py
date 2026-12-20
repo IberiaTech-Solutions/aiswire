@@ -7,8 +7,9 @@
 
 1. A built-in scan of every file git would commit (tracked, plus untracked files not ignored) for common key
    shapes: Supabase secret, publishable and access tokens, JWTs, AWS, GitHub, Slack, Stripe, private key blocks,
-   Fly tokens; any Supabase project URL; and one known private project reference, matched by its SHA-256 so the
-   reference itself never appears here.
+   Fly tokens, Postgres URLs with a password, this server's own key, token and admin hash shapes; any Supabase
+   project URL; and one known private project reference, matched by its SHA-256 so the reference itself never
+   appears here.
 2. gitleaks, with .gitleaks.toml, over the whole git history and over the working tree, when installed.
 
 Findings are printed redacted: the file, the line and the rule, never the value.
@@ -36,6 +37,12 @@ PATTERNS = {
     "stripe-key": r"\b(sk|rk)_(live|test)_[A-Za-z0-9]{16,}",
     "private-key-block": r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----",
     "fly-token": r"(FlyV1 fm[12]_[A-Za-z0-9+/=_,-]{20,}|\bfo1_[A-Za-z0-9_-]{20,})",
+    # A Postgres URL with a password in it; a placeholder (<password>), a variable ({...}, $...) is not one.
+    "postgres-url-password": r"postgres(?:ql)?://[^\s:/@]+:(?![<{$])[^\s@/]{6,}@",
+    # A stream key or a station token in this server's own shapes (aw_ / st_ and 32 random bytes, base64url).
+    "aiswire-key": r"\b(?:aw|st)_[A-Za-z0-9_-]{43}\b",
+    # An admin password hash: not a password, but it belongs in Fly secrets only.
+    "aiswire-admin-hash": r"\bscrypt:\d+:\d+:\d+:[A-Za-z0-9_-]{16,}:[A-Za-z0-9_-]{32,}",
 }
 
 # SHA-256 of private Supabase project references (20 lowercase letters) that must never appear in this repo.

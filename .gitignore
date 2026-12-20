@@ -19,6 +19,16 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
+# Supabase CLI: the project link and local state (the linked project's reference stays off this repo)
+supabase/.temp/
+supabase/.branches/
+supabase/config.toml
+
+# Backups never enter the repo (scripts/backup_db.sh writes them outside it)
+backups/
+*.sql.gz.gpg
+*.sql.gz.gpg.part
+
 # Fly and editors
 .fly/
 .DS_Store

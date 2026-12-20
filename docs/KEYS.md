@@ -1,25 +1,60 @@
 # Keys
 
-**Keys are issued by the operator, never by this server.** The server has no endpoint to create, list or revoke a
-key, and no admin credential for the database that holds them. Ask the operator of the stream you connect to for a
-key; they issue it, show it to you once, and can revoke it.
+**Keys are issued by the operator, on the server's own admin page.** Ask the operator of the stream you connect to
+for a key; they issue it, it is shown to them once, and they can revoke it.
 
-What the server holds is a low-privilege key (`STREAM_DB_KEY`) that can call exactly two Postgres functions over
-PostgREST, each answering only for the SHA-256 of a key a client presented:
+## Issuing and revoking (operators)
 
-| Function | Body | Answer |
+`/admin` → **Keys** ([DEPLOY.md](DEPLOY.md) sets up the admin password). The form takes a label, an optional email,
+the limits below and a demo flag. The next page shows the new key **once**: `aw_` followed by 32 random bytes in
+base64url. Copy it then; it cannot be shown again, because only its SHA-256 is stored (`public.stream_keys.key_hash`).
+The server never logs a key; its logs name a key by its row `id`.
+
+**Revoke** asks for a confirmation, then sets the key's `revoked_at` (the row stays, for its history). Its open
+connections on this server close at once with `Api Key Is Not Valid`, and it can never connect again. A key revoked
+some other way (directly in the database) is caught by the re-check below, within about a minute.
+
+The Keys page lists every key with its limits, when it was last seen, and its use over the last 24 hours.
+
+## Limits
+
+Set per key; blank means none, except connections (2 by default).
+
+| Limit | Column | What happens when it is reached |
 |---|---|---|
-| `stream_key_check` | `{"p_key_hash": "<sha256 hex>"}` | `[]`, or one row: `id`, `max_connections`, `per_ip_connections`, `max_session_seconds`, `revoked` |
-| `stream_key_seen` | `{"p_key_hash": "<sha256 hex>"}` | nothing; records that the key was used (at most once a minute) |
+| Connections | `max_connections` | `Too many connections for this Api Key` |
+| Connections per client address | `per_ip_connections` | `Too many connections for this Api Key from this address` |
+| Session length, seconds (60 to 86,400) | `max_session_seconds` | the socket is closed with the session error |
+| New connections per client address per hour | `connects_per_ip_per_hour` | `Too many new connections for this Api Key from this address in the last hour; try again later` |
 
-The server never sends a key itself anywhere, never logs it, and names a key in its logs only by its row `id`.
+The exact error texts are in [PROTOCOL.md](PROTOCOL.md). Every key is read only: a key can subscribe and nothing more,
+and the rules ([SUPPRESSION.md](SUPPRESSION.md)) are the same for every key.
 
-- Answers are cached for a minute per key; keys in use are re-checked every 30 seconds, so a revoked key's open
-  sockets close within about a minute.
+## The demo key
+
+One public demo key, read only, tightly limited, revocable like any other. Tick **The public demo key** when issuing
+it; any limit left blank takes the demo's:
+
+| Limit | Demo |
+|---|---|
+| `max_connections` | 20 |
+| `per_ip_connections` | 1 |
+| `max_session_seconds` | 600 |
+| `connects_per_ip_per_hour` | 6 |
+
+## How the server checks a key
+
+- A presented key is hashed (SHA-256) and looked up in `public.stream_keys` by that hash, over the server's own
+  database login (`aiswire_server`). Only the hash ever leaves the server.
+- Answers are cached for a minute per key; keys in use are re-checked every 30 seconds, so a key revoked outside
+  `/admin` has its open sockets closed within about a minute.
 - If the database cannot be reached, a key already known keeps its last answer, so connected subscribers are not
   dropped; a key not seen recently is told to try again shortly.
-- `max_connections` (2 if unset), `per_ip_connections` and `max_session_seconds` (no limit if unset) are enforced at
-  connect time ([PROTOCOL.md](PROTOCOL.md), Limits).
+- `last_seen_at` is written at most once a minute per key. Each key's connections and messages are counted per UTC
+  hour into `public.key_usage`, written once a minute.
 
-An operator running their own copy provides the two functions in their own database, with the key table behind
-them readable by no one else. Every key is read only: a key can subscribe and nothing more.
+## What the server's database login can do
+
+`aiswire_server` reads the five tables; inserts stations, keys, minutes and usage; updates a key's `revoked_at` and
+`last_seen_at`, a station's switches and last post, and adds to the counts. It deletes nothing and can touch no other
+table. The public (publishable) key can only insert into the waitlist. `tests/test_migration.py` checks all of it.

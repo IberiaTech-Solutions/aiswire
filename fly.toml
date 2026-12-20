@@ -1,11 +1,10 @@
 # The stream server on Fly (docs/DEPLOY.md). One machine, always on.
-# Secrets, never in this file: STREAM_FEED_SECRET, STREAM_DB_URL, STREAM_DB_KEY (fly secrets set).
+# Secrets, never in this file: STREAM_DATABASE_URL, ADMIN_PASSWORD_HASH, ADMIN_SESSION_SECRET (fly secrets set).
 #
-# Two listeners: the public websocket, /status and /health on 8080, behind Fly's proxy with TLS
-# (wss://<app>.fly.dev/v0/stream); the intake's feed on 8081, bound on :: for Fly's private network only
-# (http://<app>.internal:8081/internal/feed). 8081 is deliberately in no [[services]] or [http_service] block, so
-# Fly's proxy never exposes it; the feed's shared secret guards it on the private network.
-app = "fiveblasts-stream"
+# One listener on 8080 behind Fly's proxy with TLS: the websocket (wss://<app>.fly.dev/v0/stream), the stations'
+# intake (POST https://<app>.fly.dev/v1/station), /status, /health and /admin. Nothing else is exposed, and the server
+# reaches only its own database.
+app = "aiswire"
 primary_region = "iad"
 kill_signal = "SIGTERM"
 kill_timeout = 15
@@ -15,11 +14,9 @@ kill_timeout = 15
 
 [env]
   PORT = "8080"
-  INTERNAL_PORT = "8081"
-  INTERNAL_HOST = "::"
 
 # Websockets ride the HTTP service (Fly's proxy upgrades them). Never auto-stopped: a subscriber's socket is
-# long-lived and the feed arrives on the private port, which the proxy doesn't see (deploy with --ha=false).
+# long-lived and the stations post around the clock (deploy with --ha=false: one machine holds the live state).
 [http_service]
   internal_port = 8080
   force_https = true

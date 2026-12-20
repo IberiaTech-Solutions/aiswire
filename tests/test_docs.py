@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The docs say what the code does: docs/SUPPRESSION.md's rule table against aiswire/rules.py's constants, and
-docs/PROTOCOL.md's errors and limits against aiswire/protocol.py."""
+"""The docs say what the code does: docs/SUPPRESSION.md's rule table against aiswire/rules.py's constants,
+docs/PROTOCOL.md's errors and limits against aiswire/protocol.py, docs/STATIONS.md's intake against
+aiswire/intake.py, docs/KEYS.md's demo limits against aiswire/admin.py, and docs/DEPLOY.md's variables against the
+code that reads them."""
 from __future__ import annotations
 
 import re
 import unittest
 from pathlib import Path
 
-from aiswire import protocol, rules
+from aiswire import admin, intake, protocol, rules, server
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 
@@ -35,11 +37,35 @@ class DocsTests(unittest.TestCase):
     def test_protocol_doc_matches_code(self):
         text = (DOCS / "PROTOCOL.md").read_text("utf-8")
         for err in (protocol.ERR_KEY, protocol.ERR_KEY_UNVERIFIED, protocol.ERR_TIMEOUT, protocol.ERR_TOO_MANY,
-                    protocol.ERR_TOO_MANY_IP, protocol.ERR_KEY_CHANGED, protocol.err_session("<n>")):
+                    protocol.ERR_TOO_MANY_IP, protocol.ERR_KEY_CHANGED, protocol.ERR_TOO_MANY_CONNECTS,
+                    protocol.err_session("<n>")):
             self.assertIn(f"`{err}`", text)
         self.assertIn(f"| Bounding boxes per subscription | {protocol.MAX_BOXES} |", text)
         self.assertIn(f"| MMSIs per subscription | {protocol.MAX_MMSI} |", text)
         self.assertIn(f"Within **{int(protocol.SUBSCRIBE_TIMEOUT_S)} seconds**", text)
+
+    def test_stations_doc_matches_code(self):
+        text = (DOCS / "STATIONS.md").read_text("utf-8")
+        self.assertIn(f"-H https://<token>@<host>{intake.PATH} gzip on interval 15 response off", text)
+        self.assertIn(f"POST {intake.PATH}", text)
+        self.assertIn(f"| Body on the wire | {intake.MAX_BODY:,} bytes |", text)
+        self.assertIn(f"| Body unzipped | {intake.MAX_UNZIPPED:,} bytes |", text)
+        self.assertIn(f"| Sentences per post | {intake.MAX_LINES:,} |", text)
+        self.assertIn(f"| Posts per station | one per {int(intake.MIN_GAP_S)} second |", text)
+
+    def test_keys_doc_matches_code(self):
+        text = (DOCS / "KEYS.md").read_text("utf-8")
+        for name, value in admin.DEMO_LIMITS.items():
+            self.assertIn(f"| `{name}` | {value} |", text)
+        self.assertIn("`aw_`", text)
+
+    def test_deploy_doc_names_every_variable(self):
+        text = (DOCS / "DEPLOY.md").read_text("utf-8")
+        for name in (server.ENV_DATABASE_URL, admin.ENV_PASSWORD_HASH, admin.ENV_SESSION_SECRET, server.ENV_PORT,
+                     server.ENV_TRUST_CLIENT_IP):
+            self.assertIn(f"`{name}`", text)
+        self.assertIn("python -m aiswire hash-password", text)
+        self.assertIn("aiswire_server", text)
 
 
 if __name__ == "__main__":

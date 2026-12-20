@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The in-process stand-in for AISWire's database: the same interface as aiswire.db.PgDatabase, held in memory, with
+the same rules the schema enforces that the server relies on (unique names and hashes, limits' ranges, revoke as an
+update, usage added up). tests/test_db.py runs one set of checks against both, so the two cannot drift apart.
+
+FlakyDatabase wraps either one: `down` makes every call fail as a lost connection would, and `session_override`
+shortens a key's session limit for the end-to-end run (the schema allows 60 seconds at the least)."""
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+
+from aiswire.db import (DuplicateName, KeyListing, KeyRow, NewKey, StationListing, StationRow, WaitlistRow, utc)
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+@dataclass
+class _Key:
+    id: str
+    new: NewKey
+    created_at: datetime
+    revoked_at: datetime | None = None
+    last_seen_at: datetime | None = None
+
+
+@dataclass
+class _Station:
+    id: str
+    name: str
+    area: str
+    token_hash: str
+    active: bool = True
+    stream_on: bool = False
+    created_at: datetime = field(default_factory=now)
+    last_post_at: datetime | None = None
+
+
+RANGES = {"max_connections": (1, 100), "per_ip_connections": (1, 100), "max_session_seconds": (60, 86400),
+          "connects_per_ip_per_hour": (1, 3600)}
+
+
+class MemoryDatabase:
+    def __init__(self):
+        self.keys: dict[str, _Key] = {}
+        self.stations_: dict[str, _Station] = {}
+        self.minutes: dict[tuple[str, datetime], int] = {}
+        self.usage: dict[tuple[str, datetime], list[int]] = {}
+        self.waitlist_: list[WaitlistRow] = []
+        self.calls: list[tuple[str, tuple]] = []
+        self.closed = False
+
+    def _call(self, name: str, *args) -> None:
+        self.calls.append((name, args))
+
+    # -- keys ----------------------------------------------------------------------------------------------------------
+    async def key_lookup(self, key_hash: str) -> KeyRow | None:
+        self._call("key_lookup", key_hash)
+        for k in self.keys.values():
+            if k.new.key_hash == key_hash:
+                n = k.new
+                return KeyRow(id=k.id, max_connections=n.max_connections, per_ip_connections=n.per_ip_connections,
+                              max_session_seconds=n.max_session_seconds,
+                              connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
+                              revoked=k.revoked_at is not None)
+        return None
+
+    async def key_seen(self, key_id: str) -> None:
+        self._call("key_seen", key_id)
+        k = self.keys.get(key_id)
+        t = now()
+        if k is not None and k.revoked_at is None and (k.last_seen_at is None
+                                                        or k.last_seen_at < t - timedelta(minutes=1)):
+            k.last_seen_at = t
+
+    async def key_usage_add(self, rows) -> None:
+        self._call("key_usage_add", rows)
+        for key_id, hour, c, m in rows:
+            if key_id not in self.keys:
+                raise ValueError("foreign key: no such key")
+            if utc(hour).timestamp() % 3600:
+                raise ValueError("hour not on the hour")
+            cell = self.usage.setdefault((key_id, utc(hour)), [0, 0])
+            cell[0] += c
+            cell[1] += m
+
+    # -- stations ------------------------------------------------------------------------------------------------------
+    async def stations(self) -> list[StationRow]:
+        self._call("stations")
+        return [StationRow(id=s.id, name=s.name, area=s.area, token_hash=s.token_hash, active=s.active,
+                           stream_on=s.stream_on) for s in sorted(self.stations_.values(), key=lambda s: s.created_at)]
+
+    async def station_minutes_add(self, rows, last_posts) -> None:
+        self._call("station_minutes_add", rows, last_posts)
+        for sid, minute, n in rows:
+            if sid not in self.stations_:
+                raise ValueError("foreign key: no such station")
+            if utc(minute).timestamp() % 60:
+                raise ValueError("minute not on the minute")
+            key = (sid, utc(minute))
+            self.minutes[key] = self.minutes.get(key, 0) + n
+        for sid, t in last_posts.items():
+            s = self.stations_.get(sid)
+            if s is not None:
+                s.last_post_at = max(s.last_post_at or utc(t), utc(t))
+
+    # -- /admin --------------------------------------------------------------------------------------------------------
+    async def key_issue(self, new: NewKey) -> str:
+        self._call("key_issue", new)
+        if any(k.new.key_hash == new.key_hash for k in self.keys.values()):
+            raise ValueError("unique: key_hash")
+        for name, (lo, hi) in RANGES.items():
+            v = getattr(new, name)
+            if v is not None and not lo <= v <= hi:
+                raise ValueError(f"check: {name}")
+        key_id = str(uuid.uuid4())
+        self.keys[key_id] = _Key(id=key_id, new=new, created_at=now())
+        return key_id
+
+    async def key_revoke(self, key_id: str) -> bool:
+        self._call("key_revoke", key_id)
+        k = self.keys.get(key_id)
+        if k is None or k.revoked_at is not None:
+            return False
+        k.revoked_at = now()
+        return True
+
+    async def keys_list(self) -> list[KeyListing]:
+        self._call("keys_list")
+        since = now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
+        out = []
+        for k in sorted(self.keys.values(), key=lambda k: (k.revoked_at is not None, -k.created_at.timestamp())):
+            cells = [v for (kid, h), v in self.usage.items() if kid == k.id and h >= since]
+            n = k.new
+            out.append(KeyListing(id=k.id, label=n.label, email=n.email, max_connections=n.max_connections,
+                                  per_ip_connections=n.per_ip_connections, max_session_seconds=n.max_session_seconds,
+                                  connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
+                                  created_at=k.created_at, revoked_at=k.revoked_at, last_seen_at=k.last_seen_at,
+                                  connections_24h=sum(c for c, _ in cells), messages_24h=sum(m for _, m in cells)))
+        return out
+
+    async def station_add(self, name: str, area: str, token_hash: str) -> str:
+        self._call("station_add", name, area, token_hash)
+        if any(s.name == name for s in self.stations_.values()):
+            raise DuplicateName(name)
+        if any(s.token_hash == token_hash for s in self.stations_.values()):
+            raise ValueError("unique: token_hash")
+        sid = str(uuid.uuid4())
+        self.stations_[sid] = _Station(id=sid, name=name, area=area, token_hash=token_hash)
+        return sid
+
+    async def station_set(self, station_id: str, *, active=None, stream_on=None) -> bool:
+        self._call("station_set", station_id, active, stream_on)
+        s = self.stations_.get(station_id)
+        if s is None:
+            return False
+        if active is not None:
+            s.active = active
+        if stream_on is not None:
+            s.stream_on = stream_on
+        return True
+
+    async def stations_list(self) -> list[StationListing]:
+        self._call("stations_list")
+        since = now() - timedelta(hours=24)
+        out = []
+        for s in sorted(self.stations_.values(), key=lambda s: s.created_at):
+            cells = [n for (sid, m), n in self.minutes.items() if sid == s.id and m >= since]
+            out.append(StationListing(id=s.id, name=s.name, area=s.area, active=s.active, stream_on=s.stream_on,
+                                      created_at=s.created_at, last_post_at=s.last_post_at, minutes_24h=len(cells),
+                                      messages_24h=sum(cells)))
+        return out
+
+    async def waitlist(self) -> list[WaitlistRow]:
+        self._call("waitlist")
+        return sorted(self.waitlist_, key=lambda r: r.created_at, reverse=True)
+
+    async def close(self) -> None:
+        self.closed = True
+
+    # -- the public form's insert (anon), for the tests ----------------------------------------------------------------
+    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool) -> bool:
+        """False when the address is already on the list (the API's 409)."""
+        if any(r.email == email for r in self.waitlist_):
+            return False
+        self.waitlist_.append(WaitlistRow(email=email, port=port, plan=plan, can_host=can_host, created_at=now()))
+        return True
+
+
+class FlakyDatabase:
+    """Any Database, with a switch that makes every call fail, and a session limit shortened for chosen keys."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.down = False
+        self.session_override: dict[str, int] = {}
+
+    def __getattr__(self, name):
+        attr = getattr(self.inner, name)
+        if not callable(attr) or name == "close":
+            return attr
+
+        async def call(*args, **kwargs):
+            if self.down:
+                raise ConnectionError("database unreachable (test)")
+            result = await attr(*args, **kwargs)
+            if name == "key_lookup" and result is not None and result.id in self.session_override:
+                from dataclasses import replace
+                result = replace(result, max_session_seconds=self.session_override[result.id])
+            return result
+        return call

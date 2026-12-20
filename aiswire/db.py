@@ -1,0 +1,295 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The server's database: AISWire's own Postgres, reached directly with asyncpg as the role aiswire_server
+(supabase/migrations, docs/DEPLOY.md).
+
+Everything the server reads or writes goes through the small interface below (Database), so the tests run the same
+checks against a real Postgres when one is reachable and against an in-process stand-in when not
+(tests/fake_db.py). The connection string comes from STREAM_DATABASE_URL only; it is never logged or repr'd.
+
+Only hashes are ever sent: a key's or a token's SHA-256. The key or token itself never leaves the server.
+"""
+from __future__ import annotations
+
+import ipaddress
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Protocol
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+DB_TIMEOUT_S = 10.0
+POOL_MIN = 1
+POOL_MAX = 4
+
+
+@dataclass(frozen=True)
+class KeyRow:
+    id: str
+    max_connections: int
+    per_ip_connections: int | None
+    max_session_seconds: int | None
+    connects_per_ip_per_hour: int | None
+    demo: bool
+    revoked: bool
+
+
+@dataclass(frozen=True)
+class StationRow:
+    id: str
+    name: str
+    area: str
+    token_hash: str
+    active: bool
+    stream_on: bool
+
+
+@dataclass(frozen=True)
+class KeyListing:
+    id: str
+    label: str
+    email: str | None
+    max_connections: int
+    per_ip_connections: int | None
+    max_session_seconds: int | None
+    connects_per_ip_per_hour: int | None
+    demo: bool
+    created_at: datetime
+    revoked_at: datetime | None
+    last_seen_at: datetime | None
+    connections_24h: int
+    messages_24h: int
+
+
+@dataclass(frozen=True)
+class StationListing:
+    id: str
+    name: str
+    area: str
+    active: bool
+    stream_on: bool
+    created_at: datetime
+    last_post_at: datetime | None
+    minutes_24h: int
+    messages_24h: int
+
+
+@dataclass(frozen=True)
+class WaitlistRow:
+    email: str
+    port: str
+    plan: str
+    can_host: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class NewKey:
+    key_hash: str
+    label: str
+    email: str | None
+    max_connections: int
+    per_ip_connections: int | None
+    max_session_seconds: int | None
+    connects_per_ip_per_hour: int | None
+    demo: bool
+
+
+class Database(Protocol):
+    """What the server needs, and nothing more."""
+
+    # The stream: keys.
+    async def key_lookup(self, key_hash: str) -> KeyRow | None: ...
+    async def key_seen(self, key_id: str) -> None: ...
+    async def key_usage_add(self, rows: list[tuple[str, datetime, int, int]]) -> None: ...   # key, hour, conns, msgs
+    # The intake: stations.
+    async def stations(self) -> list[StationRow]: ...
+    async def station_minutes_add(self, rows: list[tuple[str, datetime, int]],
+                                  last_posts: dict[str, datetime]) -> None: ...
+    # /admin.
+    async def key_issue(self, new: NewKey) -> str: ...
+    async def key_revoke(self, key_id: str) -> bool: ...
+    async def keys_list(self) -> list[KeyListing]: ...
+    async def station_add(self, name: str, area: str, token_hash: str) -> str: ...
+    async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool: ...
+    async def stations_list(self) -> list[StationListing]: ...
+    async def waitlist(self) -> list[WaitlistRow]: ...
+    async def close(self) -> None: ...
+
+
+class DuplicateName(ValueError):
+    """A station name already taken (names are unique: MetaData.Station names one station)."""
+
+
+def utc(dt: datetime) -> datetime:
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def check_database_url(url: str) -> tuple[str, object]:
+    """(dsn without sslmode, the ssl argument for asyncpg). postgres:// or postgresql:// only. TLS is required except
+    on a loopback address (the tests' throwaway Postgres): sslmode require, verify-ca or verify-full, require when
+    unset. The URL's text is never put in an error."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("postgres", "postgresql") or not parts.hostname:
+        raise ValueError("STREAM_DATABASE_URL must be a postgres:// URL")
+    query = dict(parse_qsl(parts.query))
+    mode = query.pop("sslmode", "")
+    rest = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
+    if _loopback(parts.hostname) and mode in ("", "disable"):
+        return rest, False
+    if mode in ("", "require"):
+        return rest, "require"
+    if mode in ("verify-ca", "verify-full"):
+        return rest, mode
+    raise ValueError("STREAM_DATABASE_URL: sslmode must be require, verify-ca or verify-full")
+
+
+_KEY_COLS = "id, max_connections, per_ip_connections, max_session_seconds, connects_per_ip_per_hour, demo"
+
+
+class PgDatabase:
+    """asyncpg against AISWire's Postgres. No prepared-statement cache, so either Supabase's direct connection or its
+    pooler (session or transaction mode) works."""
+
+    def __init__(self, url: str, *, timeout_s: float = DB_TIMEOUT_S):
+        self._dsn, self._ssl = check_database_url(url)
+        self._timeout = timeout_s
+        self._pool = None
+
+    def __repr__(self) -> str:
+        return "<PgDatabase url=****>"
+
+    async def connect(self) -> "PgDatabase":
+        import asyncpg   # imported here: the tests' in-process path runs without it
+        self._pool = await asyncpg.create_pool(self._dsn, ssl=self._ssl, min_size=POOL_MIN, max_size=POOL_MAX,
+                                               statement_cache_size=0, command_timeout=self._timeout,
+                                               timeout=self._timeout,
+                                               server_settings={"application_name": "aiswire"})
+        return self
+
+    def _p(self):
+        if self._pool is None:
+            raise RuntimeError("database not connected")
+        return self._pool
+
+    # -- keys ----------------------------------------------------------------------------------------------------------
+    async def key_lookup(self, key_hash: str) -> KeyRow | None:
+        r = await self._p().fetchrow(
+            f"select {_KEY_COLS}, revoked_at is not null as revoked from public.stream_keys where key_hash = $1",
+            key_hash)
+        if r is None:
+            return None
+        return KeyRow(id=str(r["id"]), max_connections=r["max_connections"],
+                      per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
+                      connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"], revoked=r["revoked"])
+
+    async def key_seen(self, key_id: str) -> None:
+        await self._p().execute(
+            "update public.stream_keys set last_seen_at = now() where id = $1 and revoked_at is null "
+            "and (last_seen_at is null or last_seen_at < now() - interval '1 minute')", key_id)
+
+    async def key_usage_add(self, rows: list[tuple[str, datetime, int, int]]) -> None:
+        if not rows:
+            return
+        await self._p().executemany(
+            "insert into public.key_usage as u (key_id, hour, connections, messages) values ($1, $2, $3, $4) "
+            "on conflict (key_id, hour) do update set connections = u.connections + excluded.connections, "
+            "messages = u.messages + excluded.messages",
+            [(k, utc(h), c, m) for k, h, c, m in rows])
+
+    # -- stations ------------------------------------------------------------------------------------------------------
+    async def stations(self) -> list[StationRow]:
+        rows = await self._p().fetch(
+            "select id, name, area, token_hash, active, stream_on from public.stations order by created_at")
+        return [StationRow(id=str(r["id"]), name=r["name"], area=r["area"], token_hash=r["token_hash"],
+                           active=r["active"], stream_on=r["stream_on"]) for r in rows]
+
+    async def station_minutes_add(self, rows: list[tuple[str, datetime, int]],
+                                  last_posts: dict[str, datetime]) -> None:
+        async with self._p().acquire() as con:
+            async with con.transaction():
+                if rows:
+                    await con.executemany(
+                        "insert into public.station_minutes as m (station_id, minute, messages) values ($1, $2, $3) "
+                        "on conflict (station_id, minute) do update set messages = m.messages + excluded.messages",
+                        [(s, utc(t), n) for s, t, n in rows])
+                if last_posts:
+                    await con.executemany(
+                        "update public.stations set last_post_at = greatest(coalesce(last_post_at, $2), $2) "
+                        "where id = $1", [(s, utc(t)) for s, t in last_posts.items()])
+
+    # -- /admin --------------------------------------------------------------------------------------------------------
+    async def key_issue(self, new: NewKey) -> str:
+        r = await self._p().fetchval(
+            "insert into public.stream_keys (key_hash, label, email, max_connections, per_ip_connections, "
+            "max_session_seconds, connects_per_ip_per_hour, demo) values ($1, $2, $3, $4, $5, $6, $7, $8) "
+            "returning id",
+            new.key_hash, new.label, new.email, new.max_connections, new.per_ip_connections,
+            new.max_session_seconds, new.connects_per_ip_per_hour, new.demo)
+        return str(r)
+
+    async def key_revoke(self, key_id: str) -> bool:
+        status = await self._p().execute(
+            "update public.stream_keys set revoked_at = now() where id = $1 and revoked_at is null", key_id)
+        return status.endswith(" 1")
+
+    async def keys_list(self) -> list[KeyListing]:
+        rows = await self._p().fetch(
+            "select k.id, k.label, k.email, k.max_connections, k.per_ip_connections, k.max_session_seconds, "
+            "k.connects_per_ip_per_hour, k.demo, k.created_at, k.revoked_at, k.last_seen_at, "
+            "coalesce(sum(u.connections), 0)::bigint as c24, coalesce(sum(u.messages), 0)::bigint as m24 "
+            "from public.stream_keys k left join public.key_usage u "
+            "on u.key_id = k.id and u.hour >= date_trunc('hour', now()) - interval '23 hours' "
+            "group by k.id order by k.revoked_at is not null, k.created_at desc")
+        return [KeyListing(id=str(r["id"]), label=r["label"], email=r["email"], max_connections=r["max_connections"],
+                           per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
+                           connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"],
+                           created_at=r["created_at"], revoked_at=r["revoked_at"], last_seen_at=r["last_seen_at"],
+                           connections_24h=int(r["c24"]), messages_24h=int(r["m24"])) for r in rows]
+
+    async def station_add(self, name: str, area: str, token_hash: str) -> str:
+        import asyncpg
+        try:
+            r = await self._p().fetchval(
+                "insert into public.stations (name, area, token_hash) values ($1, $2, $3) returning id",
+                name, area, token_hash)
+        except asyncpg.UniqueViolationError as exc:
+            if "name" in (exc.constraint_name or ""):
+                raise DuplicateName(name) from None
+            raise
+        return str(r)
+
+    async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool:
+        status = await self._p().execute(
+            "update public.stations set active = coalesce($2, active), stream_on = coalesce($3, stream_on) "
+            "where id = $1", station_id, active, stream_on)
+        return status.endswith(" 1")
+
+    async def stations_list(self) -> list[StationListing]:
+        rows = await self._p().fetch(
+            "select s.id, s.name, s.area, s.active, s.stream_on, s.created_at, s.last_post_at, "
+            "count(m.minute)::bigint as n24, coalesce(sum(m.messages), 0)::bigint as m24 "
+            "from public.stations s left join public.station_minutes m "
+            "on m.station_id = s.id and m.minute >= now() - interval '24 hours' "
+            "group by s.id order by s.created_at")
+        return [StationListing(id=str(r["id"]), name=r["name"], area=r["area"], active=r["active"],
+                               stream_on=r["stream_on"], created_at=r["created_at"], last_post_at=r["last_post_at"],
+                               minutes_24h=int(r["n24"]), messages_24h=int(r["m24"])) for r in rows]
+
+    async def waitlist(self) -> list[WaitlistRow]:
+        rows = await self._p().fetch(
+            "select email, port, plan, can_host, created_at from public.waitlist order by created_at desc")
+        return [WaitlistRow(email=r["email"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
+                            created_at=r["created_at"]) for r in rows]
+
+    async def close(self) -> None:
+        if self._pool is not None:
+            await self._pool.close()
+            self._pool = None

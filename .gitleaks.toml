@@ -36,6 +36,24 @@ description = "Fly.io access token"
 regex = '''(FlyV1 fm[12]_[A-Za-z0-9+/=_,-]{20,}|fo1_[A-Za-z0-9_-]{20,})'''
 keywords = ["FlyV1", "fo1_"]
 
+[[rules]]
+id = "postgres-url-password"
+description = "A Postgres connection URL with a password in it (STREAM_DATABASE_URL belongs in Fly secrets only)"
+regex = '''postgres(?:ql)?://[^\s:/@]+:[^\s@/<{$][^\s@/]{5,}@'''
+keywords = ["postgres://", "postgresql://"]
+
+[[rules]]
+id = "aiswire-key"
+description = "An AISWire stream key or station token (aw_ / st_ and 32 random bytes, base64url)"
+regex = '''\b(?:aw|st)_[A-Za-z0-9_-]{43}\b'''
+keywords = ["aw_", "st_"]
+
+[[rules]]
+id = "aiswire-admin-hash"
+description = "The admin password hash (ADMIN_PASSWORD_HASH belongs in Fly secrets only)"
+regex = '''scrypt:\d+:\d+:\d+:[A-Za-z0-9_-]{16,}:[A-Za-z0-9_-]{32,}'''
+keywords = ["scrypt:"]
+
 # Directory scans: skip local environments and caches (never committed: .gitignore).
 [[allowlists]]
 description = "Local environments and caches (directory scans)"

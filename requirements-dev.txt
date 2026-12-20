@@ -1,3 +1,4 @@
-# The tests: an AISStream-style client (AISStream's own examples use websockets).
+# The tests: an AISStream-style client (AISStream's own examples use websockets). A real Postgres for the database
+# tests is optional (tests/pg.py); without one they run against the in-process stand-in.
 -r requirements.txt
 websockets>=13

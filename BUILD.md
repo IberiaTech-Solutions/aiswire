@@ -1,0 +1,69 @@
+# AISWire: build record
+
+AISWire is a live AIS stream from real stations, served in AISStream's message format so an AISStream client changes
+one address. This file holds the design and the decisions behind it. How to run it is in `docs/`.
+
+## The design: a separate project (Dec 20, 2026)
+
+AISWire is fully separate, from the beginning. It has its own home and its own services, and it reads nothing from any
+other project: no code, no database, no private network.
+
+| Part | Where it lives |
+|---|---|
+| Code | This repo, public, AGPL-3.0 (`LICENSE`) |
+| Database | AISWire's own Supabase project. The schema is the migrations in `supabase/migrations/`: stations, stream keys (hashes only), the waitlist, usage counts |
+| Server | AISWire's own Fly app, `aiswire`: the stream at `/v0/stream`, the intake at `/v1/station`, the admin page at `/admin`, `/status` and `/health` |
+| Intake | Stations post to AISWire directly, using AIS-catcher's own HTTP output (`docs/STATIONS.md`) |
+| Keys | Issued and revoked on the admin page, behind a password the operator sets. The key is shown once and only its SHA-256 is stored |
+| Backups | A nightly encrypted dump on the operator's Mac (`docs/BACKUPS.md`), with its own Keychain passphrase item, `aiswire-backup` |
+
+The server reaches the database with its own role, `aiswire_server`. That role has rights on AISWire's tables and
+nothing else. The public key can do one thing: add a row to the waitlist. Every credential lives in Fly secrets or the
+operator's Keychain, never in this repo.
+
+### What came from Five Blasts, and only this
+
+Some code was copied once from the Five Blasts project and stands alone here, with its tests:
+
+- the AIS decoder, which turns raw `!AIVDM` sentences into AISStream-format envelopes;
+- the intake's protocol code: AIS-catcher's HTTP posts, the bearer token, gzip, and how a batch is split into
+  sentences.
+
+Nothing else came across: no configuration, no credentials, no database, no private internals. Each project keeps its
+own copy and changes it on its own.
+
+## How it is presented (Dec 20, 2026: "Direct now")
+
+The README leads with AISWire as the drop-in replacement for AISStream's websocket: change one URL. The claim is the
+protocol, which holds exactly. Coverage is said as it stands (Charleston, from our own station) and never as a global
+feed. The comparison of the other options stays below it, as written, under "Other options".
+
+## What the stream is
+
+- **The protocol.** AISStream's, at `/v0/stream`: the same subscription and the same message JSON. One field is
+  added, `MetaData.Station`, naming the station that heard the message. The differences are listed in
+  `docs/PROTOCOL.md`.
+- **The source.** Only stations whose stream switch is on. On day one that is one station: ours, in Charleston.
+- **Clean by rule.** A message heard by two stations is sent once. Government and Navy vessels are left out. The
+  exact rule (MMSI ranges and vessel types) is in `docs/SUPPRESSION.md`, and a test fails if the doc and the code
+  disagree.
+- **Limits per key:** connections, connections per address, session length and new connections per address per
+  hour. `/status` gives the stations connected, messages per hour and subscribers connected.
+- **The demo key.** One public demo key, listed in the README's testing section. It carries the same suppression as
+  every key, under tight limits, and it can be revoked on the admin page.
+
+## The dates
+
+- **Dec 20, 2026, early access:** Charleston only, from our own station only. Free keys go by hand to people we
+  approve. Nothing is sold, and no host's data is used.
+- **Dec 23, 2026, open day:** the guide and the stream are announced as live. The code is already public, so the
+  remaining step is to **audit the full git history before the open day**: a full secret and config scan of every
+  commit. The stream opens on the 23rd whatever the audit finds; any finding is fixed before the announcement links
+  here.
+- **Jan 31, 2027:** the commercial decision (payments, pricing, outreach).
+
+The standing gates:
+
+- No host's data enters the stream until counsel has reviewed the host licence and the host has accepted it.
+- Counsel gates the first charge and the first message to a host.
+- A secret that reaches a commit stops the work. It is not pushed, and the operator is told.
