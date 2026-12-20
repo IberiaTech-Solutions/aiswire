@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · AISWire</title>
+<meta name="description" content="What AISWire keeps and why.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#050A13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+    <nav aria-label="Main">
+      <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
+      <a href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <a class="button" href="/key">Get a key</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page col prose">
+    <h1>Privacy</h1>
+    <p class="lede">Effective December 20, 2026. AISWire is run by IberiaTech Solutions LLC.</p>
+
+    <h2>The key form</h2>
+    <p>When you ask for a key we keep your email address, the port or area you named, whether it's for personal or
+      commercial use, and whether you could host a station. We use them to issue your key and to write to you about
+      AISWire. We don't sell them or share them with anyone.</p>
+
+    <h2>Using the stream</h2>
+    <ul>
+      <li>For each key we count connections and messages sent, by the hour, to run the limits and plan capacity.</li>
+      <li>The address a connection comes from is held in memory only, to apply the per-address limits. It is not
+        written to the database or the logs.</li>
+      <li>The stream carries AIS: messages that ships broadcast publicly by radio. Government and Navy vessels are
+        left out.</li>
+    </ul>
+
+    <h2>This website</h2>
+    <p>No cookies, no analytics, no trackers. Vercel serves the pages and keeps its standard request logs.</p>
+
+    <h2>Removing your details</h2>
+    <p>Write to <a href="mailto:support@fiveblasts.app">support@fiveblasts.app</a>, IberiaTech Solutions' support
+      address, and we'll delete your address and answers, and revoke any key issued to it.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Opens to everyone on December 23, 2026. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
+  </div>
+</footer>
+</body>
+</html>

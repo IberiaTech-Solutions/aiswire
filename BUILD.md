@@ -43,6 +43,22 @@ Vercel (IberiaTech Solutions team, project aiswire); its `/status` reads the ser
 on Fly (app aiswire, certificate by Fly): the websocket at `wss://stream.aiswire.com/v0/stream`, stations posting to
 `/v1/station`. aiswire.fly.dev still answers, but nothing published names it.
 
+**The site (Dec 20, 2026).** aiswire.com is plain HTML in `site/` with one shared `style.css`: the home page (the
+switch, a sample of the message format labelled as one, the server's own figures, the one-line change in Python,
+JavaScript and Go, the coverage map, Charleston 1's photos, AISStream beside AISWire, questions), `/key` (the key form)
+and `/privacy`. The map is inline SVG drawn by `scripts/build_map.py` from `data/land-southeast.json` (Natural Earth
+1:10m land, public domain); a station's word on it ("Coming online", "Connected") comes from `/status`, never typed.
+
+**One waitlist (Dec 20, 2026: "Two doors are fine. Two lists are not.").** `/key` posts to `site/api/waitlist.mjs`, a
+Vercel function that checks the four answers and inserts them into AISWire's `waitlist` with the publishable key
+(insert only, RLS); the project URL and key are Vercel environment variables. fiveblasts.com/stream posts to the same
+endpoint, so both doors land in this one table and Five Blasts keeps no copy.
+
+**Hosts choose per product.** A station sends to AISWire only under AISWire's own host agreement, accepted for AISWire
+alone; signing up to host for Five Blasts is not consent for AISWire, nor the other way. aiswire.com takes hosting
+interest on its own key form, never through fiveblasts.com. The agreement waits on counsel, and no host's station feeds
+AISWire before it.
+
 ## What the stream is
 
 - **The protocol.** AISStream's, at `/v0/stream`: the same subscription and the same message JSON. One field is

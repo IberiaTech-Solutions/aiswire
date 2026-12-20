@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get a key · AISWire</title>
+<meta name="description" content="Request a free AISWire key during early access.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#050A13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+    <nav aria-label="Main">
+      <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
+      <a href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <a class="button" href="/key">Get a key</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="page col">
+    <h1>Get a key</h1>
+    <p class="lede">Keys are free during early access. Each one is issued by hand, so tell us what you need.</p>
+
+    <form id="key-form" novalidate>
+      <div>
+        <label for="email">Email</label>
+        <span class="hint" id="email-hint">Where we send your key.</span>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="email-hint">
+      </div>
+      <div>
+        <label for="port">Port or area you need</label>
+        <span class="hint" id="port-hint">AISWire covers Charleston today. Where you need coverage tells us where stations should go next.</span>
+        <input id="port" name="port" type="text" required maxlength="120" placeholder="Port of Savannah" aria-describedby="port-hint">
+      </div>
+      <fieldset>
+        <legend>What it's for</legend>
+        <div class="choices">
+          <label><input type="radio" name="plan" value="personal" required> Personal</label>
+          <label><input type="radio" name="plan" value="commercial"> Commercial</label>
+          <label><input type="radio" name="plan" value="unsure"> Not sure yet</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Could you host a station?</legend>
+        <span class="hint">An AIS receiver near the water, sending to AISWire. Hosts get the stream free while their station is on watch.</span>
+        <div class="choices">
+          <label><input type="radio" name="can_host" value="yes" required> Yes</label>
+          <label><input type="radio" name="can_host" value="no"> No</label>
+        </div>
+      </fieldset>
+      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="send">
+        <button class="button" type="submit" id="send">Request a key</button>
+        <p class="result" id="result" role="status" aria-live="polite"></p>
+        <p class="fine">We keep your email and answers only to issue your key and to write to you about AISWire.
+          <a href="/privacy">Privacy</a>.</p>
+      </div>
+    </form>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Opens to everyone on December 23, 2026. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
+  </div>
+</footer>
+<script>
+  const form = document.getElementById("key-form"), result = document.getElementById("result"), send = document.getElementById("send");
+  function say(text, bad) { result.textContent = text; result.className = "result" + (bad ? " bad" : ""); }
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const email = String(f.get("email") || "").trim(), port = String(f.get("port") || "").trim();
+    if (!form.email.checkValidity() || !email) { say("Check the email address.", true); form.email.focus(); return; }
+    if (!port) { say("Name the port or area you need.", true); form.port.focus(); return; }
+    if (!f.get("plan")) { say("Choose what it's for.", true); return; }
+    if (!f.get("can_host")) { say("Say whether you could host a station.", true); return; }
+    send.disabled = true; say("");
+    try {
+      const r = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, port, plan: f.get("plan"), can_host: f.get("can_host") === "yes", website: f.get("website") || "" }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "That didn't go through. Try again in a minute.");
+      form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
+      say("Thanks. We'll write to " + email + " when your key is ready.");
+    } catch (err) { send.disabled = false; say(err.message, true); }
+  });
+</script>
+</body>
+</html>

@@ -37,3 +37,5 @@ backups/
 
 # Scan reports
 gitleaks-report*.json
+.vercel
+.env*

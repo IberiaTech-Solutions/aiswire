@@ -20,9 +20,8 @@ change the address and the key, and that's the switch. One field is added:
   won't pretend it is. If your port isn't covered yet, the options at the
   bottom of this page are what else there is.
 - **Keys:** free during early access, handed out by hand. Ask at
-  fiveblasts.com/stream and tell me which port you need.
-- **Dates:** early access starts as soon as the server is deployed. The
-  stream opens to everyone on December 23, 2026. Pricing is decided on
+  aiswire.com/key and tell me which port you need.
+- **Dates:** early access is open now. The stream opens to everyone on December 23, 2026. Pricing is decided on
   January 31, 2027, and everyone on the list hears it first. Nothing is for
   sale until then.
 
@@ -35,10 +34,11 @@ differs from AISStream, and the limits on a key: docs/PROTOCOL.md.
 ## Host a station
 
 If you already run an AIS station, or you would put one up in a US port, that
-is how AISWire grows. Hosts get the stream and Five Blasts Pro free while
-their station is on watch.
+is how AISWire grows. Hosts get the stream free while their station is on
+watch. Say so on the key form: aiswire.com/key.
 
-Host signup: fiveblasts.com/stations
+A station sends to AISWire only under AISWire's own host agreement, which the
+host accepts for AISWire alone.
 
 ## The code
 
