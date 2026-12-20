@@ -10,7 +10,7 @@ change the address and the key, and that's the switch. One field is added:
 
 ```diff
 - wss://stream.aisstream.io/v0/stream
-+ wss://aiswire.fly.dev/v0/stream
++ wss://stream.aiswire.com/v0/stream
 ```
 
 ## Where it stands

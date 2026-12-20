@@ -98,7 +98,7 @@ ADMIN_SESSION_SECRET=<the random line>
 ```sh
 fly deploy --ha=false
 fly ips list --app aiswire                     # a shared IPv4 and an IPv6
-curl -s https://aiswire.fly.dev/status
+curl -s https://stream.aiswire.com/status
 ```
 
 If `fly.toml`'s `app` is not your app's name, pass `--app <app-name>` to `fly deploy`.
@@ -118,12 +118,12 @@ malformed.
 
 ## 4. A station
 
-1. Open `https://aiswire.fly.dev/admin`, log in, go to **Stations**, and add the station: its public name (what
+1. Open `https://stream.aiswire.com/admin`, log in, go to **Stations**, and add the station: its public name (what
    subscribers see in `MetaData.Station`) and its area.
 2. The next page shows the station's line once, with its token in it:
 
    ```
-   -H https://<token>@aiswire.fly.dev/v1/station gzip on interval 15 response off
+   -H https://<token>@stream.aiswire.com/v1/station gzip on interval 15 response off
    ```
 
    Put it in the station's AIS-catcher configuration beside any outputs it already has, and restart AIS-catcher
@@ -138,7 +138,7 @@ Keys are issued on the same page's **Keys** tab ([KEYS.md](KEYS.md)).
 ```sh
 python -c 'import asyncio, json, websockets
 async def main():
-    async with websockets.connect("wss://aiswire.fly.dev/v0/stream") as ws:
+    async with websockets.connect("wss://stream.aiswire.com/v0/stream") as ws:
         await ws.send(json.dumps({"APIKey": input("key: "), "BoundingBoxes": [[[32.5, -80.2], [33.0, -79.5]]]}))
         for _ in range(3): print(await ws.recv())
 asyncio.run(main())'

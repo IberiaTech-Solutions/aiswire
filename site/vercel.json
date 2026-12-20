@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
-  "rewrites": [{ "source": "/status", "destination": "https://aiswire.fly.dev/status" }],
+  "rewrites": [{ "source": "/status", "destination": "https://stream.aiswire.com/status" }],
   "headers": [
     {
       "source": "/(.*)",

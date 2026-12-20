@@ -38,6 +38,11 @@ The README leads with AISWire as the drop-in replacement for AISStream's websock
 protocol, which holds exactly. Coverage is said as it stands (Charleston, from our own station) and never as a global
 feed. The comparison of the other options stays below it, as written, under "Other options".
 
+**Addresses (Dec 20, 2026).** aiswire.com (registered at Namecheap, DNS there) is the one-page site in `site/`, on
+Vercel (IberiaTech Solutions team, project aiswire); its `/status` reads the server's. stream.aiswire.com is the server
+on Fly (app aiswire, certificate by Fly): the websocket at `wss://stream.aiswire.com/v0/stream`, stations posting to
+`/v1/station`. aiswire.fly.dev still answers, but nothing published names it.
+
 ## What the stream is
 
 - **The protocol.** AISStream's, at `/v0/stream`: the same subscription and the same message JSON. One field is
