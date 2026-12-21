@@ -69,6 +69,21 @@ alone; signing up to host for Five Blasts is not consent for AISWire, nor the ot
 interest on its own key form, never through fiveblasts.com. The agreement waits on counsel, and no host's station feeds
 AISWire before it.
 
+**The hero stays (Dec 20, 2026: "do your recommendation").** Of the three heroes compared (the live one, the
+map leading, one centred column), the live one stays: the headline and the one-line switch beside the sample stream,
+the product shown first. The map leads once three or more stations are on watch; until then one dot reads as small.
+
+**Bluesky (Dec 20, 2026).** AISWire's one social account is @aiswire.com on Bluesky (opened by the operator; X or Bluesky was the choice,
+no Instagram or Facebook). The handle is verified by `site/.well-known/atproto-did`, which holds the account's public DID and is served
+as text. Posts go out only with the operator's yes, and the first waits until Charleston 1 is on watch.
+
+**The page's samples are tested (Dec 20, 2026).** `tests/test_page_samples.py` reads the Python and JavaScript samples
+out of `site/index.html`, swaps only the address and the key, runs each as its own process (Python with the test's
+interpreter, JavaScript with Node's built-in WebSocket) against a local server, and has each print `PositionReport`
+and the station's name after a station posts a Charleston position. Both pass. The Go sample is checked for the same
+address, key and box only: running it needs Go and a module download, and the suite reaches nothing beyond
+127.0.0.1.
+
 ## What the stream is
 
 - **The protocol.** AISStream's, at `/v0/stream`: the same subscription and the same message JSON. One field is
@@ -90,7 +105,11 @@ AISWire before it.
 - **Dec 23, 2026, open day:** the guide and the stream are announced as live. The code is already public, so the
   remaining step is to **audit the full git history before the open day**: a full secret and config scan of every
   commit. The stream opens on the 23rd whatever the audit finds; any finding is fixed before the announcement links
-  here.
+  here. First pass Dec 20, 2026 (13 commits, every branch): gitleaks with the default rules and with
+  `.gitleaks.toml`, and a search of every diff for personal addresses, private hostnames and network addresses,
+  Five Blasts' project ref and token shapes. Clean: every token-shaped string is a scanner pattern or a test value
+  built at runtime, and every commit's author is GitHub's no-reply address. The same pass runs again on the 23rd over
+  whatever is committed by then.
 - **Jan 31, 2027:** the commercial decision (payments, pricing, outreach).
 
 The standing gates:
