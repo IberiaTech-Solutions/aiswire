@@ -650,10 +650,10 @@ on Dec 23 after the deploy, so that nothing goes public before the emails.
   (Stripe's "How Managed Payments works"). They now name both: our portal (from /key and the key email) and the
   Link account at link.com, which Link's receipts point to. Link also emails a trial-start confirmation and a
   trial-ending reminder before the first charge.
+- **Key email, changed on Luis's word ("change the email yes"):** "(30 days, and nobody pays before February 1,
+  2027)" sat beside a February 1 date that is about 40 days out for a December key. It now reads "It's free until
+  <free_until>; nobody pays before February 1, 2027."
 - **Open:**
-  - The key email's "(30 days, and nobody pays before February 1, 2027)" sits beside a February 1 date that is 40
-    days out for a December key. The proposed text, "It's free until <free_until>; nobody pays before February 1,
-    2027.", waits for Luis's word.
   - Gmail turns "LINK.COM*" in the plain-text email into a link to link.com.
   - The sandbox portal emails only team members, so the emailed login link is unproved until live.
 
