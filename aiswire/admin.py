@@ -59,6 +59,7 @@ MIN_PASSWORD = 12
 STATION_TOKEN_PREFIX = "st_"
 MAX_LABEL = 80
 MAX_NAME = 80
+MAX_PERSON = 120               # a key holder's name, and the port a key is for (the migration's checks)
 MAX_AREA = 120
 EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
@@ -379,7 +380,8 @@ class Admin:
         keys = await self.db.keys_list()
         rows = "".join(
             f'<tr class="{"off" if k.revoked_at else ""}"><td>{esc(k.label)}{" (demo)" if k.demo else ""}</td>'
-            f'<td>{esc(k.email or "")}</td><td>{k.max_connections}</td><td>{limit(k.per_ip_connections)}</td>'
+            f'<td>{esc(k.name or "")}</td><td>{esc(k.email or "")}</td><td>{esc(k.port or "")}</td>'
+            f'<td>{k.max_connections}</td><td>{limit(k.per_ip_connections)}</td>'
             f'<td>{limit(k.max_session_seconds)}</td><td>{limit(k.connects_per_ip_per_hour)}</td>'
             f'<td>{when(k.created_at)}</td><td>{when(k.last_seen_at)}</td>'
             f'<td>{k.connections_24h} connections, {k.messages_24h} messages</td>'
@@ -389,7 +391,10 @@ class Admin:
                 f'<form method="post" action="/admin/keys"><fieldset><legend>Issue a key</legend>'
                 f'<input type="hidden" name="csrf" value="{esc(self._csrf(nonce))}">'
                 f'<label>Label <input type="text" name="label" maxlength="{MAX_LABEL}" required></label>'
-                f'<label>Email <input type="email" name="email" maxlength="254"></label><br>'
+                f'<label>Name <input type="text" name="name" maxlength="{MAX_PERSON}"></label>'
+                f'<label>Email <input type="email" name="email" maxlength="254"></label>'
+                f'<label>Port <input type="text" name="port" maxlength="{MAX_PERSON}" '
+                f'placeholder="Charleston Harbor"></label><br>'
                 f'<label>Connections <input type="number" name="max_connections" min="1" max="100" '
                 f'placeholder="{DEFAULT_MAX_CONNECTIONS}"></label>'
                 f'<label>Per address <input type="number" name="per_ip_connections" min="1" max="100"></label>'
@@ -398,11 +403,12 @@ class Admin:
                 f'min="1" max="3600"></label><br>'
                 f'<label><input type="checkbox" name="demo" value="1"> The public demo key (blank limits become: '
                 f'{esc(demo)})</label><br><button>Issue</button>'
-                f'<p class="note">The key is shown once, on the next page. Only its SHA-256 is stored.</p>'
+                f'<p class="note">The key is shown once, on the next page. Only its SHA-256 is stored. A key for a '
+                f'person carries their name, email and port (from the waitlist); the demo key carries none.</p>'
                 f'</fieldset></form>'
                 f'<p>{sum(1 for k in keys if not k.revoked_at)} live, {sum(1 for k in keys if k.revoked_at)} revoked. '
                 f'Blank limits mean none (connections: {DEFAULT_MAX_CONNECTIONS}).</p>'
-                f'<table><tr><th>Label</th><th>Email</th><th>Connections</th><th>Per address</th>'
+                f'<table><tr><th>Label</th><th>Name</th><th>Email</th><th>Port</th><th>Connections</th><th>Per address</th>'
                 f'<th>Session seconds</th><th>New per address per hour</th><th>Issued</th><th>Last seen</th>'
                 f'<th>Last 24 h</th><th></th></tr>{rows}</table>')
         return self._page("Keys", body, nonce, status)
@@ -430,12 +436,18 @@ class Admin:
         email = str(form.get("email", "")).strip().lower() or None
         if email is not None and (len(email) > 254 or not EMAIL.match(email)):
             raise FormError("Email: not an address (or leave it blank)")
+        name = " ".join(str(form.get("name", "")).split()) or None
+        if name is not None and len(name) > MAX_PERSON:
+            raise FormError(f"Name: up to {MAX_PERSON} characters (or leave it blank)")
+        port = " ".join(str(form.get("port", "")).split()) or None
+        if port is not None and len(port) > MAX_PERSON:
+            raise FormError(f"Port: up to {MAX_PERSON} characters (or leave it blank)")
         demo = str(form.get("demo", "")) == "1"
         limits = {name: self._int(form, name) for name in LIMIT_RANGES}
         if demo:
             limits = {k: (v if v is not None else DEMO_LIMITS[k]) for k, v in limits.items()}
         key = new_key()
-        return key, NewKey(key_hash=key_hash(key), label=label, email=email,
+        return key, NewKey(key_hash=key_hash(key), label=label, email=email, name=name, port=port,
                            max_connections=limits["max_connections"] or DEFAULT_MAX_CONNECTIONS,
                            per_ip_connections=limits["per_ip_connections"],
                            max_session_seconds=limits["max_session_seconds"],
@@ -575,10 +587,10 @@ class Admin:
     async def waitlist_page(self, request: web.Request) -> web.Response:
         nonce, _ = await self._guard(request, post=False)
         rows = await self.db.waitlist()
-        table = "".join(f'<tr><td>{esc(r.email)}</td><td>{esc(r.port)}</td><td>{esc(r.plan)}</td>'
+        table = "".join(f'<tr><td>{esc(r.name or "")}</td><td>{esc(r.email)}</td><td>{esc(r.port)}</td><td>{esc(r.plan)}</td>'
                         f'<td>{"yes" if r.can_host else "no"}</td><td>{when(r.created_at)}</td></tr>' for r in rows)
         hosts = sum(1 for r in rows if r.can_host)
         body = (f'<p>{len(rows)} on the list, {hosts} willing to host. Newest first. Read only.</p>'
-                f'<table><tr><th>Email</th><th>Port or area</th><th>Use</th><th>Could host</th><th>Joined</th></tr>'
+                f'<table><tr><th>Name</th><th>Email</th><th>Port or area</th><th>Use</th><th>Could host</th><th>Joined</th></tr>'
                 f'{table}</table>')
         return self._page("Waitlist", body, nonce)

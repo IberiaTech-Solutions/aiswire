@@ -52,7 +52,7 @@ by `scripts/build_map.py` from `data/land-southeast.json` (Natural Earth 1:10m l
 on it comes from `/stations.json`, never typed.
 
 **One waitlist (Dec 20, 2026: "Two doors are fine. Two lists are not.").** `/key` posts to `site/api/waitlist.mjs`, a
-Vercel function that checks the four answers and inserts them into AISWire's `waitlist` with the publishable key
+Vercel function that checks the five answers (name since Dec 20, 2026) and inserts them into AISWire's `waitlist` with the publishable key
 (insert only, RLS); the project URL and key are Vercel environment variables. fiveblasts.com/stream posts to the same
 endpoint, so both doors land in this one table and Five Blasts keeps no copy.
 
@@ -147,24 +147,29 @@ email. No key email is sent until the operator approves its text.
 ### Open conflicts (Dec 20, 2026, waiting on the operator)
 
 Settled the same night: where hosts sign up (one licence at fiveblasts.com/stations; the README, the terms draft and
-the pages now say so) and the figures in a public file (moved to private notes).
+the pages now say so) and the figures in a public file (moved to private notes). Then four more (Dec 20, 2026):
 
-1. **Government ships the number rule misses.** Building the home page's replay from NOAA's record of Oct 12, 2024
-   found government ships that `docs/SUPPRESSION.md`'s MMSI and type rule lets through: MARAD's Ready Reserve ro-ros
-   (CAPE DECISION, CAPE DOMINGO, CAPE DOUGLAS, CAPE EDMONT, MMSIs 366...), the Navy oiler JOSHUA HUMPHREYS (367862000)
-   and NOAA Ship THOMAS JEFFERSON (369958000). The replay leaves them out by number; the live stream would carry them.
-2. **What hosts get.** The sync says the stream plus Five Blasts Pro. aiswire.com, `/key` and the README say only
-   "the stream free while their station is on watch"; fiveblasts.com/stream says hosts get Pro.
-3. **Support.** The sync says GitHub issues, not email. `site/privacy.html` sends people to support@fiveblasts.app,
-   a Five Blasts address.
-4. **Name and port on each key.** The sync ties every key to a name, an email and a port. The tables hold no name
-   anywhere: `waitlist` has email, port, use and can-host; `stream_keys` has a required label and an optional email,
-   and no port.
-5. **Open day.** The page says "Opens to everyone on December 23, 2026", and "The dates" below say the stream opens
+- **Government ships the number rule missed** ("Add a named government list"): building the replay from NOAA's record
+  of Oct 12, 2024 found MARAD's Ready Reserve ro-ros (CAPE DECISION, CAPE DOMINGO, CAPE DOUGLAS, CAPE EDMONT), the Navy
+  oiler JOSHUA HUMPHREYS and NOAA Ship THOMAS JEFFERSON passing the MMSI and type rule. They are now a named list,
+  `EXCLUDED_MMSIS` in `aiswire/rules.py`, each with its name in `docs/SUPPRESSION.md`; `tests/test_docs.py` keeps the
+  two in step, and more are added by name as they are found.
+- **What hosts get** ("Stream plus Five Blasts Pro"): the stream and Five Blasts Pro, free while their station is on
+  watch, on aiswire.com, `/key`, the README and the terms draft, as fiveblasts.com/stream says.
+- **Support** ("Issues, plus an email for data removal"): questions go to GitHub issues (`/privacy`, the README); a
+  request to remove someone's details keeps the email, since it shouldn't be public.
+- **Name and port on each key** ("Add name to the forms and keys"): both forms ask a name (aiswire.com/key and
+  fiveblasts.com/stream, through the one endpoint); migration `20261221010000_names` adds `name` to the waitlist and
+  `name` and `port` to `stream_keys`, applied to AISWire's database the same night; `/admin` issues a key with the
+  holder's name, email and port and lists them. Waitlist rows from before have no name.
+
+Still open:
+
+1. **Open day.** The page says "Opens to everyone on December 23, 2026", and "The dates" below say the stream opens
    on the 23rd. The sync holds every hand-issued key until Charleston data is confirmed flowing, which may come later.
-6. **"Stations we own."** The sync says the stream comes from stations we own; the host model has hosts' own stations
+2. **"Stations we own."** The sync says the stream comes from stations we own; the host model has hosts' own stations
    feeding it once counsel clears it.
-7. **Gijón.** Five Blasts' record (docs/research/harbors/gijon/stations.md there) has no Gijón host: Gijón is heard
+3. **Gijón.** Five Blasts' record (docs/research/harbors/gijon/stations.md there) has no Gijón host: Gijón is heard
    through AISHub's station 2526 and AISStream, and nobody was asked to host. So there is no application to have
    accepted, and the data Five Blasts shows for Gijón today is AISHub's, which never enters AISWire anyway.
 

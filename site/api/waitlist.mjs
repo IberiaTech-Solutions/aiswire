@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The key form's one endpoint. It checks the four answers, then inserts them into AISWire's waitlist with the
-// project's publishable key, which may insert those four columns and read nothing (row level security). The project
+// The key form's one endpoint. It checks the five answers (name, email, port or area, use, could host), then inserts
+// them into AISWire's waitlist with the project's publishable key, which may insert those columns and read nothing
+// (row level security). The project
 // URL and the key are Vercel environment variables, never in this repository.
 
 const PLANS = new Set(["personal", "commercial", "unsure"]);
@@ -19,10 +20,12 @@ export async function POST(request) {
   if (!body || typeof body !== "object") return reply(400, "Send the form as JSON.");
   if (body.website) return reply(200, "ok"); // the field people never see
 
+  const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
   const email = String(body.email ?? "").trim().toLowerCase();
   const port = String(body.port ?? "").trim();
   const plan = String(body.plan ?? "");
   const canHost = body.can_host;
+  if (name.length < 1 || name.length > 120) return reply(400, "Give your name, up to 120 characters.");
   if (email.length > 254 || !EMAIL.test(email)) return reply(400, "Check the email address.");
   if (port.length < 1 || port.length > 120) return reply(400, "Name the port or area, up to 120 characters.");
   if (!PLANS.has(plan)) return reply(400, "Choose what it's for.");
@@ -35,7 +38,7 @@ export async function POST(request) {
     r = await fetch(`${url}/rest/v1/waitlist`, {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ email, port, plan, can_host: canHost }),
+      body: JSON.stringify({ name, email, port, plan, can_host: canHost }),
       signal: AbortSignal.timeout(8000),
     });
   } catch { return reply(502, "That didn't go through. Try again in a minute."); }

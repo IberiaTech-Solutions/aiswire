@@ -136,7 +136,8 @@ class MemoryDatabase:
         for k in sorted(self.keys.values(), key=lambda k: (k.revoked_at is not None, -k.created_at.timestamp())):
             cells = [v for (kid, h), v in self.usage.items() if kid == k.id and h >= since]
             n = k.new
-            out.append(KeyListing(id=k.id, label=n.label, email=n.email, max_connections=n.max_connections,
+            out.append(KeyListing(id=k.id, label=n.label, email=n.email, name=n.name, port=n.port,
+                                  max_connections=n.max_connections,
                                   per_ip_connections=n.per_ip_connections, max_session_seconds=n.max_session_seconds,
                                   connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
                                   created_at=k.created_at, revoked_at=k.revoked_at, last_seen_at=k.last_seen_at,
@@ -200,11 +201,11 @@ class MemoryDatabase:
         self.closed = True
 
     # -- the public form's insert (anon), for the tests ----------------------------------------------------------------
-    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool) -> bool:
+    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None) -> bool:
         """False when the address is already on the list (the API's 409)."""
         if any(r.email == email for r in self.waitlist_):
             return False
-        self.waitlist_.append(WaitlistRow(email=email, port=port, plan=plan, can_host=can_host, created_at=now()))
+        self.waitlist_.append(WaitlistRow(email=email, name=name, port=port, plan=plan, can_host=can_host, created_at=now()))
         return True
 
 

@@ -23,7 +23,7 @@
 8. The host keeps its data and can stop at any time by turning its station off.
 9. The host's station is listed by its public name and area on aiswire.com (docs/STATIONS.md); never the host's name
    or contact.
-10. The host gets the stream free while its station is on watch and meets the host standard (docs/STATIONS.md).
+10. The host gets the stream, and Five Blasts Pro, free while its station is on watch and meets the host standard (docs/STATIONS.md).
 
 ## For counsel
 

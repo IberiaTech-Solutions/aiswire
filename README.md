@@ -35,8 +35,8 @@ differs from AISStream, and the limits on a key: docs/PROTOCOL.md.
 
 If you already run an AIS station, or you would put one up in a US port, that
 is how AISWire grows. Hosts sign up once, at fiveblasts.com/stations, under
-one host licence that covers Five Blasts and AISWire, and get the stream free
-while their station is on watch.
+one host licence that covers Five Blasts and AISWire, and get the stream and
+Five Blasts Pro free while their station is on watch.
 
 Every station on the stream is listed on aiswire.com with its state, 7-day uptime and the
 ships only it hears (docs/STATIONS.md, which also sets the host standard). Draft terms, with
@@ -134,7 +134,8 @@ two months behind. Useless for a live map. Fine for research and history.
 
 Luis Lozoya. I build Five Blasts (fiveblasts.com) and AISWire, and I am based
 in Charleston, South Carolina. If I got something on this page wrong, open an
-issue and I will fix it.
+issue and I will fix it. Questions about AISWire go to GitHub issues too; a
+request to remove your details goes by email (aiswire.com/privacy).
 
 ## Sources
 

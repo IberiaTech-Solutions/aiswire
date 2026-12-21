@@ -177,7 +177,8 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await b.login(self.password), 303)
         _, page, _ = await b.get("/admin/keys")
         status, page, _ = await b.post("/admin/keys", {"csrf": b.csrf(page), "label": "Ana's app",
-                                                       "email": "Ana@Example.org", "max_connections": "1"})
+                                                       "email": "Ana@Example.org", "name": "  Ana   Example ",
+                                                       "port": "Charleston Harbor", "max_connections": "1"})
         self.assertEqual(status, 200)
         keys = re.findall(r"aw_[A-Za-z0-9_-]{43}", page)
         self.assertEqual(len(set(keys)), 1, "the key is on the page that made it")
@@ -188,6 +189,7 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(key, repr(self.db.keys) + repr(self.db.calls), "never the key itself")
         self.assertEqual((stored.new.label, stored.new.email, stored.new.max_connections), ("Ana's app",
                                                                                              "ana@example.org", 1))
+        self.assertEqual((stored.new.name, stored.new.port), ("Ana Example", "Charleston Harbor"))
         _, listing, _ = await b.get("/admin/keys")
         self.assertNotIn(key, listing, "never shown again")
         self.assertIn("Ana&#x27;s app", listing, "escaped")
@@ -273,13 +275,14 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "active": "off"})
         self.assertFalse(self.server.intake.by_hash[st.token_hash].active)
 
-        await self.db.waitlist_insert("first@example.org", "Charleston", "personal", True)
+        await self.db.waitlist_insert("first@example.org", "Charleston", "personal", True, "<i>Ana</i>")
         await self.db.waitlist_insert("second@example.org", "<b>Savannah</b>", "commercial", False)
         status, page, _ = await b.get("/admin/waitlist")
         self.assertEqual(status, 200)
         self.assertIn("2 on the list, 1 willing to host", page)
         self.assertLess(page.index("second@example.org"), page.index("first@example.org"), "newest first")
         self.assertIn("&lt;b&gt;Savannah&lt;/b&gt;", page, "escaped")
+        self.assertIn("&lt;i&gt;Ana&lt;/i&gt;", page, "the name, escaped")
         self.assertNotIn("<form method=\"post\" action=\"/admin/waitlist", page, "read only")
 
 

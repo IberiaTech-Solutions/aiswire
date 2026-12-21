@@ -31,8 +31,8 @@ class Contract:
     """The checks; a subclass gives self.db (the interface) and self.waitlist_insert (the public form's insert)."""
 
     async def test_keys(self):
-        key, nk = new("Alpha", email="a@example.org", max_connections=3, per_ip_connections=1,
-                      max_session_seconds=600, connects_per_ip_per_hour=6, demo=True)
+        key, nk = new("Alpha", email="a@example.org", name="Ana Example", port="Charleston Harbor", max_connections=3,
+                      per_ip_connections=1, max_session_seconds=600, connects_per_ip_per_hour=6, demo=True)
         kid = await self.db.key_issue(nk)
         row = await self.db.key_lookup(key_hash(key))
         self.assertEqual((row.id, row.max_connections, row.per_ip_connections, row.max_session_seconds,
@@ -40,6 +40,7 @@ class Contract:
         self.assertIsNone(await self.db.key_lookup(key_hash(new_key())))
         listed = {k.id: k for k in await self.db.keys_list()}
         self.assertIsNone(listed[kid].last_seen_at)
+        self.assertEqual((listed[kid].name, listed[kid].port), ("Ana Example", "Charleston Harbor"))
         await self.db.key_seen(kid)
         first = {k.id: k for k in await self.db.keys_list()}[kid].last_seen_at
         self.assertIsNotNone(first)
@@ -92,13 +93,15 @@ class Contract:
                          ("Station One", "Charleston Harbor", 2, 6, t2))
 
     async def test_waitlist(self):
-        self.assertTrue(await self.waitlist_insert("first@example.org", "Charleston", "personal", True))
+        self.assertTrue(await self.waitlist_insert("first@example.org", "Charleston", "personal", True, "Ana"))
         self.assertTrue(await self.waitlist_insert("second@example.org", "Savannah", "commercial", False))
         self.assertFalse(await self.waitlist_insert("first@example.org", "Elsewhere", "unsure", False),
                          "an address already there is refused (the form reads it as success)")
         rows = await self.db.waitlist()
         self.assertEqual([r.email for r in rows], ["second@example.org", "first@example.org"], "newest first")
-        self.assertEqual((rows[1].port, rows[1].plan, rows[1].can_host), ("Charleston", "personal", True))
+        self.assertEqual((rows[1].name, rows[1].port, rows[1].plan, rows[1].can_host),
+                         ("Ana", "Charleston", "personal", True))
+        self.assertIsNone(rows[0].name, "rows from before the name was asked have none")
         self.assertEqual(await self.db.hosts_offered(), 1, "only the answers that said they could host")
 
 

@@ -27,6 +27,10 @@ class DocsTests(unittest.TestCase):
         self.assertEqual(set(table_row(text, "Excluded MMSI prefixes (nine-digit MMSIs)")),
                          set(rules.EXCLUDED_MMSI_PREFIXES))
         self.assertEqual({int(v) for v in table_row(text, "Excluded ship types")}, set(rules.EXCLUDED_SHIP_TYPES))
+        self.assertEqual({int(v) for v in table_row(text, "Excluded MMSIs (named government ships)")},
+                         set(rules.EXCLUDED_MMSIS))
+        for mmsi in rules.EXCLUDED_MMSIS:
+            self.assertIn(f"`{mmsi}`:", text, "each named ship explained")
         self.assertEqual([float(v) for v in table_row(text, "Dedupe window")], [rules.DEDUPE_S])
         for prefix in rules.EXCLUDED_MMSI_PREFIXES:
             self.assertIn(f"`{prefix}`:", text, "each prefix explained")

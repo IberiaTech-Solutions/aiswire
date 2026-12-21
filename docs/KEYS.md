@@ -5,8 +5,9 @@ for a key; they issue it, it is shown to them once, and they can revoke it.
 
 ## Issuing and revoking (operators)
 
-`/admin` → **Keys** ([DEPLOY.md](DEPLOY.md) sets up the admin password). The form takes a label, an optional email,
-the limits below and a demo flag. The next page shows the new key **once**: `aw_` followed by 32 random bytes in
+`/admin` → **Keys** ([DEPLOY.md](DEPLOY.md) sets up the admin password). The form takes a label, the holder's name, email and
+port (from the waitlist; all three blank for the demo key), the limits below and a demo flag. Every key issued to a
+person carries all three, so whoever holds a key can be reached about it. The next page shows the new key **once**: `aw_` followed by 32 random bytes in
 base64url. Copy it then; it cannot be shown again, because only its SHA-256 is stored (`public.stream_keys.key_hash`).
 The server never logs a key; its logs name a key by its row `id`.
 

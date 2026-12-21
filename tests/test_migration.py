@@ -10,7 +10,7 @@ import unittest
 from tests import pg
 
 TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist"}
-ANON_GRANT = "grant insert (email, port, plan, can_host) on public.waitlist to anon"
+ANON_COLUMNS = {"email", "port", "plan", "can_host", "name"}
 
 
 def statements() -> list[str]:
@@ -27,7 +27,12 @@ class StaticGrants(unittest.TestCase):
     def test_anon_and_authenticated(self):
         grants = [s for s in statements() if s.startswith("grant ")]
         to_anon = [s for s in grants if re.search(r"\bto\b.*\banon\b", s)]
-        self.assertEqual(to_anon, [ANON_GRANT], "anon: the waitlist insert, its four columns, nothing else")
+        columns = set()
+        for s in to_anon:
+            m = re.fullmatch(r"grant insert \(([a-z_, ]+)\) on public\.waitlist to anon", s)
+            self.assertIsNotNone(m, f"anon: inserts into the waitlist's columns, nothing else: {s}")
+            columns |= {c.strip() for c in m.group(1).split(",")}
+        self.assertEqual(columns, ANON_COLUMNS, "anon: the waitlist's form columns, nothing else")
         self.assertFalse([s for s in grants if "authenticated" in s], "authenticated: nothing")
         self.assertFalse([s for s in grants if re.search(r"\bto\b.*\bpublic\b", s)], "nothing to PUBLIC")
         policies = [s for s in statements() if s.startswith("create policy")]
@@ -95,7 +100,7 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
             "where table_schema = 'public' and grantee in ('anon', 'authenticated', 'aiswire_server') "
             "and privilege_type <> 'SELECT'")
         anon = {(r["table_name"], r["column_name"], r["privilege_type"]) for r in cols if r["grantee"] == "anon"}
-        self.assertEqual(anon, {("waitlist", c, "INSERT") for c in ("email", "port", "plan", "can_host")})
+        self.assertEqual(anon, {("waitlist", c, "INSERT") for c in ANON_COLUMNS})
         self.assertFalse([r for r in cols if r["grantee"] == "authenticated"])
         server = {(r["table_name"], r["column_name"], r["privilege_type"]) for r in cols
                   if r["grantee"] == "aiswire_server"}

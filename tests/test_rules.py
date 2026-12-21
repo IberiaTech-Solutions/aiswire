@@ -67,6 +67,9 @@ class RuleTests(unittest.TestCase):
         self.assertIsNone(c.take("A", position(111366123), now), "111xxxxxx: SAR aircraft")
         self.assertIsNotNone(c.take("A", position(366012345), now), "366 but not 3669 stays")
         self.assertIsNotNone(c.take("A", position(36691234), now), "eight digits: not the nine-digit block")
+        for mmsi in rules.EXCLUDED_MMSIS:
+            self.assertIsNone(c.take("A", position(mmsi), now), f"{mmsi}: a named government ship")
+        self.assertIsNotNone(c.take("A", position(366698001), now), "a neighbour of a named ship stays")
         self.assertIsNotNone(c.take("A", position(338000035), now), "before her static data she is unknown")
         self.assertIsNone(c.take("B", env("ShipStaticData", 338000035, {"Type": 35, "Name": "WARSHIP"}), now + 1))
         self.assertIsNone(c.take("A", position(338000035, sog=6.0), now + 2), "military, learned from B's static")
@@ -79,7 +82,7 @@ class RuleTests(unittest.TestCase):
         # A later static saying otherwise wins (a wrongly typed ship corrected by her crew).
         self.assertIsNotNone(c.take("A", env("ShipStaticData", 338000035, {"Type": 70, "Name": "CARGO"}), now + 3))
         self.assertIsNotNone(c.take("A", position(338000035, sog=7.0), now + 4))
-        self.assertEqual(c.counts["excluded"], 8, c.counts)
+        self.assertEqual(c.counts["excluded"], 8 + len(rules.EXCLUDED_MMSIS), c.counts)
         # A static message with no position is placed in a box by the last position heard for her.
         s = env("ShipStaticData", 366012345, {"Type": 70}, lat=None)
         self.assertEqual(c.position(c.take("A", s, now + 5)), (32.78, -79.92))

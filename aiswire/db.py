@@ -47,6 +47,8 @@ class KeyListing:
     id: str
     label: str
     email: str | None
+    name: str | None
+    port: str | None
     max_connections: int
     per_ip_connections: int | None
     max_session_seconds: int | None
@@ -86,6 +88,7 @@ class PublicStation:
 @dataclass(frozen=True)
 class WaitlistRow:
     email: str
+    name: str | None
     port: str
     plan: str
     can_host: bool
@@ -102,6 +105,8 @@ class NewKey:
     max_session_seconds: int | None
     connects_per_ip_per_hour: int | None
     demo: bool
+    name: str | None = None      # the key holder's name; none for the demo key
+    port: str | None = None      # the port or area the key is for
 
 
 class Database(Protocol):
@@ -242,10 +247,10 @@ class PgDatabase:
     # -- /admin --------------------------------------------------------------------------------------------------------
     async def key_issue(self, new: NewKey) -> str:
         r = await self._p().fetchval(
-            "insert into public.stream_keys (key_hash, label, email, max_connections, per_ip_connections, "
-            "max_session_seconds, connects_per_ip_per_hour, demo) values ($1, $2, $3, $4, $5, $6, $7, $8) "
+            "insert into public.stream_keys (key_hash, label, email, name, port, max_connections, per_ip_connections, "
+            "max_session_seconds, connects_per_ip_per_hour, demo) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) "
             "returning id",
-            new.key_hash, new.label, new.email, new.max_connections, new.per_ip_connections,
+            new.key_hash, new.label, new.email, new.name, new.port, new.max_connections, new.per_ip_connections,
             new.max_session_seconds, new.connects_per_ip_per_hour, new.demo)
         return str(r)
 
@@ -256,13 +261,14 @@ class PgDatabase:
 
     async def keys_list(self) -> list[KeyListing]:
         rows = await self._p().fetch(
-            "select k.id, k.label, k.email, k.max_connections, k.per_ip_connections, k.max_session_seconds, "
+            "select k.id, k.label, k.email, k.name, k.port, k.max_connections, k.per_ip_connections, k.max_session_seconds, "
             "k.connects_per_ip_per_hour, k.demo, k.created_at, k.revoked_at, k.last_seen_at, "
             "coalesce(sum(u.connections), 0)::bigint as c24, coalesce(sum(u.messages), 0)::bigint as m24 "
             "from public.stream_keys k left join public.key_usage u "
             "on u.key_id = k.id and u.hour >= date_trunc('hour', now()) - interval '23 hours' "
             "group by k.id order by k.revoked_at is not null, k.created_at desc")
-        return [KeyListing(id=str(r["id"]), label=r["label"], email=r["email"], max_connections=r["max_connections"],
+        return [KeyListing(id=str(r["id"]), label=r["label"], email=r["email"], name=r["name"], port=r["port"],
+                           max_connections=r["max_connections"],
                            per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
                            connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"],
                            created_at=r["created_at"], revoked_at=r["revoked_at"], last_seen_at=r["last_seen_at"],
@@ -299,8 +305,8 @@ class PgDatabase:
 
     async def waitlist(self) -> list[WaitlistRow]:
         rows = await self._p().fetch(
-            "select email, port, plan, can_host, created_at from public.waitlist order by created_at desc")
-        return [WaitlistRow(email=r["email"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
+            "select email, name, port, plan, can_host, created_at from public.waitlist order by created_at desc")
+        return [WaitlistRow(email=r["email"], name=r["name"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
                             created_at=r["created_at"]) for r in rows]
 
     async def stations_public(self) -> list[PublicStation]:

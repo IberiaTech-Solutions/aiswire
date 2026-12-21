@@ -10,6 +10,7 @@ rules live in [`aiswire/rules.py`](../aiswire/rules.py). This page states them i
 |---|---|
 | Excluded MMSI prefixes (nine-digit MMSIs) | `3669`, `111` |
 | Excluded ship types | `35`, `55` |
+| Excluded MMSIs (named government ships) | `366698000`, `366235000`, `366670000`, `366206000`, `367862000`, `369958000` |
 | Dedupe window | `30` seconds |
 
 ## Government and Navy vessels
@@ -20,7 +21,7 @@ A message is left out when either of these is true:
    - `3669`: the block the United States assigns to federal government vessels;
    - `111`: search and rescue aircraft (ITU-R M.585).
 
-   An MMSI that starts `366` but not `3669` is a normal US vessel and is sent.
+   An MMSI that starts `366` but not `3669` is a normal US vessel and is sent, unless it is on the named list below.
 2. **Its ship's declared type is excluded.** AIS static messages declare a ship type (ITU-R M.1371):
    - `35`: military operations;
    - `55`: law enforcement.
@@ -28,6 +29,16 @@ A message is left out when either of these is true:
    The type is read from `ShipStaticData.Type` (Class A), from `StaticDataReport` part B's `ShipType` when part B
    is valid (Class B), and from `ExtendedClassBPositionReport.Type`. It is learned from any station: a ship declared
    military in a static message heard by one station is left out of every station's messages.
+
+3. **Its MMSI is on the named list.** Some government ships use an ordinary MMSI and declare an ordinary type, so
+   neither rule above catches them. They are named here one by one as they are found (the first, Dec 20, 2026, in
+   NOAA's public record of Charleston Harbor):
+   - `366698000`: CAPE DECISION, MARAD Ready Reserve Force;
+   - `366235000`: CAPE DOMINGO, MARAD Ready Reserve Force;
+   - `366670000`: CAPE DOUGLAS, MARAD Ready Reserve Force;
+   - `366206000`: CAPE EDMONT, MARAD Ready Reserve Force;
+   - `367862000`: JOSHUA HUMPHREYS, Navy fleet oiler (Military Sealift Command);
+   - `369958000`: THOMAS JEFFERSON, NOAA survey ship.
 
 **Before a ship's type is known**, that is, before any station has heard a static message from her, her messages
 are sent (unless her MMSI is in an excluded block). Static messages come every six minutes from a Class A ship, so

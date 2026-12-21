@@ -3,6 +3,7 @@
 
 1. Government and Navy vessels are left out:
    - any MMSI starting 3669 (the US federal government block) or 111 (search and rescue aircraft), nine digits;
+   - any MMSI on the named list of government ships outside that block (EXCLUDED_MMSIS);
    - any MMSI whose last declared ship type is 35 (military operations) or 55 (law enforcement), as declared in its
      static messages (ShipStaticData.Type, StaticDataReport part B's ShipType, ExtendedClassBPositionReport.Type),
      heard by any station. Before a ship's type is known her messages are sent; once a static message declares 35
@@ -20,6 +21,16 @@ from collections import OrderedDict
 # Government and Navy vessels (ITU-R M.1371 ship types; MMSI blocks per ITU-R M.585 and the US assignment).
 EXCLUDED_MMSI_PREFIXES = ("3669", "111")         # US federal government block; SAR aircraft
 EXCLUDED_SHIP_TYPES = frozenset({35, 55})        # 35 military operations, 55 law enforcement
+# Government ships whose MMSI is outside the 3669 block and that don't declare type 35 or 55, named one by one as they
+# are found (docs/SUPPRESSION.md lists each with its name). First found Dec 20, 2026 in NOAA's Charleston record.
+EXCLUDED_MMSIS = frozenset({
+    366698000,   # CAPE DECISION, MARAD Ready Reserve Force
+    366235000,   # CAPE DOMINGO, MARAD Ready Reserve Force
+    366670000,   # CAPE DOUGLAS, MARAD Ready Reserve Force
+    366206000,   # CAPE EDMONT, MARAD Ready Reserve Force
+    367862000,   # JOSHUA HUMPHREYS, Navy fleet oiler (Military Sealift Command)
+    369958000,   # THOMAS JEFFERSON, NOAA survey ship
+})
 
 DEDUPE_S = 30.0                # stations post in batches (AIS-catcher: every 15 s), so copies arrive up to ~16 s apart
 DEDUPE_MAX = 200_000
@@ -48,7 +59,7 @@ def static_type(envelope: dict) -> int | None:
 
 def excluded_mmsi(mmsi: int) -> bool:
     s = str(mmsi)
-    return len(s) == 9 and s.startswith(EXCLUDED_MMSI_PREFIXES)
+    return (len(s) == 9 and s.startswith(EXCLUDED_MMSI_PREFIXES)) or mmsi in EXCLUDED_MMSIS
 
 
 class Cleaner:
