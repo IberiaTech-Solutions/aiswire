@@ -16,7 +16,8 @@
   // land at a bend), and a ship unheard for longer than this is not drawn until she is heard again.
   const GAP = 240;
   const START = 115 * 60;           // open at 13:55Z (09:55 EDT), as the morning traffic builds
-  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  // Colours come from the canvas itself, so the chart follows the theme (night in dark, paper chart by day).
+  const css = (n) => getComputedStyle(canvas).getPropertyValue(n).trim();
   const KX = Math.cos(32.77 * Math.PI / 180);
   let data, ships = [], W = 0, H = 0, dpr = 1, scale = 1, ox = 0, oy = 0, base = null;
   let lastShip = null, simT = START, last = 0, running = false, visible = true, pings = [], lastTape = 0, pinned = null;
@@ -230,7 +231,10 @@
     document.documentElement.classList.add("harbor-ready");
   }).catch(() => document.documentElement.classList.add("harbor-off"));
 
-  new ResizeObserver(() => { if (data) { layout(); if (!running) draw(simT, simT, performance.now()); } }).observe(canvas);
+  const redraw = () => { if (data) { layout(); if (!running) draw(simT, simT, performance.now()); } };
+  new ResizeObserver(redraw).observe(canvas);
+  document.addEventListener("aiswire-theme", redraw);   // theme.js, when the visitor flips the switch
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible ? start() : stop(); }).observe(canvas);
   document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
 })();

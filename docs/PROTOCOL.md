@@ -76,6 +76,7 @@ Anything refused is answered with one message, `{"error": "<text>"}`, and the so
 |---|---|
 | The key is unknown or revoked (AISStream's own wording) | `Api Key Is Not Valid` |
 | The key database could not be reached and this key has not been seen recently | `Api Key could not be verified right now, try again shortly` |
+| A commercial key past its 30 free days with no paid plan (draft: charging branch) | `Api Key's free period has ended: subscribe at aiswire.com/key to keep using it` |
 | No subscription within 3 seconds | `Subscription message not received within 3 seconds of connecting` |
 | The key already has its maximum number of open connections | `Too many connections for this Api Key` |
 | The key already has its maximum from this client address | `Too many connections for this Api Key from this address` |
@@ -128,11 +129,22 @@ The client address is the one the hosting proxy reports (`Fly-Client-IP` on Fly)
 
 ## Status
 
-`GET /status` answers one public line:
+`GET /status` answers in public, one figure a line:
 
 ```
-stations connected 1, messages per hour 4321, subscribers connected 2
+stations connected 1
+sentences heard from stations, last hour 1180
+messages sent on the stream, last hour 940
+subscribers connected 2
 ```
 
 A station is connected when it has sent a sentence into the stream in the last 5 minutes (a station whose stream is
-off is not counted); messages per hour counts messages sent to the stream (after the rules) in the last 60 minutes. `GET /health` answers `ok` and the server's counters.
+off is not counted). The two hourly counts measure different things, and each is labelled:
+
+- **sentences heard from stations**: every sentence stream-on stations sent in the last 60 minutes, of every type,
+  before decoding. This is what a station's page counts (its `messages_24h` and its "messages heard per hour" chart).
+- **messages sent on the stream**: messages that reached subscribers in the last 60 minutes, after decoding (the five
+  types the stream carries), the rules and deduplication. A message two stations heard is sent once.
+
+Both are counted in memory and start again when the server restarts. Within the first hour a fifth line says so:
+`counted since the server started at 14:05 UTC, under an hour ago`. `GET /health` answers `ok` and the server's counters.

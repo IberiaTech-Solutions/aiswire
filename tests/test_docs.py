@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-from aiswire import admin, intake, protocol, rules, server
+from aiswire import admin, billing, intake, protocol, rules, server
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 
@@ -48,7 +48,7 @@ class DocsTests(unittest.TestCase):
 
     def test_protocol_doc_matches_code(self):
         text = (DOCS / "PROTOCOL.md").read_text("utf-8")
-        for err in (protocol.ERR_KEY, protocol.ERR_KEY_UNVERIFIED, protocol.ERR_TIMEOUT, protocol.ERR_TOO_MANY,
+        for err in (protocol.ERR_KEY, protocol.ERR_KEY_UNVERIFIED, protocol.ERR_KEY_LAPSED, protocol.ERR_TIMEOUT, protocol.ERR_TOO_MANY,
                     protocol.ERR_TOO_MANY_IP, protocol.ERR_KEY_CHANGED, protocol.ERR_TOO_MANY_CONNECTS,
                     protocol.err_session("<n>")):
             self.assertIn(f"`{err}`", text)
@@ -76,7 +76,8 @@ class DocsTests(unittest.TestCase):
         # every variable it reads.
         text = server.__doc__ or ""
         for name in (server.ENV_DATABASE_URL, admin.ENV_PASSWORD_HASH, admin.ENV_SESSION_SECRET, server.ENV_PORT,
-                     server.ENV_TRUST_CLIENT_IP):
+                     server.ENV_TRUST_CLIENT_IP, billing.ENV_WEBHOOK_SECRET, billing.ENV_API_KEY,
+                     billing.ENV_PUBLIC_URL, billing.ENV_BILLING_PORTAL):
             self.assertIn(name, text)
 
 
@@ -91,14 +92,14 @@ class PagesMatchTheRule(unittest.TestCase):
     def test_every_government_sentence_names_the_rule(self):
         import re
         site = DOCS.parent / "site"
-        for page in sorted(site.glob("*.html")):
+        for page in sorted(site.rglob("*.html")):
             raw = page.read_text("utf-8")
             # The terms are a legal text, read paragraph by paragraph: section 6 names the rule once and then says
             # what it covers. Every other page is checked sentence by sentence.
-            units = re.findall(r"<p>.*?</p>|<li>.*?</li>", raw, re.S) if page.name == "terms.html" else [raw]
+            units = re.findall(r"<p>.*?</p>|<li>.*?</li>", raw, re.S) if page.parent.name == "terms" or page.name == "terms.html" else [raw]
             for unit in units:
                 text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", unit))
-                parts = [text] if page.name == "terms.html" else re.split(r"(?<=[.!?])\s", text)
+                parts = [text] if page.parent.name == "terms" or page.name == "terms.html" else re.split(r"(?<=[.!?])\s", text)
                 for sentence in parts:
                     if re.search(r"\b(government|navy)\b", sentence, re.I):
                         self.assertRegex(sentence, r"\brule\b", f"{page.name}: {sentence.strip()[:120]}")

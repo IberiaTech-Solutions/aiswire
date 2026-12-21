@@ -4,13 +4,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://aiswire.com/terms">
 <title>Terms of use · AISWire</title>
-<meta name="description" content="AISWire's terms of use, version 1, and what a station's host grants.">
+<meta name="description" content="AISWire's terms of use, version 2: plans, prices, paying through Link, and what a station's host grants.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0d1420">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -18,7 +20,8 @@
   <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
   <nav aria-label="Main">
       <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
-      <a href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <a class="hide-xs" href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <button class="theme-toggle" type="button" hidden><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
       <a class="key-link" href="/key">Get a key</a>
     </nav>
 </header>
@@ -26,46 +29,96 @@
 <main class="wrap">
   <div class="page col prose">
     <h1>Terms of use</h1>
-    <p class="lede">Version 1, effective December 20, 2026. These terms are between you and IberiaTech Solutions LLC,
-      which runs AISWire. Each published version keeps its date, and a change takes effect for existing keys no sooner
-      than 30 days after it is published.</p>
+    <p class="lede">Version 2, published December 23, 2026. It applies to keys issued from that day. For keys issued
+      before it, <a href="/terms/v1">version 1</a> applies until January 22, 2027, and this version from then. These
+      terms are between you and IberiaTech Solutions LLC, which runs AISWire. Each published version keeps its date. A
+      change takes effect for existing keys no sooner than 30 days after it is published, and we email every key holder
+      when it is.</p>
 
-    <h2>Using the stream</h2>
+    <h2>The service</h2>
     <p><strong>0. What the stream carries.</strong> Only AIS that stations' own receivers hear, each message tagged
       with its station (<code>MetaData.Station</code>). Never data from AISHub, the Coast Guard's NAIS or aisstream.io
       (<a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SOURCES.md">the source register</a>).</p>
-    <p><strong>1. Your key.</strong> A key is for the person or company it was issued to. Don't share it, sell it or
-      lend it.</p>
-    <p><strong>2. What you may build.</strong> You may build anything on the stream, free or paid, including
-      commercial products, and share what you build.</p>
-    <p><strong>3. No passing on the raw messages.</strong> Don't pass the messages on as a feed or a file, live or
+    <p><strong>1. Your key.</strong> A key is for the person or company it was issued to, and for one use: personal,
+      hosting or commercial. Don't share it, sell it or lend it.</p>
+    <p><strong>2. Plans.</strong> All plans carry the same stream. Prices are in US dollars a month, before any tax
+      Stripe adds at checkout.</p>
+    <table>
+      <thead><tr><th>Plan</th><th>Price</th><th>Connections at once</th><th>For</th></tr></thead>
+      <tbody>
+        <tr><td>Personal</td><td>Free</td><td>1</td><td>Your own projects, learning and research. Not for a business or anything you sell.</td></tr>
+        <tr><td>Host</td><td>Free</td><td>2</td><td>Hosts whose station is on watch (<a href="#hosting">the host licence</a>, below).</td></tr>
+        <tr><td>Port</td><td>$19</td><td>2</td><td>Commercial use.</td></tr>
+        <tr><td>Coast</td><td>$49</td><td>10</td><td>Commercial use at more scale.</td></tr>
+        <tr><td>Business</td><td>From $499</td><td>By agreement</td><td>Talk to us. Not sold through checkout.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>3. Thirty free days, then you choose.</strong> Every commercial key is free for 30 days from the day it
+      is issued, or until February 1, 2027 if that is later. The email with your key gives that date and the plans and prices above: that email is our 30 days'
+      notice before anything costs money. At the end of the free period you subscribe through the checkout link in that
+      email, or the key stops working. We never hold a card for you, so nothing is ever charged unless you
+      subscribe.</p>
+    <p><strong>4. Paying, renewing, cancelling.</strong></p>
+    <ul>
+      <li><strong>Who sells it to you.</strong> Link, Stripe's checkout service, sells you the subscription as merchant
+        of record: Link charges you, collects and pays any sales tax or VAT, sends your receipts, and handles questions
+        about a payment. Link's terms, shown at checkout, apply to the payment itself. These terms apply to the stream.
+        Your card statement shows the charge as "LINK.COM*" followed by AISWire.</li>
+      <li><strong>Renewal.</strong> A plan renews automatically every month, on the day of the month your free period
+        ended and the first charge was made, at the price you subscribed at, until you cancel. We change a price only
+        with 30 days' notice by email, and you can cancel before it applies.</li>
+      <li><strong>Cancelling.</strong> One click in Stripe's customer portal, linked from
+        <a href="/key">aiswire.com/key</a> and from your key email, or in your Link account at link.com, which Link's
+        receipts point to. Cancelling stops the next renewal. Your key keeps working to the end of
+        the month you paid for, then stops.</li>
+      <li><strong>Refunds.</strong> We don't refund part of a month when you cancel, except where the law where you
+        live requires it (Stripe applies cooling-off periods where they apply). We refund in full what you paid for
+        time you didn't get if we refuse your key under section 10, or end a plan under section 12.</li>
+      <li><strong>A failed payment.</strong> Stripe retries it for a while. The key keeps working while it retries and
+        stops if the subscription ends.</li>
+    </ul>
+
+    <h2>Using the stream</h2>
+    <p><strong>5. What you may build.</strong> You may build anything on the stream, free or paid, including
+      commercial products, and share what you build. A personal key is for personal use only (section 2).</p>
+    <p><strong>6. No passing on the raw messages.</strong> Don't pass the messages on as a feed or a file, live or
       recorded, free or for money, and don't offer an archive of them. You may share what you make from them: maps,
       alerts, counts, statistics, analysis and anything else from which the messages themselves can't be rebuilt in
       bulk.</p>
-    <p><strong>4. Credit.</strong> Wherever the public or your customers see data from AISWire, show "Data: AISWire
+    <p><strong>7. Credit.</strong> Wherever the public or your customers see data from AISWire, show "Data: AISWire
       hosts" with a link to https://aiswire.com. Use inside your own organization needs no credit.</p>
-    <p><strong>5. As is, and never for navigation.</strong> AIS is broadcast by ships themselves. It can be wrong,
-      incomplete or late, and a station can go quiet. The stream comes as is, with no warranty of any kind. You carry
-      the risk of relying on it. Never use it for navigation or safety. To the fullest extent the law allows,
-      IberiaTech Solutions is not liable for any indirect, incidental, special or consequential loss, or for lost
-      profits or data, arising from the stream or these terms, and its total liability for anything arising from them
-      is limited to the greater of what you paid for AISWire in the 12 months before the claim and 100 US dollars.</p>
-    <p><strong>6. What the stream leaves out.</strong> Before any subscriber sees a message, AISWire applies one
+    <p><strong>8. As is, and never for navigation.</strong> AIS is broadcast by ships themselves. It can be wrong,
+      incomplete or late, and a station can go quiet. The stream comes as is, with no warranty of any kind, on every
+      plan, paid or free. You carry the risk of relying on it. Never use it for navigation or safety. To the fullest
+      extent the law allows, IberiaTech Solutions LLC is not liable for any indirect, incidental, special or
+      consequential loss, or for lost profits or data, arising from the stream or these terms. Its total liability for
+      anything arising from them is limited to the greater of what you paid for AISWire in the 12 months before the
+      claim and 100 US dollars.</p>
+    <p><strong>9. What the stream leaves out.</strong> Before any subscriber sees a message, AISWire applies one
       <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SUPPRESSION.md">published rule</a>, the same for every key. It leaves out messages from MMSIs in
       the blocks used by US federal government vessels and by search and rescue aircraft, from ships declaring a
       military or law-enforcement type, and from ships on a named list of government vessels. Ships go on that list
       one by one as they are found. The rule can't recognise a government vessel that broadcasts an ordinary number
       and an ordinary type until it is added to the list. We publish every change to the rule. (Warships and
       government vessels need not carry AIS at all, and many don't: this rule covers those that do.)</p>
-    <p><strong>7. If a key breaks these terms.</strong> We tell the key holder and give 7 days to stop, then revoke the
-      key. Abuse that harms the service (overload, a shared key) can be stopped at once.</p>
-    <p><strong>8. Ending.</strong> You can stop using the stream at any time. We can end early access or change what
-      is offered, telling key holders 30 days ahead by the email on their key.</p>
-    <p><strong>9. Governing law.</strong> These terms are governed by the laws of the State of South Carolina, United
+
+    <h2>The rest</h2>
+    <p><strong>10. Who may use it.</strong> You may not use the stream, or pass a key, the stream or anything you can
+      rebuild it from, to anyone in or ordinarily resident in China (including Hong Kong and Macau), Cuba, Iran, North
+      Korea, Russia, Syria or Venezuela, or the Crimea, Donetsk or Luhansk regions of Ukraine. The same goes for anyone
+      on a US sanctions list, or a company owned or controlled by any of them. We check every request for a key against
+      these before we issue it. We may refuse a key, or revoke one, under this section.</p>
+    <p><strong>11. If a key breaks these terms.</strong> We tell the key holder and give 7 days to stop, then revoke
+      the key. Abuse that harms the service (overload, a shared key) can be stopped at once. A key revoked for breaking
+      these terms is not refunded.</p>
+    <p><strong>12. Ending.</strong> You can stop using the stream at any time, and cancel as in section 4. We can end
+      a plan, or the service, telling key holders 30 days ahead by the email on their key, and we refund any paid time
+      after the end.</p>
+    <p><strong>13. Governing law.</strong> These terms are governed by the laws of the State of South Carolina, United
       States, without regard to its conflict-of-law rules. Any dispute goes to the state or federal courts in
       Charleston County, South Carolina.</p>
 
-    <h2>Hosting a station</h2>
+    <h2 id="hosting">Hosting a station</h2>
     <p>The binding text for hosts is the host licence at
       <a href="https://www.fiveblasts.com/stations/terms">fiveblasts.com/stations/terms</a>. A host signs it once, and
       it covers both services IberiaTech Solutions runs. What it grants AISWire, in short:</p>
@@ -104,8 +157,8 @@
 </main>
 
 <footer>
-  <span>Early access: free keys, issued by hand. Not for navigation.</span>
-    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
+  <span>Personal keys free; plans from $19. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by Luis Lozoya, IberiaTech Solutions LLC, Charleston, SC</span>
 </footer>
 </body>
 </html>

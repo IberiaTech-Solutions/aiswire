@@ -8,26 +8,27 @@
 :root {
   --night: oklch(0.175 0.028 250);
   --night-2: oklch(0.215 0.03 250);
-  --land: oklch(0.255 0.02 70);
-  --coast: oklch(0.46 0.035 75 / 0.75);
-  --chart-water-name: oklch(0.66 0.04 230);
-  --chart-land-name: oklch(0.62 0.025 75);
+  --land: oklch(0.32 0.03 70);
+  --coast: oklch(0.62 0.04 75);
+  --chart-water-name: oklch(0.80 0.05 230);
+  --chart-land-name: oklch(0.80 0.03 75);
   --trail: oklch(0.80 0.06 195);
   --ship: oklch(0.97 0.015 85);
-  --ship-name: oklch(0.86 0.02 85);
-  --small-craft: oklch(0.72 0.03 225);
+  --ship-name: oklch(0.93 0.02 85);
+  --small-craft: oklch(0.82 0.03 225);
   --ping: oklch(0.82 0.12 210);
   --num: oklch(0.88 0.05 210);
   --on-night: oklch(0.96 0.012 85);
-  --on-night-quiet: oklch(0.76 0.02 240);
+  --on-night-quiet: oklch(0.84 0.02 240);
 
   --paper: oklch(0.972 0.008 85);
   --paper-2: oklch(0.945 0.012 85);
+  --band: oklch(0.935 0.016 85);       /* every other section of the home page */
   --ink: oklch(0.22 0.025 250);
-  --quiet: oklch(0.43 0.02 250);
+  --quiet: oklch(0.38 0.02 250);
   --rule: oklch(0.22 0.025 250 / 0.14);
   --accent: oklch(0.80 0.13 210);
-  --accent-ink: oklch(0.46 0.10 225);
+  --accent-ink: oklch(0.42 0.10 225);
   --add: oklch(0.83 0.12 165);
   --del: oklch(0.78 0.08 25);
   --online: oklch(0.55 0.13 160);
@@ -41,11 +42,21 @@
   --gutter: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Dark: the system's setting, unless the visitor chose with the header switch (theme.js sets data-theme). Secondary
+   text and links sit past WCAG AAA's 7:1 in both themes (grey text 9:1 on light, 10:1 on dark), with room for glare
+   (Luis, Dec 21, 2026). */
+:root[data-theme="dark"] {
+    --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250); --band: oklch(0.265 0.028 250);
+    --ink: oklch(0.94 0.012 85); --quiet: oklch(0.84 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
+    --accent-ink: oklch(0.82 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
+    color-scheme: dark;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250);
-    --ink: oklch(0.94 0.012 85); --quiet: oklch(0.74 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
-    --accent-ink: oklch(0.80 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
+  :root:not([data-theme="light"]) {
+    --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250); --band: oklch(0.265 0.028 250);
+    --ink: oklch(0.94 0.012 85); --quiet: oklch(0.84 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
+    --accent-ink: oklch(0.82 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
+    color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -56,6 +67,7 @@ a { color: var(--accent-ink); text-underline-offset: 4px; text-decoration-thickn
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
 code, pre { font-family: var(--mono); }
+p code, li code { overflow-wrap: anywhere; }   /* a long address in running text breaks rather than run off a phone */
 h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.05; font-stretch: 112%; margin: 0 0 var(--s4); }
 h3 { font-size: 20px; line-height: 1.25; margin: 0 0 var(--s2); }
@@ -73,6 +85,12 @@ h3 { font-size: 20px; line-height: 1.25; margin: 0 0 var(--s2); }
 nav { display: flex; align-items: center; gap: var(--s5); font-size: 15px; }
 nav a { color: var(--on-night-quiet); text-decoration: none; }
 nav a:hover { color: var(--on-night); }
+.theme-toggle { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; color: var(--on-night-quiet);
+                background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.theme-toggle:hover { color: var(--on-night); background: oklch(1 0 0 / 0.08); }
+.theme-toggle[hidden] { display: none; }
+.theme-toggle .moon, .theme-toggle[data-shows="dark"] .sun { display: block; }
+.theme-toggle .sun, .theme-toggle[data-shows="dark"] .moon { display: none; }
 nav .key-link { color: var(--on-night); font-weight: 600; border: 1px solid oklch(1 0 0 / 0.28); border-radius: 999px; padding: 7px 14px; }
 nav .key-link:hover { border-color: var(--on-night); }
 
@@ -90,29 +108,33 @@ nav .key-link:hover { border-color: var(--on-night); }
         padding: clamp(40px, 7vh, 88px) var(--gutter) var(--s5); gap: var(--s5); }
 #harbor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-                background: linear-gradient(90deg, var(--night) 0%, oklch(0.175 0.028 250 / 0.88) 26%, oklch(0.175 0.028 250 / 0) 46%); }
+                background: linear-gradient(90deg, var(--night) 0%, color-mix(in oklch, var(--night) 88%, transparent) 26%,
+                            color-mix(in oklch, var(--night) 0%, transparent) 46%); }
 .hero-words { position: relative; z-index: 2; grid-column: 1; align-self: center; }
 .deadline { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--s5); font: 500 13px/1.4 var(--mono); letter-spacing: 0.02em; color: var(--on-night); }
 .deadline::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.035em; font-stretch: 118%; margin: 0 0 var(--s5); }
 .lede { font-size: 19px; line-height: 1.6; color: var(--on-night-quiet); margin: 0 0 var(--s6); max-width: 30em; }
-.diff { font: 400 13.5px/1.5 var(--mono); margin: 0 0 var(--s6); max-width: 30em; }
+.diff { font: 400 13.5px/1.5 var(--mono); margin: 0 0 var(--s6); max-width: 36em; }
+/* A URL breaks only between host and path (the <wbr>), never inside a word; the Copy button stays beside it. */
+.diff .url { min-width: 0; }
+.diff .url > span { white-space: nowrap; }
 .diff > div { display: flex; align-items: center; gap: var(--s3); padding: 9px 12px; }
 .diff .del { color: var(--del); text-decoration: line-through; text-decoration-color: oklch(0.78 0.08 25 / 0.5); background: oklch(0.78 0.08 25 / 0.08); }
 .diff .add { color: var(--add); background: oklch(0.83 0.12 165 / 0.09); }
 .diff span[aria-hidden] { flex: none; width: 1ch; opacity: .8; }
-.diff #new-url { overflow-wrap: anywhere; }
 .diff button { margin-left: auto; flex: none; font: 600 12px/1 var(--body); color: var(--on-night); background: none;
                border: 1px solid oklch(1 0 0 / 0.25); border-radius: 999px; padding: 6px 10px; cursor: pointer; min-height: 28px; }
 .diff button:hover { border-color: var(--on-night); }
 .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
 .ctas .quiet-link { color: var(--on-night); }
+.price-line { margin: var(--s4) 0 0; font-size: 14px; color: var(--on-night-quiet); }
 
 .tape-wrap { position: relative; z-index: 2; grid-column: 3; grid-row: 1; align-self: start; }
 .tape-head { margin: 0 0 var(--s2); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-night-quiet); }
 .tape { display: grid; gap: var(--s2); min-height: 360px; align-content: start; }
 .tape pre { margin: 0; padding: 12px 14px; background: oklch(0.14 0.025 250 / 0.86); border: 1px solid oklch(1 0 0 / 0.08);
-            font-size: 11px; line-height: 1.6; color: var(--on-night-quiet); white-space: pre; overflow: hidden; border-radius: 4px; }
+            font-size: 10.5px; font-stretch: 75%; line-height: 1.6; color: var(--on-night-quiet); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; }   /* a long line wraps, never cut */
 .tape pre:first-child { border-color: oklch(0.82 0.12 210 / 0.5); }
 .tape pre:nth-child(2) { opacity: .55; }
 .tape .k { color: oklch(0.80 0.05 230); } .tape .s { color: var(--on-night); } .tape .n { color: var(--num); }
@@ -123,10 +145,40 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
               border: 1px solid oklch(1 0 0 / 0.35); padding: 4px 6px; margin-right: 6px; border-radius: 2px; vertical-align: 1px; }
 #replay-clock { font-family: var(--mono); font-size: 12px; color: var(--on-night); }
 .harbor-off .tape-wrap { display: none; }
+/* The chart by day (Luis, Dec 21, 2026: "i cant see the map in bright day"). In the light theme the hero and the
+   coverage map become a paper chart: pale water, sand land, dark coast, dark ships and words. Dark keeps the night chart.
+   harbor.js reads these from the canvas itself and redraws when the theme changes. */
+:root[data-theme="light"] :is(.hero, .map-wrap) {
+    --night: oklch(0.87 0.045 228); --land: oklch(0.93 0.05 88); --coast: oklch(0.40 0.04 70);
+    --chart-water-name: oklch(0.38 0.07 235); --chart-land-name: oklch(0.36 0.03 70);
+    --trail: oklch(0.48 0.10 220); --ship: oklch(0.20 0.025 250); --ship-name: oklch(0.22 0.025 250);
+    --small-craft: oklch(0.40 0.04 240); --ping: oklch(0.50 0.13 215); --num: oklch(0.38 0.10 225);
+    --on-night: oklch(0.18 0.025 250); --on-night-quiet: oklch(0.30 0.025 250);
+    --add: oklch(0.40 0.11 160); --del: oklch(0.45 0.14 25);
+    --glass: oklch(0.98 0.006 85 / 0.92); --edge: oklch(0.22 0.025 250 / 0.22); --button-hover: oklch(0.32 0.025 250);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) :is(.hero, .map-wrap) {
+    --night: oklch(0.87 0.045 228); --land: oklch(0.93 0.05 88); --coast: oklch(0.40 0.04 70);
+    --chart-water-name: oklch(0.38 0.07 235); --chart-land-name: oklch(0.36 0.03 70);
+    --trail: oklch(0.48 0.10 220); --ship: oklch(0.20 0.025 250); --ship-name: oklch(0.22 0.025 250);
+    --small-craft: oklch(0.40 0.04 240); --ping: oklch(0.50 0.13 215); --num: oklch(0.38 0.10 225);
+    --on-night: oklch(0.18 0.025 250); --on-night-quiet: oklch(0.30 0.025 250);
+    --add: oklch(0.40 0.11 160); --del: oklch(0.45 0.14 25);
+    --glass: oklch(0.98 0.006 85 / 0.92); --edge: oklch(0.22 0.025 250 / 0.22); --button-hover: oklch(0.32 0.025 250);
+  }
+}
+.hero .tape pre { background: var(--glass, oklch(0.14 0.025 250 / 0.86)); }
+.hero .tape pre:not(:first-child) { border-color: var(--edge, oklch(1 0 0 / 0.08)); }
+.hero .tape .k { color: var(--chart-water-name); }
+.hero .diff button, .hero .replay-tag { border-color: var(--edge, oklch(1 0 0 / 0.3)); }
+.hero .button:hover { background: var(--button-hover, oklch(1 0 0)); }
 
-/* Reading sheets on chart paper */
-.sheet { padding: var(--s9) var(--gutter); }
-.sheet + .sheet { padding-top: 0; }
+
+/* Reading sheets on chart paper. On the home page they alternate with a deeper band, so each section reads as its own
+   chapter in both themes (Luis, Dec 21, 2026: "Alternating bands"). */
+.sheet { padding: clamp(56px, 7vw, 88px) var(--gutter); }
+.sheet.tint { background: var(--band); border-block: 1px solid var(--rule); }
 .sheet-inner { max-width: 1180px; margin: 0 auto; }
 .sub { color: var(--quiet); max-width: 40em; margin: 0 0 var(--s7); font-size: 18px; }
 .caption { color: var(--quiet); font-size: 14px; margin: var(--s4) 0 0; }
@@ -144,16 +196,19 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .code .hl { display: block; margin: 0 calc(-1 * var(--s5)); padding: 0 var(--s5); color: var(--add); background: oklch(0.83 0.12 165 / 0.1); }
 
 /* The photograph, edge to edge */
-.band { margin: 0 0 var(--s9); }
-.band img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: cover; background: var(--paper-2); }
-.band figcaption { padding: var(--s3) var(--gutter) 0; font-size: 13px; color: var(--quiet); }
+.band { margin: 0; }
+/* Cropped to the ship and the bridge: the photo's top third was sky. */
+.band img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 6; max-height: 70vh; object-fit: cover; object-position: center 78%; background: var(--paper-2); }
+.band figcaption { padding: var(--s3) var(--gutter); font-size: 13px; color: var(--quiet); }
 
 /* A message, annotated */
 .anatomy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5) var(--s8); }
 .anatomy h2 { grid-column: 1 / -1; }
-.message { margin: 0; font-size: 13.5px; font-stretch: 87.5%; line-height: 1.75; padding: var(--s5) 0; color: var(--ink); overflow-x: auto; align-self: start;
-           border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-.message mark { display: block; background: oklch(0.80 0.13 210 / 0.16); color: inherit; margin: 0 -8px; padding: 0 8px; }
+/* The sample message sits in its own box in both themes (Luis's Dec 23 list, item 10). */
+.message { margin: 0; font-size: 13.5px; font-stretch: 87.5%; line-height: 1.75; padding: var(--s5); color: var(--ink); align-self: start;
+           white-space: pre-wrap; overflow-wrap: anywhere;   /* never cut off: a narrow screen wraps a line */
+           background: var(--band); border: 1px solid color-mix(in oklch, var(--ink) 18%, transparent); border-radius: 6px; }
+.message mark { display: block; background: oklch(0.80 0.13 210 / 0.18); color: inherit; margin: 0 calc(-1 * var(--s5)); padding: 0 var(--s5); }
 .notes { margin: 0; display: grid; }
 .notes div { padding: var(--s4) 0; border-top: 1px solid var(--rule); display: grid; grid-template-columns: 13em 1fr; gap: var(--s4); }
 .notes div:last-child { border-bottom: 1px solid var(--rule); }
@@ -170,7 +225,12 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .map-phone .map-label { font-size: 33px; } .map-phone .map-sea { font-size: 30px; }
 .map-phone .map-name { font-size: 40px; stroke-width: 9px; } .map-phone .map-state { font-size: 33px; stroke-width: 9px; }
 .map-water { fill: var(--night); }
-.map-land { fill: var(--land); stroke: var(--coast); stroke-width: 1; stroke-linejoin: round; }
+.map-land { fill: var(--land); stroke: var(--coast); stroke-width: 1.6; stroke-linejoin: round; }
+/* The coverage map is small: by night its land is a step lighter than the hero's, so the coast reads at a glance. */
+:root[data-theme="dark"] .map-wrap { --land: oklch(0.38 0.035 70); --coast: oklch(0.72 0.04 75); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map-wrap { --land: oklch(0.38 0.035 70); --coast: oklch(0.72 0.04 75); }
+}
 .map-place { fill: var(--chart-land-name); }
 .map-label { fill: var(--chart-land-name); font: 500 15px var(--body); }
 .map-sea { fill: var(--chart-water-name); font: italic 15px var(--body); letter-spacing: .12em; }
@@ -184,6 +244,24 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
 th, td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+/* The plan tables (/key, /terms): headers and prices on one line where there's room; a phone wraps them */
+@media (min-width: 700px) {
+  .plans thead th, .prose table thead th { white-space: nowrap; }
+  .plans td:nth-child(2), .prose table td:nth-child(2) { white-space: nowrap; }
+}
+/* On a phone the four columns can't fit: each plan becomes a block, its figures under their labels. */
+@media (max-width: 699px) {
+  .plans thead, .prose table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .plans tr, .prose table tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .plans tr > *, .prose table tr > * { display: block; padding: 2px 0; border: 0; width: auto; font-weight: 400; }
+  .plans tr > :first-child, .prose table tr > :first-child { font-weight: 600; padding-bottom: 4px; }
+  .plans td, .prose table td:not(:first-child) { padding-left: 8.5em; text-indent: -8.5em; }   /* wrapped lines hang under the value */
+  .plans .compare td:last-child { font-weight: 400; }
+  .plans td::before, .prose table td:not(:first-child)::before { color: var(--quiet); display: inline-block; width: 8.5em; text-indent: 0; }
+  .plans td:nth-child(2)::before, .prose table td:nth-child(2)::before { content: "Price"; }
+  .plans td:nth-child(3)::before, .prose table td:nth-child(3)::before { content: "Connections"; }
+  .plans td:nth-child(4)::before, .prose table td:nth-child(4)::before { content: "For"; }
+}
 thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
 .stations th .area { display: block; font-weight: 400; font-size: 14px; color: var(--quiet); }
 .stations td.num { font-family: var(--mono); font-size: 14px; }
@@ -196,6 +274,10 @@ thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform
 .station { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s7); align-items: center; margin-top: var(--s8); }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
 .photos figure { margin: 0; }
+/* The antenna photo is mostly wall: zoom to the antenna's base and mount. */
+.photos .crop-antenna { overflow: hidden; border-radius: 4px; }
+.photos .crop-antenna img { transform: scale(1.7); transform-origin: 54% 86%; }
+.photos .crop-antenna figcaption { position: relative; background: var(--band); }
 .photos img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; background: var(--paper-2); }
 .photos figcaption { font-size: 13px; color: var(--quiet); margin-top: 6px; }
 .station-copy p { color: var(--quiet); margin: 0 0 var(--s4); }
@@ -206,7 +288,9 @@ thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform
 .compare code { font-size: .88em; }
 
 /* FAQ */
-.faq-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--s8); }
+.faq-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--s8); align-items: start; }
+/* The short column of a two-column section follows the long one down, so neither leaves an empty well. */
+.faq-grid > :first-child, .code-intro, .anatomy .message { position: sticky; top: 88px; }
 .faq details { border-top: 1px solid var(--rule); }
 .faq details:last-child { border-bottom: 1px solid var(--rule); }
 .faq summary { cursor: pointer; list-style: none; padding: var(--s4) var(--s6) var(--s4) 0; font-weight: 600; position: relative; }
@@ -216,7 +300,7 @@ thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform
 .faq p { margin: 0 0 var(--s4); color: var(--quiet); max-width: 40em; }
 
 /* Closing, back on the night chart */
-.closing { background: var(--night); color: var(--on-night); padding: var(--s9) var(--gutter); }
+.closing { background: var(--night); color: var(--on-night); padding: clamp(56px, 7vw, 88px) var(--gutter); }
 .closing h2 { font-size: clamp(36px, 5vw, 64px); font-stretch: 118%; margin-bottom: var(--s3); }
 .closing p { color: var(--on-night-quiet); margin: 0 0 var(--s6); font-size: 19px; }
 
@@ -253,15 +337,47 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .result:empty { display: none; }
 .result.bad { color: var(--alarm); }
 .fine { font-size: 15px; color: var(--quiet); margin: 0; }
+.stations-note { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-left: 3px solid var(--alarm); background: var(--paper);
+                 font-size: 15px; color: var(--ink); }
+.stations-note[hidden] { display: none; }
+.stations.stale .state, .stations.stale .num { opacity: .7; }
+.manage { margin: var(--s4) 0 0; }
+.subscribed { display: none; scroll-margin-top: 240px; margin: 0 0 var(--s4); padding: var(--s4); border: 1px solid var(--online); font-weight: 600; }
+.subscribed:target { display: block; }
+.plans { margin: 0 0 var(--s7); }
+.plans .fine { margin: var(--s3) 0; }
 .prose h2 { margin: var(--s7) 0 var(--s3); font-size: 22px; font-stretch: 105%; }
 .prose p, .prose li { color: var(--ink); }
 .prose ul { padding-left: 20px; margin: 0 0 var(--s4); }
 .prose li { margin: 0 0 var(--s2); }
 
+/* Plans on the home page (Luis's Dec 23 list, item 6) */
+.price-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin: 0 0 var(--s5); }
+.price-amount .from { font-size: 15px; font-weight: 400; color: var(--quiet); }
+.price { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: var(--s5); }
+.price h3 { margin: 0 0 var(--s3); }
+.price-amount { font: 700 34px/1 var(--display); font-stretch: 112%; margin: 0 0 var(--s2); }
+.price-amount span { font: 400 15px var(--body); color: var(--quiet); }
+.price-detail { font: 500 13px/1.4 var(--mono); color: var(--quiet); margin: 0 0 var(--s4); }
+.price p:last-child { margin: 0; color: var(--quiet); font-size: 15px; }
+/* How data is handled, one strip (item 7) */
+.data-strip { padding-block: var(--s7); }
+.data-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
+.data-points li { font-size: 15px; color: var(--quiet); border-top: 2px solid var(--accent-ink); padding-top: var(--s3); }
+.data-points strong { display: block; color: var(--ink); margin-bottom: var(--s1); }
+@media (max-width: 1100px) { .price-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .data-points { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) {
+  .price-grid { grid-template-columns: 1fr; }
+  .data-points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) { .data-points { grid-template-columns: 1fr; } }
+
 /* Tablet and phone: the words first, the chart under them, the tape under the chart */
 @media (max-width: 1100px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); }
   .tape-wrap { grid-column: 2; }
+  /* Narrower column: a long line wraps at its spaces instead of running past the card's edge. */
+  .tape pre { white-space: pre-wrap; }
 }
 @media (max-width: 860px) {
   .hero { display: flex; flex-direction: column; min-height: 0; padding: 0; }
@@ -274,6 +390,7 @@ form .button[disabled] { opacity: .6; cursor: default; }
   .tape pre:nth-child(n+2) { display: none; }
   .replay-note { padding: var(--s3) var(--gutter) var(--s6); }
   #code .sheet-inner, .anatomy, .cov, .station, .faq-grid { grid-template-columns: 1fr; gap: var(--s5); }
+  .faq-grid > :first-child, .code-intro, .anatomy .message { position: static; }
   .notes div { grid-template-columns: 1fr; gap: var(--s1); }
   .sheet { padding: var(--s8) var(--gutter); }
   .band { margin-bottom: var(--s8); }
@@ -290,11 +407,27 @@ form .button[disabled] { opacity: .6; cursor: default; }
   .stations td[data-label]::before { content: attr(data-label); font-family: var(--body); color: var(--quiet); }
   .compare th[scope="row"] { width: auto; }
   .diff { font-size: 12px; }
+  /* The comparison stacks on a phone: each row's name, then AISStream and AISWire on their own labelled lines. */
+  .compare.vs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .compare.vs tr { display: grid; grid-template-columns: 6.5em 1fr; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .compare.vs th, .compare.vs td { padding: 0; border: 0; }
+  .compare.vs th[scope="row"] { grid-column: 1 / -1; }
+  .compare.vs td { display: contents; }
+  .compare.vs td::before { color: var(--quiet); font-weight: 400; }
+  .compare.vs td:nth-child(2)::before { content: "AISStream"; }
+  .compare.vs td:nth-child(3)::before { content: "AISWire"; }
+}
+@media (max-width: 370px) {
+  .hide-xs { display: none; }
+  nav { gap: var(--s3); }
+  h1 { font-size: 34px; }          /* "websocket." fits a 320px screen */
+  .diff { font-size: 11px; }
 }
 
 /* The hero's live line: real numbers from the public station list, shown only while a station is online */
 .live-line { display: flex; align-items: center; gap: 10px; margin: var(--s5) 0 0; font-size: 14px; color: var(--on-night-quiet); }
 .live-line strong { color: var(--on-night); font-weight: 600; font-variant-numeric: tabular-nums; }
+.live-line[hidden] { display: none; }   /* without this, display: flex kept a stale "Live now" line showing */
 .live-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .live-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--accent); opacity: 0;
                    animation: live-ring 2.8s ease-out infinite; }
@@ -344,3 +477,4 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .st-facts dt .quiet { display: block; font-size: 13px; }
 .st-foot { margin-top: var(--s7); }
 @media (max-width: 760px) { .st-two, .st-range { grid-template-columns: minmax(0, 1fr); } }
+.hint-inline { font-weight: 400; color: var(--quiet); }

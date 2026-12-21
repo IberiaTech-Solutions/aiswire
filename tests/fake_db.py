@@ -11,8 +11,9 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (Acceptance, DuplicateName, KeyListing, KeyRow, NewKey, PublicStation, StationListing,
-                        StationRow, WaitlistRow, utc)
+from aiswire.db import (Acceptance, DuplicateName, KeyCheckout, KeyListing, KeyRow, NewKey, PublicStation,
+                        StationListing, StationRow, Subscription, WaitlistRow, utc)
+from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
 
 
@@ -76,6 +77,7 @@ class MemoryDatabase:
         self.ship_days: dict[tuple[str, object], int] = {}
         self.usage: dict[tuple[str, datetime], list[int]] = {}
         self.waitlist_: list[WaitlistRow] = []
+        self.subs: dict[str, dict] = {}     # sub id -> its stripe_subscriptions row
         self.calls: list[tuple[str, tuple]] = []
         self.closed = False
 
@@ -91,8 +93,24 @@ class MemoryDatabase:
                 return KeyRow(id=k.id, max_connections=n.max_connections, per_ip_connections=n.per_ip_connections,
                               max_session_seconds=n.max_session_seconds,
                               connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
-                              revoked=k.revoked_at is not None)
+                              revoked=k.revoked_at is not None, use_kind=n.use_kind, free_until=n.free_until,
+                              plan=self._paid_plan(k.id))
         return None
+
+    async def key_checkout(self, key_id: str) -> KeyCheckout | None:
+        self._call("key_checkout", key_id)
+        k = self.keys.get(key_id)
+        if k is None:
+            return None
+        return KeyCheckout(id=k.id, email=k.new.email, use_kind=k.new.use_kind, free_until=k.new.free_until,
+                           revoked=k.revoked_at is not None, plan=self._paid_plan(k.id))
+
+    def _paid_plan(self, key_id: str) -> str | None:
+        """The schema's _PAID_PLAN."""
+        floor = now() - timedelta(seconds=PAID_GRACE_S)
+        paid = [s for s in self.subs.values() if s["key_id"] == key_id and s["plan"] and s["status"] in PAID_STATUSES
+                and s["period_end"] is not None and s["period_end"] > floor]
+        return max(paid, key=lambda s: (PLANS[s["plan"]].max_connections, s["period_end"]))["plan"] if paid else None
 
     async def key_seen(self, key_id: str) -> None:
         self._call("key_seen", key_id)
@@ -187,6 +205,12 @@ class MemoryDatabase:
             v = getattr(new, name)
             if v is not None and not lo <= v <= hi:
                 raise ValueError(f"check: {name}")
+        if new.use_kind is not None and new.use_kind not in ("personal", "host", "commercial"):
+            raise ValueError("check: use_kind")
+        if (new.use_kind == "commercial") != (new.free_until is not None):
+            raise ValueError("check: stream_keys_free_period")
+        if new.use_kind is not None and (new.screened_at is None or new.country is None):
+            raise ValueError("check: stream_keys_screened")
         key_id = str(uuid.uuid4())
         self.keys[key_id] = _Key(id=key_id, new=new, created_at=now())
         return key_id
@@ -202,6 +226,7 @@ class MemoryDatabase:
     async def keys_list(self) -> list[KeyListing]:
         self._call("keys_list")
         since = now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
+        since7 = since - timedelta(hours=144)
         out = []
         for k in sorted(self.keys.values(), key=lambda k: (k.revoked_at is not None, -k.created_at.timestamp())):
             cells = [v for (kid, h), v in self.usage.items() if kid == k.id and h >= since]
@@ -212,8 +237,52 @@ class MemoryDatabase:
                                   connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
                                   created_at=k.created_at, revoked_at=k.revoked_at, last_seen_at=k.last_seen_at,
                                   connections_24h=sum(c for c, _ in cells), messages_24h=sum(m for _, m in cells),
-                                  terms_version=n.terms_version))
+                                  terms_version=n.terms_version, use_kind=n.use_kind, free_until=n.free_until,
+                                  country=n.country, screened_at=n.screened_at, plan=self._paid_plan(k.id),
+                                  sub_status=next((s["status"] for s in sorted(
+                                      self.subs.values(), key=lambda s: s["updated_at"], reverse=True)
+                                      if s["key_id"] == k.id), None),
+                                  active_hours_7d=sum(1 for (kid, h), (_c, m) in self.usage.items()
+                                                      if kid == k.id and h >= since7 and m > 0)))
         return out
+
+    # -- Stripe --------------------------------------------------------------------------------------------------------
+    def _sub(self, sub_id: str) -> dict:
+        if sub_id not in self.subs:
+            self.subs[sub_id] = {"id": sub_id, "customer": None, "email": None, "key_id": None, "plan": None,
+                                 "status": None, "period_end": None, "status_at": None, "updated_at": now()}
+        return self.subs[sub_id]
+
+    async def subscription_link(self, sub_id, customer, email, key_id):
+        self._call("subscription_link", sub_id, customer, email, key_id)
+        s = self._sub(sub_id)
+        s["customer"] = customer or s["customer"]
+        s["email"] = email or s["email"]
+        if s["key_id"] is None and key_id in self.keys:
+            s["key_id"] = key_id
+        s["updated_at"] = now()
+        return s["key_id"]
+
+    async def subscription_status(self, sub_id, customer, plan, status, period_end, at):
+        self._call("subscription_status", sub_id, customer, plan, status, period_end, at)
+        s = self._sub(sub_id)
+        if s["status_at"] is None or at >= s["status_at"]:
+            s.update(customer=customer or s["customer"], plan=plan, status=status, period_end=period_end,
+                     status_at=at, updated_at=now())
+        return s["key_id"]
+
+    async def subscriptions_link_email(self, key_id, email):
+        self._call("subscriptions_link_email", key_id, email)
+        took = [s for s in self.subs.values() if s["key_id"] is None and s["email"] == email.lower()]
+        for s in took:
+            s["key_id"] = key_id
+            s["updated_at"] = now()
+        return len(took)
+
+    async def subscriptions_unlinked(self):
+        self._call("subscriptions_unlinked")
+        return [Subscription(id=s["id"], email=s["email"], key_id=None, plan=s["plan"], status=s["status"],
+                             period_end=s["period_end"]) for s in self.subs.values() if s["key_id"] is None]
 
     async def station_add(self, name: str, area: str, token_hash: str) -> str:
         self._call("station_add", name, area, token_hash)
@@ -286,8 +355,9 @@ class MemoryDatabase:
                 continue
             n7 = sum(1 for (sid, m), n in self.minutes.items() if sid == s.id and n > 0 and m >= t - timedelta(days=7))
             m24 = sum(n for (sid, m), n in self.minutes.items() if sid == s.id and m >= t - timedelta(hours=24))
+            first = min((m for (sid, m), n in self.minutes.items() if sid == s.id and n > 0), default=None)
             out.append(PublicStation(name=s.name, area=s.area, created_at=s.created_at, last_post_at=s.last_post_at,
-                                     minutes_7d=n7, messages_24h=m24))
+                                     minutes_7d=n7, messages_24h=m24, first_minute=first))
         return out
 
     async def hosts_offered(self) -> int:
@@ -298,11 +368,15 @@ class MemoryDatabase:
         self.closed = True
 
     # -- the public form's insert (anon), for the tests ----------------------------------------------------------------
-    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None) -> bool:
+    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None,
+                              project: str | None = None) -> bool:
         """False when the address is already on the list (the API's 409)."""
         if any(r.email == email for r in self.waitlist_):
             return False
-        self.waitlist_.append(WaitlistRow(email=email, name=name, port=port, plan=plan, can_host=can_host, created_at=now()))
+        if project is not None and not (project == project.strip() and 1 <= len(project) <= 200):
+            raise ValueError("check: project")
+        self.waitlist_.append(WaitlistRow(email=email, name=name, port=port, plan=plan, can_host=can_host, created_at=now(),
+                                          project=project))
         return True
 
 

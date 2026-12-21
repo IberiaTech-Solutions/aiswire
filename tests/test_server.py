@@ -114,12 +114,19 @@ class ServerTests(unittest.TestCase):
         [line] = sentences(class_a(mmsi, 32.751, -79.86, 54, 1720, 170, 0))   # 110 m on: no jump (rules.py)
         s.take("A", line, t[0] - 99_999, t[0])
         self.assertEqual(got[-1]["MetaData"]["time_utc"], "2027-01-15 08:00:00.000000000 +0000 UTC")
-        self.assertEqual(s.status(), {"stations_connected": 2, "messages_per_hour": 3, "subscribers_connected": 0})
+        st = s.status()
+        self.assertEqual((st["stations_connected"], st["messages_per_hour"], st["subscribers_connected"]), (2, 3, 0))
+        self.assertGreaterEqual(st["messages_heard_per_hour"], st["messages_per_hour"],
+                                "every sentence heard is counted, the ones the stream never sends too")
+        self.assertIsNotNone(st["counting_since"], "the server started under an hour ago: /status says since when")
+        self.assertIsNotNone(s.ships_counted_since(t[0]), "ship counts too say since when, in the first hour")
         t[0] += srv.STATION_LIVE_S + 1
         self.assertEqual(s.status()["stations_connected"], 0, "silent five minutes: not connected")
         self.assertEqual(s.status()["messages_per_hour"], 3)
         t[0] += 3600
         self.assertEqual(s.status()["messages_per_hour"], 0, "an hour on")
+        self.assertIsNone(s.status()["counting_since"], "a full hour counted: no note")
+        self.assertIsNone(s.ships_counted_since(t[0]))
 
     def test_public_stations(self):
         t = [1_800_000_000.0]
@@ -154,6 +161,14 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((one["name"], one["state"], one["ships_last_hour"], one["only_here_last_hour"]),
                          ("Harbor One", "online", 2, 1), "a government vessel is never counted")
         self.assertEqual(one["uptime_7d"], 0.0, "no minutes recorded yet")
+        # Uptime counts from the first good minute, as the station page's does: a station whose row is 30 days old
+        # but that has sent every minute of its first hour is at 100%, not at 0.2%.
+        aid = next(k for k, st in db.stations_.items() if st.name == "Harbor One")
+        for k in range(60):
+            m = datetime.fromtimestamp(t[0] - 3600 + 60 * k, timezone.utc)
+            db.minutes[(aid, m)] = 5
+        s._public = None
+        self.assertEqual(asyncio.run(s.public_stations())["stations"][0]["uptime_7d"], 100.0)
         self.assertEqual((two["state"], two["uptime_7d"], two["last_heard"]), ("not_connected", None, None))
         self.assertEqual(len(got["stations"]), 2, "a station with its stream off is not listed")
         t[0] += srv.SHIPS_WINDOW_S + 1
