@@ -607,6 +607,34 @@ waits on /admin, and the next key issued to the same email takes it; one that ca
   and the two local `charging` commits were rewritten the same way. Claude Code's attribution is off, and
   .git/hooks/commit-msg refuses a message that credits Claude or Anthropic.
 
+**The /terms/v1 archive is the published text (verified Dec 21, 2026).** site/terms/v1.html was made by copying
+site/terms.html as committed on main (a525859, the source Vercel serves), not retyped. Checked three ways:
+- the live page, fetched from https://aiswire.com/terms (200, Vercel cache HIT, last-modified Dec 21 16:22 GMT), is
+  byte-identical to main's site/terms.html (`cmp`; both SHA-256 808c3c4f…);
+- `diff` of the live page against the archive shows only three labelled additions: the `<title>` ("Terms of use,
+  version 1"), the meta description, and one note under the lede ("Kept as published. Version 2 … replaces it: for
+  keys issued before that day, this version applies until January 22, 2027.");
+- with that note taken out, everything from `</head>` to the end of the file is byte-identical to the live page
+  (7,279 bytes from `<main>` through the footer, SHA-256 f08573c7… both). The footer keeps v1's own line ("Early
+  access: free keys, issued by hand"): the site-wide footer change was undone on the archive so it stays as published.
+
+**The Dec 23 emails wait for Luis's read (Luis, Dec 21, 2026).** The two drafts in ~/.aiswire/dec23-emails-draft.md
+(the prices to the waitlist; the version 2 notice to existing key holders) are in Luis's name and he has not read
+them yet. They were put in front of him on Dec 21. Nothing in their content changes except by his edits, and neither
+is sent until he approves the texts.
+
+**Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
+1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
+   version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
+   the list was emailed the prices before the page changed. If the texts aren't approved, steps 2 to 4 wait.
+2. On Luis's word: merge `charging` into main, push (Vercel deploys the site: /terms v2, /terms/v1, /key with the
+   plans, the README), and `fly deploy` (the server with checkout and the webhook; the three staged Stripe secrets
+   apply).
+3. GitHub's About line gains "Free for personal use; paid plans from $19."
+4. Checks: /health; /terms, /terms/v1 and /key live; one checkout link for a test key opens Stripe's live Checkout
+   showing the free period to Feb 1, 2027 or later (a session costs nothing unless completed; it is left to expire);
+   /admin shows checkout links for commercial keys.
+
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
 The repo stays public, but the deploy and backup runbooks moved to the operator's Mac (`~/.aiswire/ops/DEPLOY.md`,
