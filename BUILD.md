@@ -729,6 +729,43 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 - **Phones (9):** at 320px the nav, the headline and the comparison table overflowed; the table now stacks, the
   GitHub link hides under 370px, and the headline is 34px there. Nothing runs past the screen from 320px up.
 
+**The second Dec 23 list (Luis, Dec 21, 2026): one definition per live number.**
+- **What each live figure counts, now said where it appears.** Three different counts had looked like one:
+  `/status`'s "messages per hour" was messages *sent on the stream* (decoded, ruled, deduplicated), counted in
+  memory since the last restart, so it read 7, 16, 40 and 65 in the hours after v10 and v11; a station's
+  `messages_24h` and its chart count every sentence the station *sent*, all types, before the rules (about 900 an
+  hour). `/status` now gives both on labelled lines, "sentences heard from stations, last hour" and "messages sent
+  on the stream, last hour", and in the first hour after a restart a fifth line says when counting began. The
+  station page's chart says "Messages heard per hour (every type; the stream sends the decoded ones, once)".
+- **Ships, last hour** (the hero's live line, the coverage table, the station page) is one count: different MMSIs
+  the station heard in the last 60 minutes, leaving out what the rule leaves out. The 10 / 14–16 / 15 seen in one
+  check were reads at different moments of a rolling hour (the list and pages are cached a minute each, the hero
+  reads once on load). Each place now says "in the last 60 minutes, as of <time>", and after a restart "counted
+  since the server restarted at <time>" (`ships_counted_since` in stations.json and each station's JSON).
+- **Uptime** on the list counted from the station's database row; its page counted from its first good minute. The
+  list now counts from the first good minute too (the 7-day figure and the page's 30-day figure stay labelled by
+  their windows).
+- **Address (2):** "PO Box 21722" appears nowhere in the repo or on the live site; nothing to replace. The privacy
+  page gains "Writing to us": support@aiswire.com, or IberiaTech Solutions LLC, PO Box 30476, Charleston, SC 29417,
+  USA, which terms v2 already points to ("the address on the Privacy page"). Legal text: Luis reads it before it
+  publishes.
+- **Plans (6):** a Business card, "From $499 a month, connections by agreement, Talk to us". The FAQ's cost answer
+  names all three paid plans and their connections, and the commercial answer adds "nobody pays before February 1,
+  2027", as terms v2 does.
+- **Data strip and footer (7):** a fifth point, "Open source: the server is AGPL-3.0, on GitHub"; addresses "never
+  logged or written to disk" (true since v11). Every footer: "Run by Luis Lozoya, IberiaTech Solutions LLC,
+  Charleston, SC" (terms/v1 keeps its own).
+- **Balance (8):** the closing block sits on the content column like every section above it (it ran from the
+  window's edge). Spacing above and below its button, and below the last FAQ answer, is the same 88px.
+- **The sample message (10)** is boxed in both themes.
+- **Small items (12):** the port field's placeholder reads "For example, Port of Savannah" (it is the port field,
+  not the new website field); the plan tables on /key and /terms keep headers and prices on one line from 700px and
+  stack on phones (they ran 70 to 146px off a 320 to 390px screen before); the FAQ heading is "Frequently asked
+  questions".
+- **Not found on any page:** "one station so far", "two receivers", "1 connection / 200 a second", "one region".
+- **Phones (13):** home, key, terms, privacy, a station page and the 404 at 320, 360, 390, 414, 768, 1024, 1280 and
+  1920px: nothing runs past the screen (the 404's stream address now wraps).
+
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says

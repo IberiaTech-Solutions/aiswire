@@ -8,7 +8,8 @@ One listener, PORT (8080), behind the host's TLS proxy:
 - POST /v1/station: the stations' intake (aiswire/intake.py, docs/STATIONS.md). Each stream-on station's sentences go
   through its own decoder (aiswire/decoder.py), then the rules (aiswire/rules.py, docs/SUPPRESSION.md), then out to
   every subscriber whose filters want them.
-- GET /status (one public line: stations connected, messages per hour, subscribers connected) and GET /health.
+- GET /status (public, one figure a line: stations connected, messages heard from stations and messages sent on the
+  stream in the last hour, subscribers connected) and GET /health.
 - GET /stations.json (the public list) and GET /stations/<slug>.json (one station's page; aiswire/station_page.py).
 - /admin: keys, stations and the waitlist (aiswire/admin.py), only when ADMIN_PASSWORD_HASH is set.
 - POST /v1/stripe: Stripe's webhook (aiswire/billing.py), only when STRIPE_WEBHOOK_SECRET is set.
@@ -314,7 +315,9 @@ class StreamServer:
         self.stations: dict[str, float] = {}       # public name -> last sentence into the stream
         self.heard: dict[str, OrderedDict[int, float]] = {}   # public name -> MMSI -> last heard (the last hour)
         self._public: tuple[float, bytes] | None = None       # /stations.json's cached body
-        self.rate = RateMeter()
+        self.rate = RateMeter()                      # messages sent on the stream (decoded, cleaned, deduplicated)
+        self.heard_rate = RateMeter()                # sentences heard from stream-on stations, before decoding
+        self.started = clock()                       # both meters are in memory: they start again at every restart
         self._runner: web.AppRunner | None = None
         self._tasks: list[asyncio.Task] = []
         self._closing: set[asyncio.Task] = set()
@@ -495,6 +498,7 @@ class StreamServer:
     def take(self, station: str, nmea: str, rx, now: float) -> None:
         """One sentence through its station's decoder, the rules, and out to the subscribers."""
         self.stations[station] = now
+        self.heard_rate.add(now)
         self._decode_time = rx if _number(rx) and now - RX_PAST_S <= rx <= now + RX_FUTURE_S else now
         envelope = self.decoder_for(station).feed(nmea)
         if envelope is None:
@@ -604,14 +608,23 @@ class StreamServer:
     def status(self) -> dict:
         now = self.clock()
         return {"stations_connected": sum(1 for t in self.stations.values() if now - t < STATION_LIVE_S),
+                "messages_heard_per_hour": self.heard_rate.total(now),
                 "messages_per_hour": self.rate.total(now),
-                "subscribers_connected": len(self.hub.subscribers)}
+                "subscribers_connected": len(self.hub.subscribers),
+                "counting_since": self.started if now - self.started < RATE_WINDOW_S else None}
 
     async def handle_status(self, _request: web.Request) -> web.Response:
+        # Two counts, labelled, so they read against the station pages (Luis's Dec 23 list): a station page counts
+        # every sentence its station sent; the stream sends only the decoded types, once, after the rules.
         st = self.status()
-        return web.Response(text=f"stations connected {st['stations_connected']}, "
-                                 f"messages per hour {st['messages_per_hour']}, "
-                                 f"subscribers connected {st['subscribers_connected']}\n")
+        lines = [f"stations connected {st['stations_connected']}",
+                 f"sentences heard from stations, last hour {st['messages_heard_per_hour']}",
+                 f"messages sent on the stream, last hour {st['messages_per_hour']}",
+                 f"subscribers connected {st['subscribers_connected']}"]
+        if st["counting_since"] is not None:
+            since = datetime.fromtimestamp(st["counting_since"], timezone.utc).strftime("%H:%M UTC")
+            lines.append(f"counted since the server started at {since}, under an hour ago")
+        return web.Response(text="\n".join(lines) + "\n")
 
     def ships(self, now: float) -> dict[str, tuple[int, int]]:
         """Per station: ships heard in the last hour, and how many of them no other station heard."""
@@ -633,7 +646,10 @@ class StreamServer:
         for st in stations:
             state, uptime = station_state(st.last_post_at, now), None
             if st.last_post_at is not None:
-                window = max(1.0, min(7 * 1440.0, (now - st.created_at.timestamp()) / 60))
+                # Uptime counts from the station's first good minute, as its own page does, not from when its row
+                # was made: the hours before a new station first sends are not downtime.
+                since = (st.first_minute or st.created_at).timestamp()
+                window = max(1.0, min(7 * 1440.0, (now - since) / 60))
                 uptime = round(min(100.0, 100 * st.minutes_7d / window), 1)
             heard, only = ships.get(st.name, (0, 0))
             out.append({"name": st.name, "slug": slug(st.name), "area": st.area, "state": state,
@@ -641,7 +657,14 @@ class StreamServer:
                         "uptime_7d": uptime, "messages_24h": st.messages_24h,
                         "ships_last_hour": heard, "only_here_last_hour": only})
         return {"stations": out, "hosts_offered": offered,
-                "as_of": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds")}
+                "as_of": datetime.fromtimestamp(now, timezone.utc).isoformat(timespec="seconds"),
+                "ships_counted_since": self.ships_counted_since(now)}
+
+    def ships_counted_since(self, now: float) -> str | None:
+        """Ships heard are counted in memory: after a restart the last hour is short, and the pages say since when."""
+        if now - self.started >= SHIPS_WINDOW_S:
+            return None
+        return datetime.fromtimestamp(self.started, timezone.utc).isoformat(timespec="seconds")
 
     async def handle_stations_json(self, _request: web.Request) -> web.Response:
         now = self.clock()
@@ -679,8 +702,9 @@ class StreamServer:
                 if data is None:
                     return web.json_response({"error": "no such station"}, status=404, headers=headers)
                 heard, only = self.ships(now).get(name, (0, 0))
-                body = json.dumps(station_page_json(data, now, station_state(data.last_post_at, now), heard, only),
-                                  separators=(",", ":")).encode()
+                page = station_page_json(data, now, station_state(data.last_post_at, now), heard, only)
+                page["ships_counted_since"] = self.ships_counted_since(now)
+                body = json.dumps(page, separators=(",", ":")).encode()
                 cached = self._pages[wanted] = (now, body)
                 for k in [k for k in self._pages if k not in {slug(n) for n in self.places}]:
                     del self._pages[k]

@@ -183,6 +183,7 @@ func main() {
             <thead><tr><th scope="col">Station</th><th scope="col">State</th><th scope="col">Uptime, 7 days</th><th scope="col">Ships, last hour</th><th scope="col">Only this station</th></tr></thead>
             <tbody id="station-rows"><tr><th scope="row">Charleston 1<span class="area">Charleston Harbor</span></th><td colspan="4" class="quiet">Reading from the server…</td></tr></tbody>
           </table>
+          <p class="caption" id="stations-defs"></p>
           <p class="caption"><span id="hosts-line">Near the water?</span> Hosts sign up on <a href="https://www.fiveblasts.com/stations">fiveblasts.com</a> · <a href="/stations.json">The list as JSON</a> · <a href="/status">Server status</a></p>
         </div>
       </div>
@@ -206,7 +207,7 @@ func main() {
   <section class="sheet" aria-labelledby="h-cmp">
     <div class="sheet-inner">
       <h2 id="h-cmp">AISStream and AISWire</h2>
-      <table class="compare">
+      <table class="compare vs">
         <thead><tr><th scope="col"><span class="visually-hidden">What</span></th><th scope="col">AISStream</th><th scope="col">AISWire</th></tr></thead>
         <tbody>
           <tr><th scope="row">Websocket protocol</th><td>Its own</td><td>The same</td></tr>
@@ -245,9 +246,14 @@ func main() {
           <p class="price-detail">10 connections at a time</p>
           <p>Commercial use at more scale. The same free period first.</p>
         </div>
+        <div class="price">
+          <h3>Business</h3>
+          <p class="price-amount"><span class="from">From</span> $499 <span>a month</span></p>
+          <p class="price-detail">Connections by agreement</p>
+          <p>More connections, terms in writing. <a href="mailto:support@aiswire.com">Talk to us</a>.</p>
+        </div>
       </div>
-      <p class="caption">Hosts' keys are free while their station is on watch. Business plans from $499 a month, by
-        agreement. Prices in US dollars, before any tax added at checkout. We never hold a card: nothing is charged
+      <p class="caption">Hosts' keys are free while their station is on watch. Prices in US dollars, before any tax added at checkout. We never hold a card: nothing is charged
         unless you subscribe, and you can cancel in one click. <a href="/key">Get a key</a> · <a href="/terms">Terms</a></p>
     </div>
   </section>
@@ -257,23 +263,25 @@ func main() {
       <h2 id="h-data" class="visually-hidden">How we handle your data</h2>
       <ul class="data-points">
         <li><strong>No cookies, no analytics.</strong> Nothing on this site tracks you.</li>
-        <li><strong>Addresses stay in memory.</strong> A connection's IP address is used for the per-address limits
-          only, never written to the logs or the database.</li>
+        <li><strong>IP addresses stay in memory.</strong> A connection's address is used for the per-address limits
+          only, never logged or written to disk.</li>
         <li><strong>Payments by Stripe.</strong> Link, Stripe's checkout, sells the plans as merchant of record. We
           never see your card.</li>
         <li><strong>Keys can be revoked.</strong> Ask, and we delete your details and revoke your key.
           <a href="/privacy">Privacy</a></li>
+        <li><strong>Open source.</strong> The server is AGPL-3.0: read every line
+          <a href="https://github.com/IberiaTech-Solutions/aiswire">on GitHub</a>.</li>
       </ul>
     </div>
   </section>
 
   <section class="sheet tint" aria-labelledby="h-faq">
     <div class="sheet-inner faq-grid">
-      <h2 id="h-faq">Questions</h2>
+      <h2 id="h-faq">Frequently asked questions</h2>
       <div class="faq">
         <details><summary>Do I need to change my code?</summary><p>Only the address and the key. The subscription message, the message JSON and the error messages are AISStream's.</p></details>
-        <details><summary>What does it cost?</summary><p>Personal keys are free, and so are hosts' keys. A commercial key is free for 30 days, and nobody pays before February 1, 2027; then Port is $19 a month and Coast $49. <a href="/key">The plans</a>.</p></details>
-        <details><summary>Can I use it in a commercial product?</summary><p>Yes: ask for a commercial key on the key form. It's free for 30 days, then a plan. Credit "Data: AISWire hosts" wherever the public sees the data (<a href="/terms">the terms</a>).</p></details>
+        <details><summary>What does it cost?</summary><p>Personal keys are free, and so are hosts' keys. A commercial key is free for 30 days, and nobody pays before February 1, 2027; then Port is $19 a month for 2 connections, Coast $49 for 10, and Business from $499 by agreement. <a href="#pricing">The plans</a>.</p></details>
+        <details><summary>Can I use it in a commercial product?</summary><p>Yes: ask for a commercial key on the key form. It's free for 30 days, and nobody pays before February 1, 2027; then a plan. Credit "Data: AISWire hosts" wherever the public sees the data (<a href="/terms">the terms</a>).</p></details>
         <details><summary>Where is there coverage?</summary><p>Charleston Harbor, from our own station in the photos above. Hosts' stations add harbors once their host ticks AISWire's use in the host licence. The key form asks which port you need, so stations go where people need them.</p></details>
         <details><summary>Is the moving chart live?</summary><p>No. It replays NOAA's public AIS record for Charleston Harbor on October 12, 2024, at 90 times speed, drawn as AISWire sends it. The live line above it is real: Charleston 1's ships in the last hour, read from the server.</p></details>
         <details><summary>Can I navigate with it?</summary><p>No. AIS is incomplete and can be late. Never use AISWire for navigation or safety.</p></details>
@@ -282,15 +290,17 @@ func main() {
   </section>
 
   <section class="closing" aria-labelledby="h-close">
-    <h2 id="h-close">Move before December 31.</h2>
-    <p>Your AISStream client can keep running. It takes one line.</p>
-    <a class="button" href="/key">Get a free key</a>
+    <div class="sheet-inner">
+      <h2 id="h-close">Move before December 31.</h2>
+      <p>Your AISStream client can keep running. It takes one line.</p>
+      <a class="button" href="/key">Get a free key</a>
+    </div>
   </section>
 </main>
 
 <footer>
   <span>Personal keys free; plans from $19. Not for navigation.</span>
-  <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by IberiaTech Solutions LLC</span>
+  <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by Luis Lozoya, IberiaTech Solutions LLC, Charleston, SC</span>
   <span class="credits">Chart: US Census Bureau TIGER/Line and Natural Earth. Replay: NOAA Office for Coastal Management, MarineCadastre.gov. All public domain.</span>
 </footer>
 
@@ -310,6 +320,7 @@ func main() {
         `<td class="num" data-label="Uptime, 7 days">${s.uptime_7d === null ? "–" : s.uptime_7d + "%"}</td>` +
         `<td class="num" data-label="Ships, last hour">${s.state === "not_connected" ? "–" : fmt(s.ships_last_hour)}</td>` +
         `<td class="num" data-label="Only this station">${s.state === "not_connected" ? "–" : fmt(s.only_here_last_hour)}</td></tr>`).join("");
+  const clockAt = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   const asOf = (t) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
   async function stations() {
     const note = document.getElementById("stations-note");
@@ -321,6 +332,10 @@ func main() {
         `<tr><td colspan="5" class="quiet">No station is on the stream right now.</td></tr>`;
       note.hidden = true;
       document.querySelector(".stations").classList.remove("stale");
+      document.getElementById("stations-defs").textContent = `Ships, last hour: different vessels heard in the last 60 minutes, `
+        + `as of ${clockAt(d.as_of)}` + (d.ships_counted_since ? `, counted since the server restarted at ${clockAt(d.ships_counted_since)}` : "")
+        + `. Read once a minute; the hero's live line and each station's page show the same count. Uptime: the share of minutes `
+        + `in the last 7 days with at least one good message.`;
       try { localStorage.setItem(LAST, JSON.stringify({ at: Date.now(), stations: d.stations })); } catch {}
       const n = d.hosts_offered;
       document.getElementById("hosts-line").textContent = n === 0 ? "Near the water?"
@@ -331,8 +346,8 @@ func main() {
       if (live.length) {
         const ships = (n) => `${n.toLocaleString("en-US")} ${n === 1 ? "ship" : "ships"}`;
         line.innerHTML = '<span class="live-dot" aria-hidden="true"></span><span>' + (live.length === 1
-          ? `Live now: <strong>${ships(live[0].ships_last_hour)}</strong> heard in ${esc(live[0].area || "its harbor")} in the last hour, by ${esc(live[0].name)}.`
-          : `Live now, ships heard in the last hour: ${live.map((s) => `${esc(s.area || s.name)} <strong>${s.ships_last_hour.toLocaleString("en-US")}</strong>`).join(" · ")}.`) + "</span>";
+          ? `Live now: <strong>${ships(live[0].ships_last_hour)}</strong> heard in ${esc(live[0].area || "its harbor")} in the last 60 minutes, by ${esc(live[0].name)}, as of ${esc(clockAt(d.as_of))}.`
+          : `Live now, ships heard in the last 60 minutes, as of ${esc(clockAt(d.as_of))}: ${live.map((s) => `${esc(s.area || s.name)} <strong>${s.ships_last_hour.toLocaleString("en-US")}</strong>`).join(" · ")}.`) + "</span>";
         line.hidden = false;
       } else line.hidden = true;
       for (const s of d.stations) {

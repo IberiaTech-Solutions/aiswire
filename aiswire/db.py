@@ -130,6 +130,8 @@ class PublicStation:
     last_post_at: datetime | None
     minutes_7d: int       # minutes in the last 7 days with at least one good sentence
     messages_24h: int
+    first_minute: datetime | None = None   # its first minute with a good sentence: uptime counts from here, as the
+                                           # station page's does (Luis's Dec 23 list: one definition per number)
 
 
 @dataclass(frozen=True)
@@ -567,12 +569,14 @@ class PgDatabase:
         rows = await self._p().fetch(
             "select s.name, s.area, s.created_at, s.last_post_at, "
             "count(m.minute) filter (where m.messages > 0 and m.minute >= now() - interval '7 days')::bigint as n7, "
-            "coalesce(sum(m.messages) filter (where m.minute >= now() - interval '24 hours'), 0)::bigint as m24 "
+            "coalesce(sum(m.messages) filter (where m.minute >= now() - interval '24 hours'), 0)::bigint as m24, "
+            "(select min(f.minute) from public.station_minutes f where f.station_id = s.id and f.messages > 0) as first "
             "from public.stations s left join public.station_minutes m "
             "on m.station_id = s.id and m.minute >= now() - interval '7 days' "
             f"where s.active and {STREAMS} group by s.id order by s.created_at")
         return [PublicStation(name=r["name"], area=r["area"], created_at=r["created_at"],
-                              last_post_at=r["last_post_at"], minutes_7d=int(r["n7"]), messages_24h=int(r["m24"]))
+                              last_post_at=r["last_post_at"], minutes_7d=int(r["n7"]), messages_24h=int(r["m24"]),
+                              first_minute=r["first"])
                 for r in rows]
 
     async def hosts_offered(self) -> int:

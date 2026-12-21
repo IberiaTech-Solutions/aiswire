@@ -40,6 +40,7 @@
       <div><dt>Ships, last hour</dt><dd data-k="ships_last_hour">&nbsp;</dd></div>
       <div><dt>Heard only here</dt><dd data-k="only_here_last_hour">&nbsp;</dd></div>
     </dl>
+    <p class="fine st-defs" id="st-defs"></p>
 
     <section class="st-check" aria-labelledby="h-check">
       <h2 id="h-check">What to check</h2>
@@ -50,7 +51,7 @@
       <h2 id="h-24">The last 24 hours</h2>
       <p class="caption" id="st-24-note">Messages and ships per hour, in the station's time.</p>
       <div class="st-two">
-        <figure><figcaption>Messages per hour</figcaption><div class="st-chart" id="ch-msgs"></div></figure>
+        <figure><figcaption>Messages heard per hour <span class="hint-inline">(every type; the stream sends the decoded ones, once)</span></figcaption><div class="st-chart" id="ch-msgs"></div></figure>
         <figure><figcaption>Ships per hour</figcaption><div class="st-chart" id="ch-ships"></div></figure>
       </div>
     </section>
@@ -101,7 +102,7 @@
 
 <footer>
   <span>Personal keys free; plans from $19. Not for navigation.</span>
-    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by IberiaTech Solutions LLC</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by Luis Lozoya, IberiaTech Solutions LLC, Charleston, SC</span>
 </footer>
 
 <script>
@@ -273,14 +274,19 @@
                    streak_days: fmt(d.streak_days), ships_last_hour: fmt(d.ships_last_hour),
                    only_here_last_hour: fmt(d.only_here_last_hour) };
     for (const dd of $("st-figs").querySelectorAll("dd")) dd.textContent = figs[dd.dataset.k];
+    // One definition for every live ship count on the site, said where the number is (Luis's Dec 23 list).
+    const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    $("st-defs").textContent = `Ships, last hour: different vessels this station heard in the last 60 minutes, as of ${clock(d.as_of)}`
+      + (d.ships_counted_since ? `, counted since the server restarted at ${clock(d.ships_counted_since)}` : "")
+      + ". The home page shows the same count. The charts below count by clock hour and by day.";
     checks(d);
 
     $("st-24-note").textContent = `Messages and ships per hour, in the station's time (${zoneName}). The last bar is the hour under way.`;
     if (d.last_24h.length) {
       const lab = d.last_24h.map((h, i) => (i % 6 === 0 ? hourFmt.format(new Date(h.hour)) : ""));
-      bars($("ch-msgs"), d.last_24h.map((h) => h.messages), lab, { label: "Messages per hour, last 24 hours", lastIsNow: true });
+      bars($("ch-msgs"), d.last_24h.map((h) => h.messages), lab, { label: "Messages this station heard per hour, last 24 hours (every type, before the stream's rules)", lastIsNow: true });
       if (d.last_24h.some((h) => h.ships !== null))
-        bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { label: "Ships per hour, last 24 hours", lastIsNow: true });
+        bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { label: "Different ships heard in each clock hour, last 24 hours", lastIsNow: true });
       else empty($("ch-ships"), "Ship counts start with the next minute's write; hours before counting began stay blank.");
     } else { empty($("ch-msgs"), "Nothing heard yet."); empty($("ch-ships"), "Nothing heard yet."); }
 

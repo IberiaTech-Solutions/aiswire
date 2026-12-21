@@ -78,12 +78,13 @@ name is already public, in every message's `MetaData.Station`. Read from the dat
 | `slug` | The station page's address: aiswire.com/stations/`slug` |
 | `state` | `online` (posted in the last 10 minutes), `offline` (up to 24 hours), `offline_days` (up to 7 days), `dead` (longer), `not_connected` (never posted) |
 | `last_heard` | Its last post (UTC), or null |
-| `uptime_7d` | Percent of minutes with a good sentence over the last 7 days (or since it was added, if newer) |
-| `messages_24h` | Good sentences in the last 24 hours |
-| `ships_last_hour` | Ships it heard in the last hour |
+| `uptime_7d` | Percent of minutes with a good sentence over the last 7 days (or since its first good sentence, if newer) |
+| `messages_24h` | Good sentences it sent in the last 24 hours, every type, before the stream's rules (not what the stream sent) |
+| `ships_last_hour` | Different vessels (MMSIs) it heard in the last 60 minutes, leaving out the ones the rule leaves out. The home page and the station page show this same count |
 | `only_here_last_hour` | Of those, ships no other station heard: what this station adds |
 
-Beside them, `hosts_offered`: how many waitlist answers said they could host a station (a count, nothing else).
+Beside them, `as_of` (when the list was read: it is cached for a minute), `ships_counted_since` (the server's start
+time when that was under an hour ago, since ships are counted in memory; otherwise null), and `hosts_offered`: how many waitlist answers said they could host a station (a count, nothing else).
 No location beyond the area a host agreed to, and never a host's name or contact.
 
 ## Each station's page

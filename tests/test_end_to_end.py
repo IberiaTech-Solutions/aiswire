@@ -254,7 +254,12 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("subscribers 2", text)
                     self.assertIn("stations_last_hour Station One, Station Two", text)
                     _, text = await get("/status")
-                    self.assertEqual(text, "stations connected 2, messages per hour 3, subscribers connected 2\n")
+                    lines = text.splitlines()
+                    self.assertEqual(lines[0], "stations connected 2")
+                    self.assertRegex(lines[1], r"^sentences heard from stations, last hour \d+$")
+                    self.assertEqual(lines[2:4], ["messages sent on the stream, last hour 3", "subscribers connected 2"])
+                    self.assertRegex(lines[4], r"^counted since the server started at \d\d:\d\d UTC, under an hour ago$")
+                    self.assertGreaterEqual(int(lines[1].rsplit(" ", 1)[1]), 3)
                 client.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await client

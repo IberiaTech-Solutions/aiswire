@@ -67,6 +67,7 @@ a { color: var(--accent-ink); text-underline-offset: 4px; text-decoration-thickn
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
 code, pre { font-family: var(--mono); }
+p code, li code { overflow-wrap: anywhere; }   /* a long address in running text breaks rather than run off a phone */
 h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.05; font-stretch: 112%; margin: 0 0 var(--s4); }
 h3 { font-size: 20px; line-height: 1.25; margin: 0 0 var(--s2); }
@@ -202,9 +203,10 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 /* A message, annotated */
 .anatomy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5) var(--s8); }
 .anatomy h2 { grid-column: 1 / -1; }
-.message { margin: 0; font-size: 13.5px; font-stretch: 87.5%; line-height: 1.75; padding: var(--s5) 0; color: var(--ink); overflow-x: auto; align-self: start;
-           border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
-.message mark { display: block; background: oklch(0.80 0.13 210 / 0.16); color: inherit; margin: 0 -8px; padding: 0 8px; }
+/* The sample message sits in its own box in both themes (Luis's Dec 23 list, item 10). */
+.message { margin: 0; font-size: 13.5px; font-stretch: 87.5%; line-height: 1.75; padding: var(--s5); color: var(--ink); overflow-x: auto; align-self: start;
+           background: var(--band); border: 1px solid color-mix(in oklch, var(--ink) 18%, transparent); border-radius: 6px; }
+.message mark { display: block; background: oklch(0.80 0.13 210 / 0.18); color: inherit; margin: 0 calc(-1 * var(--s5)); padding: 0 var(--s5); }
 .notes { margin: 0; display: grid; }
 .notes div { padding: var(--s4) 0; border-top: 1px solid var(--rule); display: grid; grid-template-columns: 13em 1fr; gap: var(--s4); }
 .notes div:last-child { border-bottom: 1px solid var(--rule); }
@@ -240,6 +242,24 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
 th, td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+/* The plan tables (/key, /terms): headers and prices on one line where there's room; a phone wraps them */
+@media (min-width: 700px) {
+  .plans thead th, .prose table thead th { white-space: nowrap; }
+  .plans td:nth-child(2), .prose table td:nth-child(2) { white-space: nowrap; }
+}
+/* On a phone the four columns can't fit: each plan becomes a block, its figures under their labels. */
+@media (max-width: 699px) {
+  .plans thead, .prose table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .plans tr, .prose table tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .plans tr > *, .prose table tr > * { display: block; padding: 2px 0; border: 0; width: auto; font-weight: 400; }
+  .plans tr > :first-child, .prose table tr > :first-child { font-weight: 600; padding-bottom: 4px; }
+  .plans td, .prose table td:not(:first-child) { padding-left: 8.5em; text-indent: -8.5em; }   /* wrapped lines hang under the value */
+  .plans .compare td:last-child { font-weight: 400; }
+  .plans td::before, .prose table td:not(:first-child)::before { color: var(--quiet); display: inline-block; width: 8.5em; text-indent: 0; }
+  .plans td:nth-child(2)::before, .prose table td:nth-child(2)::before { content: "Price"; }
+  .plans td:nth-child(3)::before, .prose table td:nth-child(3)::before { content: "Connections"; }
+  .plans td:nth-child(4)::before, .prose table td:nth-child(4)::before { content: "For"; }
+}
 thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
 .stations th .area { display: block; font-weight: 400; font-size: 14px; color: var(--quiet); }
 .stations td.num { font-family: var(--mono); font-size: 14px; }
@@ -330,7 +350,8 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .prose li { margin: 0 0 var(--s2); }
 
 /* Plans on the home page (Luis's Dec 23 list, item 6) */
-.price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); margin: 0 0 var(--s5); }
+.price-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin: 0 0 var(--s5); }
+.price-amount .from { font-size: 15px; font-weight: 400; color: var(--quiet); }
 .price { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: var(--s5); }
 .price h3 { margin: 0 0 var(--s3); }
 .price-amount { font: 700 34px/1 var(--display); font-stretch: 112%; margin: 0 0 var(--s2); }
@@ -339,9 +360,10 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .price p:last-child { margin: 0; color: var(--quiet); font-size: 15px; }
 /* How data is handled, one strip (item 7) */
 .data-strip { padding-block: var(--s7); }
-.data-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
+.data-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
 .data-points li { font-size: 15px; color: var(--quiet); border-top: 2px solid var(--accent-ink); padding-top: var(--s3); }
 .data-points strong { display: block; color: var(--ink); margin-bottom: var(--s1); }
+@media (max-width: 1100px) { .price-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .data-points { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) {
   .price-grid { grid-template-columns: 1fr; }
   .data-points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -384,14 +406,14 @@ form .button[disabled] { opacity: .6; cursor: default; }
   .compare th[scope="row"] { width: auto; }
   .diff { font-size: 12px; }
   /* The comparison stacks on a phone: each row's name, then AISStream and AISWire on their own labelled lines. */
-  .compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .compare tr { display: grid; grid-template-columns: 6.5em 1fr; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
-  .compare th, .compare td { padding: 0; border: 0; }
-  .compare th[scope="row"] { grid-column: 1 / -1; }
-  .compare td { display: contents; }
-  .compare td::before { color: var(--quiet); font-weight: 400; }
-  .compare td:nth-child(2)::before { content: "AISStream"; }
-  .compare td:nth-child(3)::before { content: "AISWire"; }
+  .compare.vs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .compare.vs tr { display: grid; grid-template-columns: 6.5em 1fr; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .compare.vs th, .compare.vs td { padding: 0; border: 0; }
+  .compare.vs th[scope="row"] { grid-column: 1 / -1; }
+  .compare.vs td { display: contents; }
+  .compare.vs td::before { color: var(--quiet); font-weight: 400; }
+  .compare.vs td:nth-child(2)::before { content: "AISStream"; }
+  .compare.vs td:nth-child(3)::before { content: "AISWire"; }
 }
 @media (max-width: 370px) {
   .hide-xs { display: none; }

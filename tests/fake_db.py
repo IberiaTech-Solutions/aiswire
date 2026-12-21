@@ -355,8 +355,9 @@ class MemoryDatabase:
                 continue
             n7 = sum(1 for (sid, m), n in self.minutes.items() if sid == s.id and n > 0 and m >= t - timedelta(days=7))
             m24 = sum(n for (sid, m), n in self.minutes.items() if sid == s.id and m >= t - timedelta(hours=24))
+            first = min((m for (sid, m), n in self.minutes.items() if sid == s.id and n > 0), default=None)
             out.append(PublicStation(name=s.name, area=s.area, created_at=s.created_at, last_post_at=s.last_post_at,
-                                     minutes_7d=n7, messages_24h=m24))
+                                     minutes_7d=n7, messages_24h=m24, first_minute=first))
         return out
 
     async def hosts_offered(self) -> int:
