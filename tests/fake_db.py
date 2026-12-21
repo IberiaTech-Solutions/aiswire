@@ -226,6 +226,7 @@ class MemoryDatabase:
     async def keys_list(self) -> list[KeyListing]:
         self._call("keys_list")
         since = now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
+        since7 = since - timedelta(hours=144)
         out = []
         for k in sorted(self.keys.values(), key=lambda k: (k.revoked_at is not None, -k.created_at.timestamp())):
             cells = [v for (kid, h), v in self.usage.items() if kid == k.id and h >= since]
@@ -240,7 +241,9 @@ class MemoryDatabase:
                                   country=n.country, screened_at=n.screened_at, plan=self._paid_plan(k.id),
                                   sub_status=next((s["status"] for s in sorted(
                                       self.subs.values(), key=lambda s: s["updated_at"], reverse=True)
-                                      if s["key_id"] == k.id), None)))
+                                      if s["key_id"] == k.id), None),
+                                  active_hours_7d=sum(1 for (kid, h), (_c, m) in self.usage.items()
+                                                      if kid == k.id and h >= since7 and m > 0)))
         return out
 
     # -- Stripe --------------------------------------------------------------------------------------------------------
@@ -364,11 +367,15 @@ class MemoryDatabase:
         self.closed = True
 
     # -- the public form's insert (anon), for the tests ----------------------------------------------------------------
-    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None) -> bool:
+    async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None,
+                              project: str | None = None) -> bool:
         """False when the address is already on the list (the API's 409)."""
         if any(r.email == email for r in self.waitlist_):
             return False
-        self.waitlist_.append(WaitlistRow(email=email, name=name, port=port, plan=plan, can_host=can_host, created_at=now()))
+        if project is not None and not (project == project.strip() and 1 <= len(project) <= 200):
+            raise ValueError("check: project")
+        self.waitlist_.append(WaitlistRow(email=email, name=name, port=port, plan=plan, can_host=can_host, created_at=now(),
+                                          project=project))
         return True
 
 

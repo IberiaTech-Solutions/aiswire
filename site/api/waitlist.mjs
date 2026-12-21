@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The key form's one endpoint. It checks the five answers (name, email, port or area, use, could host), then inserts
+// The key form's one endpoint. It checks the answers (name, email, port or area, website or project if given, use,
+// could host), then inserts
 // them into AISWire's waitlist with the project's publishable key, which may insert those columns and read nothing
 // (row level security). The project
 // URL and the key are Vercel environment variables, never in this repository.
@@ -23,11 +24,13 @@ export async function POST(request) {
   const name = String(body.name ?? "").trim().replace(/\s+/g, " ");
   const email = String(body.email ?? "").trim().toLowerCase();
   const port = String(body.port ?? "").trim();
+  const project = String(body.project ?? "").trim().replace(/\s+/g, " ");
   const plan = String(body.plan ?? "");
   const canHost = body.can_host;
   if (name.length < 1 || name.length > 120) return reply(400, "Give your name, up to 120 characters.");
   if (email.length > 254 || !EMAIL.test(email)) return reply(400, "Check the email address.");
   if (port.length < 1 || port.length > 120) return reply(400, "Name the port or area, up to 120 characters.");
+  if (project.length > 200) return reply(400, "Shorten the website or project to 200 characters.");
   if (!PLANS.has(plan)) return reply(400, "Choose what it's for.");
   if (typeof canHost !== "boolean") return reply(400, "Say whether you could host a station.");
 
@@ -38,7 +41,7 @@ export async function POST(request) {
     r = await fetch(`${url}/rest/v1/waitlist`, {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ name, email, port, plan, can_host: canHost }),
+      body: JSON.stringify({ name, email, port, plan, can_host: canHost, ...(project ? { project } : {}) }),
       signal: AbortSignal.timeout(8000),
     });
   } catch { return reply(502, "That didn't go through. Try again in a minute."); }

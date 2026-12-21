@@ -349,3 +349,4 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .st-facts dt .quiet { display: block; font-size: 13px; }
 .st-foot { margin-top: var(--s7); }
 @media (max-width: 760px) { .st-two, .st-range { grid-template-columns: minmax(0, 1fr); } }
+.hint-inline { font-weight: 400; color: var(--quiet); }

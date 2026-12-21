@@ -41,7 +41,7 @@ from .db import Database, DuplicateName, NewKey
 from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
 from .plans import free_until as plans_free_until
-from .plans import (FIRST_CHARGE, FREE_DAYS, OFAC_SEARCH, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
+from .plans import (FIRST_CHARGE, FREE_DAYS, OFAC_SEARCH, looks_like_service, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
 from .terms import HOST_LICENCE_VERSION, INTERIM_NOTICE, TERMS_VERSION
 
 ENV_PASSWORD_HASH = "ADMIN_PASSWORD_HASH"
@@ -482,9 +482,15 @@ class Admin:
             f'<td>{k.max_connections}</td><td>{limit(k.per_ip_connections)}</td>'
             f'<td>{limit(k.max_session_seconds)}</td><td>{limit(k.connects_per_ip_per_hour)}</td>'
             f'<td>{when(k.created_at)}</td><td>{when(k.last_seen_at)}</td>'
-            f'<td>{k.connections_24h} connections, {k.messages_24h} messages</td>'
+            f'<td>{k.connections_24h} connections, {k.messages_24h} messages; '
+            f'data in {k.active_hours_7d} of the last 168 hours</td>'
             f'<td>{f"version {esc(k.terms_version)}" if k.terms_version else "none recorded"}</td>'
-            f'<td>{esc(k.use_kind or "")}{f" ({esc(k.country)})" if k.country else ""}</td>'
+            f'<td>{esc(k.use_kind or "")}{f" ({esc(k.country)})" if k.country else ""}'
+            + (f'<p class="note">Looks like a service: a personal key with data in {k.active_hours_7d} of 168 hours. '
+               f'Ask the holder what it runs; a business needs a commercial key (terms v2, sections 5 and 11: '
+               f'7 days\' notice before revoking).</p>'
+               if looks_like_service(k.use_kind, k.active_hours_7d) and not k.revoked_at else '')
+            + '</td>'
             f'<td>{self._paid_cell(k)}</td>'
             f'<td>{self._revoke_cell(k)}</td></tr>' for k in keys)
         waiting = await self.db.subscriptions_unlinked()
@@ -535,7 +541,7 @@ class Admin:
                 f'Blank limits mean none (connections: {DEFAULT_MAX_CONNECTIONS}).</p>'
                 + table('<th>Label</th><th>Name</th><th>Email</th><th>Port</th><th>Connections</th><th>Per address</th>'
                         '<th>Session seconds</th><th>New per address per hour</th><th>Issued</th><th>Last seen</th>'
-                        '<th>Last 24 h</th><th>Terms</th><th>Use</th><th>Paid</th><th></th>', rows,
+                        '<th>Usage</th><th>Terms</th><th>Use</th><th>Paid</th><th></th>', rows,
                         "No keys yet. Issue the first above.")
                 + '<h2>Subscriptions waiting for a key</h2><p class="note">Bought on aiswire.com/key before a key '
                   'existed. The next key issued to the same email takes it; if you refuse the request, refund it in '
@@ -874,10 +880,14 @@ class Admin:
         nonce, _ = await self._guard(request, post=False)
         rows = await self.db.waitlist()
         listing = "".join(f'<tr><td>{esc(r.name or "")}</td><td>{esc(r.email)}</td><td>{esc(r.port)}</td><td>{esc(r.plan)}</td>'
+                        f'<td>{esc(r.project or "")}</td>'
                         f'<td>{"yes" if r.can_host else "no"}</td><td>{when(r.created_at)}</td></tr>' for r in rows)
         hosts = sum(1 for r in rows if r.can_host)
         body = (figs([("On the list", len(rows)), ("Willing to host", hosts)])
                 + f'<p>{len(rows)} on the list, {hosts} willing to host. Newest first. Read only.</p>'
-                + table('<th>Name</th><th>Email</th><th>Port or area</th><th>Use</th><th>Could host</th><th>Joined</th>',
+                + '<p class="note">A website or project that looks like a business on a request marked personal: '
+                  'ask before issuing a personal key.</p>'
+                + table('<th>Name</th><th>Email</th><th>Port or area</th><th>Use</th><th>Website or project</th>'
+                        '<th>Could host</th><th>Joined</th>',
                         listing, "Nobody yet. The waitlist opens on aiswire.com/key."))
         return self._page("Waitlist", body, nonce)

@@ -86,6 +86,7 @@ class KeyListing:
     screened_at: datetime | None = None
     plan: str | None = None              # the paid plan in force, if any
     sub_status: str | None = None        # its latest Stripe subscription's status, if it has one
+    active_hours_7d: int = 0             # of the last 168 UTC hours, those in which it was sent at least one message
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,7 @@ class WaitlistRow:
     plan: str
     can_host: bool
     created_at: datetime
+    project: str | None = None           # their website or project, if they gave one
 
 
 @dataclass(frozen=True)
@@ -440,7 +442,9 @@ class PgDatabase:
             "k.use_kind, k.free_until, k.country, k.screened_at, "
             f"{_paid_plan(1, 2)} as plan, (select s.status from public.stripe_subscriptions s where s.key_id = k.id "
             "order by s.updated_at desc limit 1) as sub_status, "
-            "coalesce(sum(u.connections), 0)::bigint as c24, coalesce(sum(u.messages), 0)::bigint as m24 "
+            "coalesce(sum(u.connections), 0)::bigint as c24, coalesce(sum(u.messages), 0)::bigint as m24, "
+            "(select count(*) from public.key_usage u7 where u7.key_id = k.id and u7.messages > 0 "
+            "and u7.hour >= date_trunc('hour', now()) - interval '167 hours')::int as h7 "
             "from public.stream_keys k left join public.key_usage u "
             "on u.key_id = k.id and u.hour >= date_trunc('hour', now()) - interval '23 hours' "
             "group by k.id order by k.revoked_at is not null, k.created_at desc", list(PAID_STATUSES), PAID_GRACE_S)
@@ -452,7 +456,7 @@ class PgDatabase:
                            connections_24h=int(r["c24"]), messages_24h=int(r["m24"]),
                            terms_version=r["terms_version"], use_kind=r["use_kind"], free_until=r["free_until"],
                            country=r["country"], screened_at=r["screened_at"], plan=r["plan"],
-                           sub_status=r["sub_status"]) for r in rows]
+                           sub_status=r["sub_status"], active_hours_7d=r["h7"]) for r in rows]
 
     # -- Stripe --------------------------------------------------------------------------------------------------------
     async def subscription_link(self, sub_id: str, customer: str | None, email: str | None,
@@ -555,9 +559,9 @@ class PgDatabase:
 
     async def waitlist(self) -> list[WaitlistRow]:
         rows = await self._p().fetch(
-            "select email, name, port, plan, can_host, created_at from public.waitlist order by created_at desc")
+            "select email, name, port, plan, can_host, created_at, project from public.waitlist order by created_at desc")
         return [WaitlistRow(email=r["email"], name=r["name"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
-                            created_at=r["created_at"]) for r in rows]
+                            created_at=r["created_at"], project=r["project"]) for r in rows]
 
     async def stations_public(self) -> list[PublicStation]:
         rows = await self._p().fetch(

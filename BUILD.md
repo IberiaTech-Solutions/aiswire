@@ -657,11 +657,24 @@ on Dec 23 after the deploy, so that nothing goes public before the emails.
   - Gmail turns "LINK.COM*" in the plain-text email into a link to link.com.
   - The sandbox portal emails only team members, so the emailed login link is unproved until live.
 
+**Personal keys used for business (Luis, Dec 21, 2026: "Usage flag on /admin" and "Ask for a website at request").**
+A personal key is free with one connection, and one connection can feed a business's backend. Two checks, neither
+automatic:
+- **The key form asks for a website or project, optional.** It is stored in `waitlist.project` (migration
+  20261221060000_project.sql; anon may insert it, nothing else) and shown on /admin/waitlist. A company site on a
+  request marked personal is easy to see before issuing, and the answer is in writing.
+- **/admin/keys flags a personal key that looks like a service:** data in at least 140 of the last 168 hours
+  (`plans.SERVICE_HOURS_7D`, from key_usage). The flag says to ask the holder what it runs. A business needs a
+  commercial key (terms v2 section 5), and section 11's 7 days' notice applies before revoking. Nothing happens to a
+  key by itself.
+- Personal sessions are not timed out (Luis left that out; it would bother honest users too).
+
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
    the list was emailed the prices before the page changed. If the texts aren't approved, steps 2 to 4 wait.
-2. On Luis's word: merge `charging` into main, push (Vercel deploys the site: /terms v2, /terms/v1, /key with the
+2. On Luis's word: apply migration 20261221060000_project.sql (the waitlist's project column) before the site
+   deploys, then merge `charging` into main, push (Vercel deploys the site: /terms v2, /terms/v1, /key with the
    plans, the README), and `fly deploy` (the server with checkout and the webhook; the three staged Stripe secrets
    apply).
 3. GitHub's About line gains "Free for personal use; paid plans from $19."

@@ -18,6 +18,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 FREE_DAYS = 30
+# A personal key that received data in at least this many of the last 168 hours looks like a service, not a personal
+# project: /admin flags it for the operator to ask (terms v2 sections 5 and 11). Nothing happens to the key by itself.
+SERVICE_HOURS_7D = 140
+
+
+def looks_like_service(use_kind: str | None, active_hours_7d: int) -> bool:
+    return use_kind == "personal" and active_hours_7d >= SERVICE_HOURS_7D
+
 # Nobody pays before February 1, 2027 (Luis, Dec 21, 2026): the README promised nothing for sale before January 31.
 # Noon UTC, not midnight: Stripe Checkout shows the trial's end in the buyer's time zone, and midnight UTC is still
 # January 31 everywhere in the Americas (the client test caught "starting January 31, 2027"). Noon UTC is February 1

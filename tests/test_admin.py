@@ -198,6 +198,14 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(stored.new.screened_at, "the OFAC search is recorded with the key")
         _, listing, _ = await b.get("/admin/keys")
         self.assertNotIn(key, listing, "never shown again")
+        self.assertIn("data in 0 of the last 168 hours", listing)
+        self.assertNotIn("Looks like a service", listing, "a quiet personal key isn't flagged")
+        from datetime import datetime, timedelta, timezone
+        h = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        await self.db.key_usage_add([(stored.id, h - timedelta(hours=i), 1, 50) for i in range(140)])
+        _, listing, _ = await b.get("/admin/keys")
+        self.assertIn("Looks like a service: a personal key with data in 140 of 168 hours", listing,
+                      "a personal key that runs around the clock is flagged for the operator to ask")
         self.assertIn("Ana&#x27;s app", listing, "escaped")
 
         # A bad limit is refused, nothing issued.
@@ -323,13 +331,15 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(st.lat, "both boxes empty clears it")
 
         await self.db.waitlist_insert("first@example.org", "Charleston", "personal", True, "<i>Ana</i>")
-        await self.db.waitlist_insert("second@example.org", "<b>Savannah</b>", "commercial", False)
+        await self.db.waitlist_insert("second@example.org", "<b>Savannah</b>", "commercial", False, None,
+                                      "<b>shipco</b>.example")
         status, page, _ = await b.get("/admin/waitlist")
         self.assertEqual(status, 200)
         self.assertIn("2 on the list, 1 willing to host", page)
         self.assertLess(page.index("second@example.org"), page.index("first@example.org"), "newest first")
         self.assertIn("&lt;b&gt;Savannah&lt;/b&gt;", page, "escaped")
         self.assertIn("&lt;i&gt;Ana&lt;/i&gt;", page, "the name, escaped")
+        self.assertIn("&lt;b&gt;shipco&lt;/b&gt;.example", page, "the website or project, escaped")
         self.assertNotIn("<form method=\"post\" action=\"/admin/waitlist", page, "read only")
 
 

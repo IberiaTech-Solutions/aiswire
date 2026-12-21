@@ -113,6 +113,11 @@ class Contract:
                                      (kid, h - timedelta(hours=30), 9, 9)])
         k = {k.id: k for k in await self.db.keys_list()}[kid]
         self.assertEqual((k.connections_24h, k.messages_24h), (4, 16), "the last 24 hours only, added up")
+        self.assertEqual(k.active_hours_7d, 3, "hours with messages in the last 168: now, an hour ago, 30 hours ago")
+        await self.db.key_usage_add([(kid, h - timedelta(hours=167), 1, 1), (kid, h - timedelta(hours=168), 1, 1),
+                                     (kid, h - timedelta(hours=2), 1, 0)])
+        k = {k.id: k for k in await self.db.keys_list()}[kid]
+        self.assertEqual(k.active_hours_7d, 4, "167 hours ago counts; 168 is outside; an hour with no messages doesn't")
 
     async def test_stations_and_minutes(self):
         sid = await self.db.station_add("Station One", "Charleston Harbor", token_hash("st_test_one"))
@@ -194,7 +199,8 @@ class Contract:
 
     async def test_waitlist(self):
         self.assertTrue(await self.waitlist_insert("first@example.org", "Charleston", "personal", True, "Ana"))
-        self.assertTrue(await self.waitlist_insert("second@example.org", "Savannah", "commercial", False))
+        self.assertTrue(await self.waitlist_insert("second@example.org", "Savannah", "commercial", False, None,
+                                                   "shipco.example"))
         self.assertFalse(await self.waitlist_insert("first@example.org", "Elsewhere", "unsure", False),
                          "an address already there is refused (the form reads it as success)")
         rows = await self.db.waitlist()
@@ -202,6 +208,7 @@ class Contract:
         self.assertEqual((rows[1].name, rows[1].port, rows[1].plan, rows[1].can_host),
                          ("Ana", "Charleston", "personal", True))
         self.assertIsNone(rows[0].name, "rows from before the name was asked have none")
+        self.assertEqual((rows[0].project, rows[1].project), ("shipco.example", None), "the website, when given")
         self.assertEqual(await self.db.hosts_offered(), 1, "only the answers that said they could host")
 
 

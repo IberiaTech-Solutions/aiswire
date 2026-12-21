@@ -11,7 +11,7 @@ from tests import pg
 
 TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist",
           "public.station_hours", "public.station_days", "public.station_acceptances", "public.stripe_subscriptions"}
-ANON_COLUMNS = {"email", "port", "plan", "can_host", "name"}
+ANON_COLUMNS = {"email", "port", "plan", "can_host", "name", "project"}
 
 
 def statements() -> list[str]:
