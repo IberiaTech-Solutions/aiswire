@@ -6,6 +6,7 @@ printed. The passphrase is made at runtime."""
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -16,10 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
-TABLES = ["public.stations", "public.stream_keys", "public.key_usage", "public.station_minutes", "public.waitlist",
-          "public.station_hours", "public.station_days"]
-ROWS = {"public.stations": 2, "public.stream_keys": 3, "public.key_usage": 0, "public.station_minutes": 5,
-        "public.waitlist": 1, "public.station_hours": 0, "public.station_days": 0}
+# Every table the migrations make: a table added later is backed up, or this test fails.
+TABLES = sorted({m for f in (ROOT / "supabase" / "migrations").glob("*.sql")
+                 for m in re.findall(r"create table if not exists (public\.[a-z_]+)", f.read_text("utf-8"))})
+ROWS = {t: i % 4 for i, t in enumerate(TABLES)}
 
 
 def executable(path: Path, text: str) -> None:
@@ -42,8 +43,9 @@ class Syntax(unittest.TestCase):
         self.assertIn("aiswire-backup", dump)
         self.assertIn("AISWire backups", nightly)
         self.assertIn("supabase db dump --linked", dump)
-        for t in TABLES:
-            self.assertIn(f"  {t}\n", dump)
+        self.assertEqual(len(TABLES), 9)
+        listed = re.search(r"\nTABLES=\(\n(.*?)\n\)", dump, re.S).group(1).split()
+        self.assertEqual(sorted(listed), TABLES, "the backup takes every table the migrations make, and only those")
 
 
 @unittest.skipUnless(shutil.which("gpg") and shutil.which("bash") and shutil.which("shasum"),

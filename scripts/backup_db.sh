@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # AISWire: the backup outside Supabase (docs/BACKUPS.md).
 #
-# A logical, data-only dump of AISWire's seven tables, encrypted, written outside
+# A logical, data-only dump of AISWire's nine tables, encrypted, written outside
 # Supabase. Runs on the operator's Mac, never on the Fly machine.
 #
 #   scripts/backup_db.sh dump      dump, encrypt, write <dest>/aiswire-<UTC stamp>.sql.gz.gpg
@@ -35,6 +35,8 @@ TABLES=(
   public.waitlist
   public.station_hours
   public.station_days
+  public.station_acceptances
+  public.stripe_subscriptions
 )
 
 PG_BIN="${PG_BIN:-/opt/homebrew/opt/libpq/bin}"
@@ -80,7 +82,8 @@ count_sql() {
 
 cmd_list() {
   remote_env
-  "$PG_BIN/psql" -X -q -At -F $'\t' --set ON_ERROR_STOP=1 -c "$(count_sql)"
+  # The CLI's login role reads through postgres's, as pg_dump does (--role postgres).
+  "$PG_BIN/psql" -X -q -At -F $'\t' --set ON_ERROR_STOP=1 -c "set role postgres; $(count_sql)"
 }
 
 cmd_dump() {

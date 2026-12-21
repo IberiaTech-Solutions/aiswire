@@ -128,6 +128,6 @@ it; any limit left blank takes the demo's:
 
 ## What the server's database login can do
 
-`aiswire_server` reads the seven tables; inserts stations, keys, minutes and usage; updates a key's `revoked_at` and
+`aiswire_server` reads the nine tables; inserts stations, keys, minutes and usage; updates a key's `revoked_at` and
 `last_seen_at`, a station's switches, its point and last post, and adds to the counts. It deletes nothing and can touch no other
 table. The public (publishable) key can only insert into the waitlist. `tests/test_migration.py` checks all of it.
