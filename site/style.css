@@ -19,15 +19,15 @@
   --ping: oklch(0.82 0.12 210);
   --num: oklch(0.88 0.05 210);
   --on-night: oklch(0.96 0.012 85);
-  --on-night-quiet: oklch(0.76 0.02 240);
+  --on-night-quiet: oklch(0.84 0.02 240);
 
   --paper: oklch(0.972 0.008 85);
   --paper-2: oklch(0.945 0.012 85);
   --ink: oklch(0.22 0.025 250);
-  --quiet: oklch(0.43 0.02 250);
+  --quiet: oklch(0.38 0.02 250);
   --rule: oklch(0.22 0.025 250 / 0.14);
   --accent: oklch(0.80 0.13 210);
-  --accent-ink: oklch(0.46 0.10 225);
+  --accent-ink: oklch(0.42 0.10 225);
   --add: oklch(0.83 0.12 165);
   --del: oklch(0.78 0.08 25);
   --online: oklch(0.55 0.13 160);
@@ -41,11 +41,21 @@
   --gutter: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Dark: the system's setting, unless the visitor chose with the header switch (theme.js sets data-theme). Secondary
+   text and links sit past WCAG AAA's 7:1 in both themes (grey text 9:1 on light, 10:1 on dark), with room for glare
+   (Luis, Dec 21, 2026). */
+:root[data-theme="dark"] {
     --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250);
-    --ink: oklch(0.94 0.012 85); --quiet: oklch(0.74 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
-    --accent-ink: oklch(0.80 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
+    --ink: oklch(0.94 0.012 85); --quiet: oklch(0.84 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
+    --accent-ink: oklch(0.82 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
+    color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250);
+    --ink: oklch(0.94 0.012 85); --quiet: oklch(0.84 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
+    --accent-ink: oklch(0.82 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
+    color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -73,6 +83,12 @@ h3 { font-size: 20px; line-height: 1.25; margin: 0 0 var(--s2); }
 nav { display: flex; align-items: center; gap: var(--s5); font-size: 15px; }
 nav a { color: var(--on-night-quiet); text-decoration: none; }
 nav a:hover { color: var(--on-night); }
+.theme-toggle { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; color: var(--on-night-quiet);
+                background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.theme-toggle:hover { color: var(--on-night); background: oklch(1 0 0 / 0.08); }
+.theme-toggle[hidden] { display: none; }
+.theme-toggle .moon, .theme-toggle[data-shows="dark"] .sun { display: block; }
+.theme-toggle .sun, .theme-toggle[data-shows="dark"] .moon { display: none; }
 nav .key-link { color: var(--on-night); font-weight: 600; border: 1px solid oklch(1 0 0 / 0.28); border-radius: 999px; padding: 7px 14px; }
 nav .key-link:hover { border-color: var(--on-night); }
 

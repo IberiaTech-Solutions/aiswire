@@ -675,10 +675,20 @@ day:
 1. Luis creates a Google app password (2-Step Verification on) and adds "Send mail as" support@aiswire.com in Gmail:
    smtp.gmail.com, port 587, TLS, his Gmail username and the app password. Gmail's verification email to support@
    arrives through the forwarding.
-2. aiswire.com's one SPF record at Namecheap becomes
-   `v=spf1 include:spf.efwd.registrar-servers.com include:_spf.google.com ~all` (it was the first include only).
+2. Done Dec 21, 2026 (Luis: "yes"): aiswire.com's SPF is now
+   `v=spf1 include:spf.efwd.registrar-servers.com include:_spf.google.com ~all`. The forwarding's own SPF record is
+   locked under Mail Settings; a TXT record at @ in Host Records replaces it rather than sitting beside it (checked
+   on dns1 and dns2.registrar-servers.com: one v=spf1 record; MX unchanged).
 3. Test: send from support@ to Luis's personal address and check "Show original" for SPF and DKIM pass, and the inbox
    rather than spam.
+
+**Readable in bright light (Luis, Dec 21, 2026: "Light/dark switch" and "More contrast in dark", live with the Dec 23
+deploy).** The site followed the system setting only, so on a Mac in dark mode the reading sections were dark. Now:
+- A sun/moon switch in every page's header (site/theme.js, loaded in the head so nothing flashes). It starts from the
+  system setting; a visitor's choice is kept in their browser's localStorage and never sent. The /terms/v1 archive is
+  left as published and follows the system setting.
+- Secondary text and links are past WCAG AAA's 7:1 with room for glare: grey text 9.2:1 on light (was 7.5) and
+  10.3:1 on dark (was 7.8), the header and code grey 11.6:1 (was 8.9), light-theme links 7.4:1 (was 6.3).
 
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
