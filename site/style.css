@@ -317,6 +317,25 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .prose ul { padding-left: 20px; margin: 0 0 var(--s4); }
 .prose li { margin: 0 0 var(--s2); }
 
+/* Plans on the home page (Luis's Dec 23 list, item 6) */
+.price-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s5); margin: 0 0 var(--s5); }
+.price { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: var(--s5); }
+.price h3 { margin: 0 0 var(--s3); }
+.price-amount { font: 700 34px/1 var(--display); font-stretch: 112%; margin: 0 0 var(--s2); }
+.price-amount span { font: 400 15px var(--body); color: var(--quiet); }
+.price-detail { font: 500 13px/1.4 var(--mono); color: var(--quiet); margin: 0 0 var(--s4); }
+.price p:last-child { margin: 0; color: var(--quiet); font-size: 15px; }
+/* How data is handled, one strip (item 7) */
+.data-strip { padding-block: var(--s7); }
+.data-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s5); }
+.data-points li { font-size: 15px; color: var(--quiet); border-top: 2px solid var(--accent-ink); padding-top: var(--s3); }
+.data-points strong { display: block; color: var(--ink); margin-bottom: var(--s1); }
+@media (max-width: 860px) {
+  .price-grid { grid-template-columns: 1fr; }
+  .data-points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) { .data-points { grid-template-columns: 1fr; } }
+
 /* Tablet and phone: the words first, the chart under them, the tape under the chart */
 @media (max-width: 1100px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); }
