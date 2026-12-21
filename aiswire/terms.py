@@ -6,7 +6,7 @@ accepts on the host sign-up page (the station host terms), which covers both of 
 change to either text gets a new version here and on its page; the old text stays in git."""
 
 TERMS_VERSION = "2"
-TERMS_DATE = "December 23, 2026"
+TERMS_DATE = "December 21, 2026"
 HOST_LICENCE_VERSION = "2"
 
 # Shown when a key is issued, to send with the key; the key's record stores TERMS_VERSION (aiswire/admin.py).

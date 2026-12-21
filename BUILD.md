@@ -785,7 +785,10 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 - **Phones (13):** home, key, terms, privacy, a station page and the 404 at 320, 360, 390, 414, 768, 1024, 1280 and
   1920px: nothing runs past the screen (the 404's stream address now wraps).
 
-**Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
+**Dec 23 runbook, run on Dec 21 (Luis, Dec 21, 2026: "let's do it today then!!"; nothing public without his word).**
+Moved up two days: terms v2 is published December 21, 2026 and existing keys move to it on January 20, 2027, 30
+days later (Luis: "Approve as written"); email 2 says January 20; the README says the open day came two days early
+(Luis: "Approve both"). The order and the steps below are unchanged.
 
 > **Warning: pushing main is a publishing act.** Checked Dec 21, 2026:
 > - **Vercel deploys aiswire.com to Production on every push to main.** The project's Git link (production branch

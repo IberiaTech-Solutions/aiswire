@@ -28,10 +28,11 @@ change the address and the key, and that's the switch. One field is added:
   2027; then it's Port at $19 a month (2 connections) or Coast at $49 (10).
   Every key is still issued by hand: ask at aiswire.com/key and tell me which
   port you need.
-- **Dates:** December 23, 2026 is the open day. I had said pricing would be
-  decided on January 31, 2027. It came early, on the open day, and everyone
-  on the list was emailed the prices before this page changed. The promise
-  that mattered holds: nobody is charged before February 1, 2027.
+- **Dates:** December 21, 2026 is the open day, two days before the 23rd I
+  had planned. I had said pricing would be decided on January 31, 2027. It
+  came early, on the open day, and everyone on the list was emailed the
+  prices before this page changed. The promise that mattered holds: nobody
+  is charged before February 1, 2027.
 
 ## Clean by rule
 
@@ -48,7 +49,7 @@ Five Blasts Pro free while their station is on watch.
 
 Every station on the stream is listed on aiswire.com with its state, 7-day uptime and the
 ships only it hears (docs/STATIONS.md, which also sets the host standard). The terms, with
-the credit line "Data: AISWire hosts", are live at aiswire.com/terms (version 2, Dec 23, 2026, with the plans;
+the credit line "Data: AISWire hosts", are live at aiswire.com/terms (version 2, Dec 21, 2026, with the plans;
 version 1 stays at aiswire.com/terms/v1).
 
 The host licence (version 2) is live too. A host's station feeds AISWire only after the host
