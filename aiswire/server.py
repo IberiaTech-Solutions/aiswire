@@ -472,9 +472,11 @@ class StreamServer:
         if envelope is None:
             self.counts["undecoded"] += 1   # a fragment awaiting its next part, a bad line, or a type not decoded
             return
-        out = self.cleaner.take(station, envelope, now)
+        out = self.cleaner.take(station, envelope, now, at=self._decode_time)
         mmsi = envelope["MetaData"].get("MMSI")
-        if mmsi is not None and not self.cleaner.excluded(mmsi):
+        # Ships heard count every vessel the rules allow, duplicates included; never an impossible MMSI, a government
+        # vessel, or (for range) a position that jumped.
+        if mmsi is not None and self.cleaner.reason not in ("excluded", "bad_mmsi"):
             ships = self.heard.setdefault(station, OrderedDict())
             ships[mmsi] = now
             ships.move_to_end(mmsi)
@@ -484,7 +486,9 @@ class StreamServer:
             if place is not None:
                 meta = envelope["MetaData"]
                 point = (place.lat, place.lon) if place.lat is not None and place.lon is not None else None
-                self.watch.add(place.id, place.tz, mmsi, now, meta.get("latitude"), meta.get("longitude"), point)
+                jumped = self.cleaner.reason == "jump"
+                self.watch.add(place.id, place.tz, mmsi, now, None if jumped else meta.get("latitude"),
+                               None if jumped else meta.get("longitude"), point)
         if out is None:
             return
         self.rate.add(now)

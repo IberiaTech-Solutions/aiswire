@@ -37,6 +37,14 @@ class DocsTests(unittest.TestCase):
         for t in rules.EXCLUDED_SHIP_TYPES:
             self.assertIn(f"`{t}`:", text, "each type explained")
         self.assertIn(f"within {int(rules.DEDUPE_S)} seconds", text)
+        self.assertEqual([int(v) for v in table_row(text, "Country codes (MID) in use")],
+                         [rules.MID_MIN, rules.MID_MAX])
+        self.assertEqual([float(v) for v in table_row(text, "Impossible speed")], [rules.MAX_KNOTS])
+        self.assertEqual([float(v) for v in table_row(text, "Smallest jump checked")], [rules.JUMP_MIN_KM])
+        self.assertEqual([float(v) for v in table_row(text, "Last believed position forgotten after")],
+                         [rules.JUMP_FORGET_S])
+        self.assertEqual([int(v) for v in table_row(text, "Jumps in a row before the new position is believed")],
+                         [rules.JUMP_STRIKES])
 
     def test_protocol_doc_matches_code(self):
         text = (DOCS / "PROTOCOL.md").read_text("utf-8")

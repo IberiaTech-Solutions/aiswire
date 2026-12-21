@@ -12,6 +12,11 @@ rules live in [`aiswire/rules.py`](../aiswire/rules.py). This page states them i
 | Excluded ship types | `35`, `55` |
 | Excluded MMSIs (named government ships) | `366698000`, `366235000`, `366670000`, `366206000`, `367862000`, `369958000` |
 | Dedupe window | `30` seconds |
+| Country codes (MID) in use | `201` to `775` |
+| Impossible speed | above `100` knots |
+| Smallest jump checked | `1` km |
+| Last believed position forgotten after | `600` seconds |
+| Jumps in a row before the new position is believed | `3` |
 
 ## Government and Navy vessels
 
@@ -51,6 +56,30 @@ sent again. The server remembers up to 200,000 ships' types; the least recently 
 
 Vessels that turn their AIS off, or never declare one of these types, are not detected by this rule. It is a rule
 applied to what is broadcast, not a promise about every government vessel.
+
+## Lines that can't be right
+
+Some lines are well formed and still can't be true: a transponder left on its factory settings, a mistyped number,
+two ships sharing one MMSI, or a GPS that slipped. Two checks leave them out.
+
+1. **An MMSI no format allows.** ITU-R M.585 gives every MMSI a shape, and most carry a country code (the MID, three
+   digits). A message is left out when its MMSI:
+   - is `0`, or has more than nine digits;
+   - starts with a digit or prefix no station may use: `1` other than `111`, or `9` other than `970`, `972`, `974`,
+     `98` and `99`;
+   - carries a country code outside `201` to `775`, the range in use: ships (MID first), coast stations (`00` then
+     the MID), group calls (`0` then the MID), handhelds (`8` then the MID), and craft with a parent ship and aids to
+     navigation (`98` or `99` then the MID). For example `123456789` (country code 123) is left out.
+
+   The emergency devices (`970` AIS-SART, `972` man overboard, `974` EPIRB-AIS) carry no country code and are always
+   sent.
+2. **A position that jumps.** When a ship's own position report puts her more than 1 km from her last believed
+   position, faster than 100 knots would take her, the report is left out. Times are when each station heard her.
+   Closer than 1 km is never a jump, because stations post in batches and receive times can shift by a few seconds.
+   A late copy of an older report never moves her back in time. Her last believed position is forgotten after 10
+   minutes, and if 3 positions in a row jump, the third is believed from then on: the earlier one was the wrong one.
+   Only her own position reports are checked: a static message's position is the last one heard, never a new fix.
+   Positions marked "not available" (91, 181) and 0, 0 are never checked.
 
 ## One transmission, sent once
 

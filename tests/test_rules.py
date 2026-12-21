@@ -87,6 +87,58 @@ class RuleTests(unittest.TestCase):
         s = env("ShipStaticData", 366012345, {"Type": 70}, lat=None)
         self.assertEqual(c.position(c.take("A", s, now + 5)), (32.78, -79.92))
 
+    def test_impossible_mmsi_left_out(self):
+        good = [366012345,   # a US ship
+                224123456,   # a Spanish ship
+                3669123,     # a US coast station (00 3669 xxx: seven digits as a number)
+                36691234,    # a group call (0 366 91234)
+                993669123,   # a US aid to navigation
+                983669123,   # a craft with a parent ship
+                836612345,   # a handheld
+                970123456, 972123456, 974123456]   # SART, man overboard, EPIRB
+        bad = [0, 123456789,   # MID 123: no country
+               1193046,        # 00 119: no country
+               200123456, 776123456, 999999999, 912345678, 100000000, 1_000_000_000, -5]
+        for mmsi in good:
+            self.assertTrue(rules.valid_mmsi(mmsi), mmsi)
+        for mmsi in bad:
+            self.assertFalse(rules.valid_mmsi(mmsi), mmsi)
+        self.assertFalse(rules.valid_mmsi(True))
+        c = rules.Cleaner()
+        self.assertIsNone(c.take("A", position(123456789), self.now))
+        self.assertEqual(c.reason, "bad_mmsi")
+        self.assertIsNotNone(c.take("A", position(366012345), self.now))
+        self.assertIsNone(c.reason)
+        self.assertEqual(c.counts["bad_mmsi"], 1)
+        self.assertEqual(c.by_station["A"], {"in": 2, "out": 1, "duplicate": 0, "excluded": 0, "bad_mmsi": 1, "jump": 0})
+
+    def test_impossible_jump_left_out(self):
+        c = rules.Cleaner()
+        t0 = self.now
+        self.assertIsNotNone(c.take("A", position(366000020, 32.78, -79.92), t0, at=t0))
+        # 0.5 km in a second: under JUMP_MIN_KM, never a jump (receive times shift with batching).
+        self.assertIsNotNone(c.take("B", position(366000020, 32.7845, -79.92, sog=5.1), t0 + 1, at=t0 + 1))
+        # 15 km in 10 s: thousands of knots. Left out, and counted for the station that sent it.
+        self.assertIsNone(c.take("B", position(366000020, 32.92, -79.92, sog=5.2), t0 + 11, at=t0 + 11))
+        self.assertEqual(c.reason, "jump")
+        self.assertEqual(c.by_station["B"]["jump"], 1)
+        # 20 knots for five minutes (about 3 km) from her last believed position is fine.
+        self.assertIsNotNone(c.take("A", position(366000020, 32.812, -79.92, sog=20.0), t0 + 301, at=t0 + 301))
+        # A late copy of an older report doesn't move her back in time, and isn't a jump.
+        self.assertIsNotNone(c.take("B", position(366000020, 32.7846, -79.92, sog=5.3), t0 + 302, at=t0 + 2))
+        self.assertIsNotNone(c.take("A", position(366000020, 32.8121, -79.92, sog=20.1), t0 + 303, at=t0 + 303))
+        # A static message carries the decoder's last position for her, never checked as a jump.
+        s = env("ShipStaticData", 366000020, {"Type": 70}, lat=10.0, lon=10.0)
+        self.assertIsNotNone(c.take("C", s, t0 + 304, at=t0 + 304))
+        # Jump after jump: her believed position was wrong; the JUMP_STRIKES-th is believed from then on.
+        far = [c.take("D", position(366000020, 33.5, -79.0, sog=s_), t0 + 310 + i, at=t0 + 310 + i) is not None
+               for i, s_ in enumerate([1.0, 1.1, 1.2, 1.3])]
+        self.assertEqual(far, [False] * (rules.JUMP_STRIKES - 1) + [True] * (5 - rules.JUMP_STRIKES))
+        # A position older than JUMP_FORGET_S is forgotten: the next one starts afresh.
+        self.assertIsNotNone(c.take("A", position(366000020, 32.0, -80.5, sog=1.4), t0 + 2000, at=t0 + 2000))
+        # Unavailable (91/181) or 0/0 positions are never checked.
+        self.assertIsNotNone(c.take("A", position(366000020, 91.0, 181.0, sog=1.5), t0 + 2001, at=t0 + 2001))
+
     def test_part_b_not_valid_declares_nothing(self):
         c = rules.Cleaner()
         e = env("StaticDataReport", 338000099, {"ReportA": {"Valid": True, "Name": "X"},

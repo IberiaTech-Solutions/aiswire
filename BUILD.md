@@ -382,6 +382,16 @@ mismatch flagged with the published texts was fixed in the code or the page, nev
 Still open: the governing-law clause assumes a South Carolina company. The operator is checking the LLC's state of
 formation against its papers, and the clause stays unchanged until then.
 
+## Lines that can't be right (Dec 21, 2026, Luis: "start building the data-quality rules")
+
+The first of the four ideas from AIS Commons' docs (Luis, Dec 20, 2026: all four; our own words, nothing copied).
+The stream's rules (`aiswire/rules.py`, docs/SUPPRESSION.md) now also leave out an MMSI no ITU-R M.585 format allows
+(0, too long, an unused prefix, a country code outside 201 to 775), and a ship's own position report that jumps more
+than 1 km faster than 100 knots from her last believed position (by receive time; forgotten after 10 minutes; the
+third jump in a row is believed). Ships heard and range never count either. Each station's counts per rule are kept
+(`Cleaner.by_station`) for the host's page, the next idea. Next: the check counts on the station page, the quick
+start and the try-it key box.
+
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
 The repo stays public, but the deploy and backup runbooks moved to the operator's Mac (`~/.aiswire/ops/DEPLOY.md`,

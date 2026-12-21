@@ -102,7 +102,7 @@ class ServerTests(unittest.TestCase):
         s.hub.publish = lambda envelope, lat, lon, now: got.append(envelope)
         s.take("A", line, t[0] - 10, t[0])
         self.assertEqual(got[-1]["MetaData"]["time_utc"], "2027-01-15 07:59:50.000000000 +0000 UTC")
-        [line] = sentences(class_a(mmsi, 32.76, -79.86, 54, 1720, 170, 0))
+        [line] = sentences(class_a(mmsi, 32.751, -79.86, 54, 1720, 170, 0))   # 110 m on: no jump (rules.py)
         s.take("A", line, t[0] - 99_999, t[0])
         self.assertEqual(got[-1]["MetaData"]["time_utc"], "2027-01-15 08:00:00.000000000 +0000 UTC")
         self.assertEqual(s.status(), {"stations_connected": 2, "messages_per_hour": 3, "subscribers_connected": 0})
