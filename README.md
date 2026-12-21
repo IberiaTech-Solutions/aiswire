@@ -15,13 +15,15 @@ change the address and the key, and that's the switch. One field is added:
 
 ## Where it stands
 
-- **Coverage:** Charleston Harbor, South Carolina, today. More US
-  harbors as hosts put stations up. It is not a global feed, and this page
+- **Coverage:** Charleston Harbor, South Carolina, today, from our own
+  station, Charleston 1. More US harbors as hosts put stations up, once the
+  host licence is final. It is not a global feed, and this page
   won't pretend it is. If your port isn't covered yet, the options at the
   bottom of this page are what else there is.
 - **Keys:** free during early access, handed out by hand. Ask at
   aiswire.com/key and tell me which port you need.
-- **Dates:** early access is open now. The stream opens to everyone on December 23, 2026. Pricing is decided on
+- **Dates:** early access is open now. The waitlist opens to everyone on December 23, 2026, and keys go out by
+  hand once Charleston 1 is on watch. Pricing is decided on
   January 31, 2027, and everyone on the list hears it first. Nothing is for
   sale until then.
 

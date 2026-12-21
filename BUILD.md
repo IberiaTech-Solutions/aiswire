@@ -163,13 +163,15 @@ the pages now say so) and the figures in a public file (moved to private notes).
   `name` and `port` to `stream_keys`, applied to AISWire's database the same night; `/admin` issues a key with the
   holder's name, email and port and lists them. Waitlist rows from before have no name.
 
+- **Open day** ("Waitlist opens Dec 23"): December 23 opens the waitlist to everyone and announces the guide and the
+  code; keys go out by hand once Charleston 1 is on watch and its data is confirmed flowing. The footers, the
+  comparison table, `/key` and the README say so.
+- **Whose stations** ("Ours first, hosts' later"): Charleston 1 is our own station; hosts' stations join once counsel
+  clears the host licence and the host accepts. The home page and the README say both.
+
 Still open:
 
-1. **Open day.** The page says "Opens to everyone on December 23, 2026", and "The dates" below say the stream opens
-   on the 23rd. The sync holds every hand-issued key until Charleston data is confirmed flowing, which may come later.
-2. **"Stations we own."** The sync says the stream comes from stations we own; the host model has hosts' own stations
-   feeding it once counsel clears it.
-3. **Gijón.** Five Blasts' record (docs/research/harbors/gijon/stations.md there) has no Gijón host: Gijón is heard
+1. **Gijón.** Five Blasts' record (docs/research/harbors/gijon/stations.md there) has no Gijón host: Gijón is heard
    through AISHub's station 2526 and AISStream, and nobody was asked to host. So there is no application to have
    accepted, and the data Five Blasts shows for Gijón today is AISHub's, which never enters AISWire anyway.
 
@@ -191,9 +193,10 @@ Still open:
 
 - **Dec 20, 2026, early access:** Charleston only, from our own station only. Free keys go by hand to people we
   approve. Nothing is sold, and no host's data is used.
-- **Dec 23, 2026, open day:** the guide and the stream are announced as live. The code is already public, so the
+- **Dec 23, 2026, open day:** the waitlist opens to everyone and the guide and the code are announced; keys go out by
+  hand once Charleston 1 is on watch and its data is confirmed flowing (Dec 20, 2026: "Waitlist opens Dec 23"). The code is already public, so the
   remaining step is to **audit the full git history before the open day**: a full secret and config scan of every
-  commit. The stream opens on the 23rd whatever the audit finds; any finding is fixed before the announcement links
+  commit. The waitlist opens on the 23rd whatever the audit finds; any finding is fixed before the announcement links
   here. First pass Dec 20, 2026 (13 commits, every branch): gitleaks with the default rules and with
   `.gitleaks.toml`, and a search of every diff for personal addresses, private hostnames and network addresses,
   Five Blasts' project ref and token shapes. Clean: every token-shaped string is a scanner pattern or a test value

@@ -190,8 +190,9 @@ func main() {
         </div>
         <div class="station-copy">
           <h3>Charleston 1, the whole station</h3>
-          <p>A VHF antenna, an AIS receiver and a Raspberry Pi that sends what it hears to AISWire. Any harbor can have
-            one. Hosts sign up once, at fiveblasts.com, and get the stream and Five Blasts Pro free while their station is on watch.</p>
+          <p>A VHF antenna, an AIS receiver and a Raspberry Pi that sends what it hears to AISWire. Charleston 1 is our
+            own. Any harbor can have one: hosts sign up once, at fiveblasts.com, their stations join once the host licence
+            is final, and they get the stream and Five Blasts Pro free while their station is on watch.</p>
           <a class="quiet-link" href="https://www.fiveblasts.com/stations">Host a station</a>
         </div>
       </div>
@@ -205,7 +206,7 @@ func main() {
         <thead><tr><th scope="col"><span class="visually-hidden">What</span></th><th scope="col">AISStream</th><th scope="col">AISWire</th></tr></thead>
         <tbody>
           <tr><th scope="row">Websocket protocol</th><td>Its own</td><td>The same</td></tr>
-          <tr><th scope="row">Service</th><td>Ends December 31, 2026</td><td>Opens to everyone December 23, 2026</td></tr>
+          <tr><th scope="row">Service</th><td>Ends December 31, 2026</td><td>Waitlist opens December 23, 2026; keys once Charleston 1 is on watch</td></tr>
           <tr><th scope="row">Price</th><td>Free</td><td>Free during early access</td></tr>
           <tr><th scope="row">Coverage</th><td>Worldwide, from shared stations</td><td>Charleston Harbor today; more US harbors as hosts join</td></tr>
           <tr><th scope="row">Source code</th><td>Not published</td><td>Open, AGPL-3.0</td></tr>
@@ -223,7 +224,7 @@ func main() {
         <details><summary>Do I need to change my code?</summary><p>Only the address and the key. The subscription message, the message JSON and the error messages are AISStream's.</p></details>
         <details><summary>What does it cost?</summary><p>Keys are free during early access. Nothing is for sale.</p></details>
         <details><summary>Can I use it in a commercial product?</summary><p>Tell us on the key form. During early access keys are free whatever the use.</p></details>
-        <details><summary>Where is there coverage?</summary><p>Charleston Harbor, from the station in the photos above. Each new host adds a harbor. The key form asks which port you need, so stations go where people need them.</p></details>
+        <details><summary>Where is there coverage?</summary><p>Charleston Harbor, from our own station in the photos above. Hosts' stations add harbors once the host licence is final. The key form asks which port you need, so stations go where people need them.</p></details>
         <details><summary>Is the moving chart live?</summary><p>Not yet. It replays NOAA's public AIS record for Charleston Harbor on October 12, 2024, at 90 times speed, drawn as AISWire sends it. It switches to the live stream once Charleston 1 is on watch.</p></details>
         <details><summary>Can I run it myself?</summary><p>Yes. The server is open source under AGPL-3.0; <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/DEPLOY.md">DEPLOY.md</a> walks through it.</p></details>
         <details><summary>Can I navigate with it?</summary><p>No. AIS is incomplete and can be late. Never use AISWire for navigation or safety.</p></details>
@@ -239,7 +240,7 @@ func main() {
 </main>
 
 <footer>
-  <span>Opens to everyone on December 23, 2026. Not for navigation.</span>
+  <span>The waitlist opens to everyone December 23, 2026; keys go out once Charleston 1 is on watch. Not for navigation.</span>
   <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
   <span class="credits">Chart: US Census Bureau TIGER/Line and Natural Earth. Replay: NOAA Office for Coastal Management, MarineCadastre.gov. All public domain.</span>
 </footer>
