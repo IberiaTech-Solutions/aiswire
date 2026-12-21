@@ -8,14 +8,14 @@
 :root {
   --night: oklch(0.175 0.028 250);
   --night-2: oklch(0.215 0.03 250);
-  --land: oklch(0.255 0.02 70);
-  --coast: oklch(0.46 0.035 75 / 0.75);
-  --chart-water-name: oklch(0.66 0.04 230);
-  --chart-land-name: oklch(0.62 0.025 75);
+  --land: oklch(0.32 0.03 70);
+  --coast: oklch(0.62 0.04 75);
+  --chart-water-name: oklch(0.80 0.05 230);
+  --chart-land-name: oklch(0.80 0.03 75);
   --trail: oklch(0.80 0.06 195);
   --ship: oklch(0.97 0.015 85);
-  --ship-name: oklch(0.86 0.02 85);
-  --small-craft: oklch(0.72 0.03 225);
+  --ship-name: oklch(0.93 0.02 85);
+  --small-craft: oklch(0.82 0.03 225);
   --ping: oklch(0.82 0.12 210);
   --num: oklch(0.88 0.05 210);
   --on-night: oklch(0.96 0.012 85);
@@ -106,7 +106,8 @@ nav .key-link:hover { border-color: var(--on-night); }
         padding: clamp(40px, 7vh, 88px) var(--gutter) var(--s5); gap: var(--s5); }
 #harbor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
 .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
-                background: linear-gradient(90deg, var(--night) 0%, oklch(0.175 0.028 250 / 0.88) 26%, oklch(0.175 0.028 250 / 0) 46%); }
+                background: linear-gradient(90deg, var(--night) 0%, color-mix(in oklch, var(--night) 88%, transparent) 26%,
+                            color-mix(in oklch, var(--night) 0%, transparent) 46%); }
 .hero-words { position: relative; z-index: 2; grid-column: 1; align-self: center; }
 .deadline { display: flex; align-items: center; gap: 10px; margin: 0 0 var(--s5); font: 500 13px/1.4 var(--mono); letter-spacing: 0.02em; color: var(--on-night); }
 .deadline::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
@@ -139,6 +140,35 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
               border: 1px solid oklch(1 0 0 / 0.35); padding: 4px 6px; margin-right: 6px; border-radius: 2px; vertical-align: 1px; }
 #replay-clock { font-family: var(--mono); font-size: 12px; color: var(--on-night); }
 .harbor-off .tape-wrap { display: none; }
+/* The chart by day (Luis, Dec 21, 2026: "i cant see the map in bright day"). In the light theme the hero and the
+   coverage map become a paper chart: pale water, sand land, dark coast, dark ships and words. Dark keeps the night chart.
+   harbor.js reads these from the canvas itself and redraws when the theme changes. */
+:root[data-theme="light"] :is(.hero, .map-wrap) {
+    --night: oklch(0.87 0.045 228); --land: oklch(0.93 0.05 88); --coast: oklch(0.40 0.04 70);
+    --chart-water-name: oklch(0.38 0.07 235); --chart-land-name: oklch(0.36 0.03 70);
+    --trail: oklch(0.48 0.10 220); --ship: oklch(0.20 0.025 250); --ship-name: oklch(0.22 0.025 250);
+    --small-craft: oklch(0.40 0.04 240); --ping: oklch(0.50 0.13 215); --num: oklch(0.38 0.10 225);
+    --on-night: oklch(0.18 0.025 250); --on-night-quiet: oklch(0.30 0.025 250);
+    --add: oklch(0.40 0.11 160); --del: oklch(0.45 0.14 25);
+    --glass: oklch(0.98 0.006 85 / 0.92); --edge: oklch(0.22 0.025 250 / 0.22); --button-hover: oklch(0.32 0.025 250);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) :is(.hero, .map-wrap) {
+    --night: oklch(0.87 0.045 228); --land: oklch(0.93 0.05 88); --coast: oklch(0.40 0.04 70);
+    --chart-water-name: oklch(0.38 0.07 235); --chart-land-name: oklch(0.36 0.03 70);
+    --trail: oklch(0.48 0.10 220); --ship: oklch(0.20 0.025 250); --ship-name: oklch(0.22 0.025 250);
+    --small-craft: oklch(0.40 0.04 240); --ping: oklch(0.50 0.13 215); --num: oklch(0.38 0.10 225);
+    --on-night: oklch(0.18 0.025 250); --on-night-quiet: oklch(0.30 0.025 250);
+    --add: oklch(0.40 0.11 160); --del: oklch(0.45 0.14 25);
+    --glass: oklch(0.98 0.006 85 / 0.92); --edge: oklch(0.22 0.025 250 / 0.22); --button-hover: oklch(0.32 0.025 250);
+  }
+}
+.hero .tape pre { background: var(--glass, oklch(0.14 0.025 250 / 0.86)); }
+.hero .tape pre:not(:first-child) { border-color: var(--edge, oklch(1 0 0 / 0.08)); }
+.hero .tape .k { color: var(--chart-water-name); }
+.hero .diff button, .hero .replay-tag { border-color: var(--edge, oklch(1 0 0 / 0.3)); }
+.hero .button:hover { background: var(--button-hover, oklch(1 0 0)); }
+
 
 /* Reading sheets on chart paper */
 .sheet { padding: var(--s9) var(--gutter); }

@@ -22,6 +22,7 @@
       root.dataset.theme = current() === "dark" ? "light" : "dark";
       try { localStorage.setItem(KEY, root.dataset.theme); } catch {}
       label(b);
+      document.dispatchEvent(new Event("aiswire-theme"));
     });
     dark.addEventListener("change", () => label(b));
   });

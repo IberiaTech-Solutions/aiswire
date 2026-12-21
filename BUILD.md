@@ -687,6 +687,10 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 - A sun/moon switch in every page's header (site/theme.js, loaded in the head so nothing flashes). It starts from the
   system setting; a visitor's choice is kept in their browser's localStorage and never sent. The /terms/v1 archive is
   left as published and follows the system setting.
+- The maps by day (Luis: "i cant see the map in bright day"; "Day chart in light theme" and "Brighter night chart"):
+  in the light theme the hero's harbor chart and the coverage map are a paper chart (pale water, sand land, dark coast,
+  ships and words), the message column on white. Dark keeps the night chart, with lighter land, a solid coast and
+  brighter names. harbor.js reads the colours from the canvas and redraws when the theme changes.
 - Secondary text and links are past WCAG AAA's 7:1 with room for glare: grey text 9.2:1 on light (was 7.5) and
   10.3:1 on dark (was 7.8), the header and code grey 11.6:1 (was 8.9), light-theme links 7.4:1 (was 6.3).
 
