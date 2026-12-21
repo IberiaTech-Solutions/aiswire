@@ -10,9 +10,13 @@ from __future__ import annotations
 import json
 import unittest
 
-from aiswire.decoder import (EXTENDED_CLASS_B_FIELDS, FRAGMENT_TTL_S, POSITION_REPORT_FIELDS, SHIP_STATIC_DATA_FIELDS,
-                             STANDARD_CLASS_B_FIELDS, STATIC_DATA_REPORT_FIELDS, NmeaDecoder, checksum_ok, is_ais)
-from tests.encoder import _t, _t_raw, _u, class_a, class_b, class_b_ext, sentences, static_5, static_24a, static_24b
+import time
+
+from aiswire.decoder import (EXTENDED_CLASS_B_FIELDS, FRAGMENT_TTL_S, MAX_OPEN_MESSAGES, MAX_SHIPS,
+                             POSITION_REPORT_FIELDS, SHIP_STATIC_DATA_FIELDS, STANDARD_CLASS_B_FIELDS,
+                             STATIC_DATA_REPORT_FIELDS, NmeaDecoder, checksum_ok, is_ais)
+from tests.encoder import (_sentence, _t, _t_raw, _u, class_a, class_b, class_b_ext, sentences, static_5, static_24a,
+                           static_24b)
 
 
 # Real, published sentences (ITU-R M.1371 examples widely used by AIS decoders' own tests), one of each type the
@@ -260,6 +264,44 @@ class DecoderTests(unittest.TestCase):
         self.assertIsNone(body["Dte"])
         self.assertIsNone(body["Spare"])
         self.assertIs(body["Valid"], True)
+
+
+
+class HostileStation(unittest.TestCase):
+    """A station token's holder sends whatever lines they like: none may run the server out of memory or time."""
+
+    def test_fragment_counts_bounded(self):
+        dec = NmeaDecoder()
+        for count, number in ((20_000_000, 1), (10, 1), (0, 1), (2, 3), (2, 0)):
+            line = _sentence("13u?etPv2;0n:dDPwUM1U1Cb069D", 0, count=count, number=number, seq="1")
+            self.assertTrue(checksum_ok(line))
+            self.assertIsNone(dec.feed(line), (count, number))
+        self.assertEqual(dec.stats.not_ais, 5, "refused before anything is set aside for its parts")
+        self.assertEqual(dec._parts, {})
+
+    def test_open_messages_bounded_and_fast(self):
+        dec = NmeaDecoder(clock=lambda: 1_800_000_000.0)
+        lines = [_sentence("13u?etPv2;0n:dDPwUM1U1Cb069D", 0, count=2, number=1, seq=str(i % 10),
+                           channel=f"C{i}") for i in range(20_000)]
+        t0 = time.perf_counter()
+        for line in lines:
+            dec.feed(line)
+        took = time.perf_counter() - t0
+        self.assertLessEqual(len(dec._parts), MAX_OPEN_MESSAGES)
+        self.assertLess(took, 1.0, f"20,000 first parts took {took:.2f} s")
+        # A real two-part message still completes amid the flood.
+        a = sentences(static_5(111111111, 1, "AAA", "ALPHA", 70, 1, 1, 1, 1, "X"), seq="7")
+        got = [dec.feed(x) for x in a]
+        self.assertEqual(got[-1]["Message"]["ShipStaticData"]["Name"], "ALPHA")
+
+    def test_ship_memory_bounded(self):
+        dec = NmeaDecoder()
+        for i in range(MAX_SHIPS + 500):
+            [line] = sentences(class_a(200_000_000 + i, 32.7, -79.9, 54, 1720, 170, 0))
+            dec.feed(line)
+        self.assertEqual((len(dec._last_pos), len(dec._ships), dec.stats.vessels), (MAX_SHIPS,) * 3)
+        self.assertNotIn(200_000_000, dec._last_pos, "the least recently heard ship is forgotten first")
+        self.assertIn(200_000_000 + MAX_SHIPS + 499, dec._last_pos)
 
 
 if __name__ == "__main__":

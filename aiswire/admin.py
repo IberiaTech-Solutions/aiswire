@@ -11,8 +11,11 @@ JavaScript.
   SameSite=Strict, Path=/admin, SESSION_S long. Logging out ends it on this server.
 - Every POST carries a CSRF token tied to the session (the login form's, to a short-lived cookie of its own), and a
   POST whose Origin header names another host is refused.
-- Failed logins are limited per client address (LOGIN_MAX_FAILS in LOGIN_WINDOW_S) and overall (LOGIN_MAX_FAILS_ALL);
-  the password and every token are compared in constant time.
+- Failed logins are limited per client address (LOGIN_MAX_FAILS in LOGIN_WINDOW_S; an IPv6 address counts by its
+  /64) and overall (LOGIN_MAX_FAILS_ALL). A browser that has logged in before carries a signed device cookie
+  (DEVICE_S long), and the overall limit doesn't apply to it, so nobody can lock the operator out by failing logins
+  from many addresses (Dec 21, 2026 security audit). The device cookie grants nothing else: the password is still
+  needed. The password and every token are compared in constant time. The logs never hold a client's address.
 - A new key or a new station's token is shown once, on the page that made it, and never stored: the database keeps
   its SHA-256. Nothing here logs a key, a token, a password or a cookie.
 """
@@ -49,6 +52,8 @@ ENV_SESSION_SECRET = "ADMIN_SESSION_SECRET"
 
 SESSION_COOKIE = "aiswire_admin"
 LOGIN_COOKIE = "aiswire_login"
+DEVICE_COOKIE = "aiswire_device"
+DEVICE_S = 180 * 86400
 SESSION_S = 8 * 3600
 LOGIN_COOKIE_S = 1800
 LOGIN_WINDOW_S = 900
@@ -151,7 +156,9 @@ class LoginLimiter:
         while q and q[0] <= now - LOGIN_WINDOW_S:
             q.popleft()
 
-    def blocked(self, ip: str) -> bool:
+    def blocked(self, ip: str, known_device: bool = False) -> bool:
+        """True when this address is at its limit, or everyone is at the overall limit and this browser has never
+        logged in (known_device: the operator's own browser is never locked out by others' failures)."""
         now = self.clock()
         self._trim(self.all, now)
         q = self.by_ip.get(ip)
@@ -160,7 +167,8 @@ class LoginLimiter:
             if not q:
                 del self.by_ip[ip]
                 q = None
-        return len(self.all) >= LOGIN_MAX_FAILS_ALL or (q is not None and len(q) >= LOGIN_MAX_FAILS)
+        over_all = len(self.all) >= LOGIN_MAX_FAILS_ALL and not known_device
+        return over_all or (q is not None and len(q) >= LOGIN_MAX_FAILS)
 
     def failed(self, ip: str) -> None:
         now = self.clock()
@@ -351,7 +359,7 @@ class Admin:
         """The session's nonce when the cookie is valid, unexpired and not logged out."""
         raw = request.cookies.get(SESSION_COOKIE, "")
         parts = raw.split(".")
-        if len(parts) != 3 or not parts[0].isdigit():
+        if len(parts) != 3 or not (parts[0].isascii() and parts[0].isdigit()):
             return None
         issued, nonce, sig = parts
         if not self.signer.same("session", f"{issued}.{nonce}", sig):
@@ -361,6 +369,14 @@ class Admin:
             return None
         self._ended = {n: exp for n, exp in self._ended.items() if exp > now}
         return None if nonce in self._ended else nonce
+
+    def _known_device(self, request: web.Request) -> bool:
+        """Whether this browser has logged in here within DEVICE_S (a signed cookie set at login)."""
+        parts = request.cookies.get(DEVICE_COOKIE, "").split(".")
+        if len(parts) != 3 or not (parts[0].isascii() and parts[0].isdigit()):
+            return False
+        issued, nonce, sig = parts
+        return self.signer.same("device", f"{issued}.{nonce}", sig) and 0 <= self.clock() - int(issued) < DEVICE_S
 
     def _csrf(self, nonce: str) -> str:
         return self.signer.sign("csrf", nonce)
@@ -433,8 +449,9 @@ class Admin:
         ip = self.hooks.client_address(request)
         if not self._origin_ok(request):
             raise web.HTTPForbidden(text="Cross-site request refused.", headers=SECURITY_HEADERS)
-        if self.limiter.blocked(ip):
-            self.log("admin_login_limited", peer=ip)
+        known = self._known_device(request)
+        if self.limiter.blocked(ip, known):
+            self.log("admin_login_limited", known_device=known)
             return self._login_form("Too many failed attempts. Try again in 15 minutes.", status=429)
         form = await request.post()
         pre = request.cookies.get(LOGIN_COOKIE, "")
@@ -444,27 +461,29 @@ class Admin:
         # One check at a time, off the event loop: scrypt takes about 32 MB and a tenth of a second, so a burst of
         # logins can neither exhaust the machine's memory nor stall the stream.
         async with self._verifying:
-            if self.limiter.blocked(ip):
+            if self.limiter.blocked(ip, known):
                 return self._login_form("Too many failed attempts. Try again in 15 minutes.", status=429)
             ok = bool(password) and await asyncio.get_running_loop().run_in_executor(
                 None, verify_password, password, self._password_hash)
         if not ok:
             self.limiter.failed(ip)
-            self.log("admin_login_failed", peer=ip)
+            self.log("admin_login_failed", known_device=known)
             return self._login_form("Wrong password.", status=401)
-        self.log("admin_login", peer=ip)
+        self.log("admin_login", known_device=known)
         issued = str(int(self.clock()))
         nonce = secrets.token_urlsafe(24)
         value = f"{issued}.{nonce}"
         resp = redirect("/admin/keys")
         self._set_cookie(resp, SESSION_COOKIE, f"{value}.{self.signer.sign('session', value)}", SESSION_S)
         resp.del_cookie(LOGIN_COOKIE, path="/admin")
+        device = f"{issued}.{secrets.token_urlsafe(16)}"
+        self._set_cookie(resp, DEVICE_COOKIE, f"{device}.{self.signer.sign('device', device)}", DEVICE_S)
         return resp
 
     async def logout(self, request: web.Request) -> web.Response:
         nonce, _ = await self._guard(request, post=True)
         self._ended[nonce] = self.clock() + SESSION_S
-        self.log("admin_logout", peer=self.hooks.client_address(request))
+        self.log("admin_logout")
         resp = redirect("/admin/login")
         resp.del_cookie(SESSION_COOKIE, path="/admin")
         return resp
@@ -578,7 +597,7 @@ class Admin:
         if not raw:
             return None
         lo, hi = LIMIT_RANGES[name]
-        if not raw.isdigit() or not lo <= int(raw) <= hi:
+        if not (raw.isascii() and raw.isdigit()) or not lo <= int(raw) <= hi:
             raise FormError(f"{name.replace('_', ' ')}: a whole number from {lo} to {hi}, or blank")
         return int(raw)
 
@@ -848,6 +867,8 @@ class Admin:
             at = datetime.fromisoformat(str(form.get("accepted_at", ""))).replace(tzinfo=ZoneInfo("America/New_York"))
         except ValueError:
             return await self._stations(nonce, "Acceptance: the date and time the host accepted.", 400)
+        if at.year < 2026:   # before AISWire (and a year-1 date can't even be turned into a timestamp)
+            return await self._stations(nonce, "Acceptance: a date from 2026 on.", 400)
         if at.timestamp() > self.clock() + 300:
             return await self._stations(nonce, "Acceptance: that time is in the future.", 400)
         if not await self.db.station_accept(station_id, accepted_at=at, accepted_by=by, email=email,

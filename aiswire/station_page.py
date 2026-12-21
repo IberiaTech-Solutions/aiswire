@@ -10,7 +10,8 @@ Everything on it is measured by this server, never typed in:
   that can't be right (an impossible MMSI, a position that jumped), counted by Watch too and written with the ships;
 - range needs the station's point, which only the operator sets on /admin. The point never leaves the server: the
   page gets a neighborhood, the centre of a 2 km grid cell (the station lies within about 1.4 km of it), and
-  distances.
+  distances measured from that centre, never from the point (the server passes Watch the centre): the ships'
+  positions are on the stream, and distances from the point would give it away.
 
 A ship the rules leave out as government or Navy (docs/SUPPRESSION.md) is never counted, as on the public list, and
 her messages are not among those checked either, so nothing on the page moves with them. A restart loses the counts

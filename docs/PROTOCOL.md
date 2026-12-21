@@ -82,11 +82,14 @@ Anything refused is answered with one message, `{"error": "<text>"}`, and the so
 | The key already has its maximum from this client address | `Too many connections for this Api Key from this address` |
 | The key's session limit is reached | `Session limit reached: connections with this Api Key last at most <n> seconds; reconnect to continue` |
 | The key's new connections from this client address in the last hour are at its limit | `Too many new connections for this Api Key from this address in the last hour; try again later` |
+| This client address sent 20 invalid keys in the last minute | `Too many invalid Api Keys from this address; try again in a minute` |
 | A later subscription names another key | `APIKey cannot change on an open connection` |
 | The subscription is malformed | a sentence saying what is wrong, e.g. `BoundingBoxes is required: ...` |
 
 A revoked key is refused at its next connection, and its open sockets are closed with `Api Key Is Not Valid` within
-about a minute.
+about a minute. A key that is now allowed fewer connections (a plan cancelled or changed, a limit lowered) keeps its
+oldest sockets up to the new limit; the newest beyond it are closed with `Too many connections for this Api Key`
+within about a minute.
 
 Other closes: `1001` when the server is stopping (reconnect), `1013` when a subscriber stayed too far behind (see
 Limits), `1011` when a send failed.
@@ -105,7 +108,9 @@ Limits), `1011` when a send failed.
 | Messages waiting for one subscriber | 2,000; beyond that, newer messages are dropped for that subscriber only |
 | Behind for 30 seconds | the subscriber is closed with `1013` |
 
-The client address is the one the hosting proxy reports (`Fly-Client-IP` on Fly), else the connection's peer.
+The client address is the one the hosting proxy reports (`Fly-Client-IP` on Fly), else the connection's peer. An
+IPv6 address counts by its /64 (the block one line or one host usually holds), so moving between addresses in it
+doesn't reset a per-address limit.
 
 ## Differences from AISStream
 

@@ -35,6 +35,7 @@ PATTERNS = {
     "github-token": r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})\b",
     "slack-token": r"\bxox[abposr]-[A-Za-z0-9-]{10,}",
     "stripe-key": r"\b(sk|rk)_(live|test)_[A-Za-z0-9]{16,}",
+    "stripe-webhook-secret": r"\bwhsec_[A-Za-z0-9]{24,}",
     "private-key-block": r"-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----",
     "fly-token": r"(FlyV1 fm[12]_[A-Za-z0-9+/=_,-]{20,}|\bfo1_[A-Za-z0-9_-]{20,})",
     # A Postgres URL with a password in it; a placeholder (<password>), a variable ({...}, $...) is not one.

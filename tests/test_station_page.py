@@ -168,6 +168,13 @@ class Endpoint(unittest.TestCase):
         got = json.loads(resp.body)
         self.assertEqual((got["name"], got["state"], got["ships_last_hour"]), ("Charleston 1", "online", 2))
         self.assertEqual(got["range"]["placed"], 2)
+        # Every distance is from the public centre, never the point (the point could be worked back from them).
+        centre = sp.neighborhood(*POINT)
+        from_centre = [round(sp.distance_bearing(centre[0], centre[1], la, -79.93)[0], 1) for la in (32.70, 32.85)]
+        from_point = [round(sp.distance_bearing(POINT[0], POINT[1], la, -79.93)[0], 1) for la in (32.70, 32.85)]
+        self.assertNotEqual(from_centre, from_point)
+        self.assertEqual(max(got["range"]["sectors_km"]), max(from_centre))
+        self.assertEqual(got["range"]["farthest_km"], max(from_centre))
         self.assertEqual(got["checks"], {"since": hour.isoformat(), "checked": 3, "bad_mmsi": 1, "jump": 0,
                                          "kept_pct": 66.7})
         self.assertNotIn("32.7765", resp.body.decode())

@@ -105,8 +105,10 @@ by the server (`aiswire/station_page.py`); none is typed in.
 - **Range:** only once the operator has set the station's point on `/admin`. The point never leaves the server: the
   page gets `range.centre`, the middle of the 2 km grid cell the point lies in (the station is within about 1.4 km of
   it), a 2 km radius, the farthest ship heard in each of 16 directions over 30 days (`sectors_km`), the median and
-  90th-percentile distance, and how many positions were placed. A position more than 150 km from the station is taken
-  as a bad report and left out.
+  90th-percentile distance, and how many positions were placed. Every distance is measured from `range.centre`, not
+  from the point: the ships' positions are on the stream, so distances from the point would give it away (found in
+  the Dec 21, 2026 security audit). A position more than 150 km from the centre is taken as a bad report and left
+  out.
 - **Lines that can't be right (`checks`):** over the last 30 days, `checked` (the station's messages the rules looked
   at), `bad_mmsi` and `jump` (those left out as an MMSI no format allows or a position that jumped,
   [SUPPRESSION.md](SUPPRESSION.md)), and `kept_pct` (the share that passed). Counted per UTC hour in `station_hours`

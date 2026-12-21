@@ -156,6 +156,20 @@ class CheckoutRoute(unittest.TestCase):
         self.checkout.stripe = FakeStripe(fail=True)
         self.assertEqual(self.go("port", self.key)[0], 503)
 
+    def test_unknown_key_not_asked_again_for_a_minute(self):
+        t = [NOW]
+        self.checkout.clock = lambda: t[0]
+        nobody = "00000000-0000-4000-8000-000000000001"
+        asked = lambda: sum(1 for c in self.db.calls if c[0] == "key_checkout")
+        before = asked()
+        for _ in range(5):
+            self.assertEqual(self.go("port", nobody)[0], 404)
+        self.assertEqual(asked() - before, 1, "one database read for a minute of the same unknown link")
+        t[0] += billing.UNKNOWN_S
+        self.assertEqual(self.go("port", nobody)[0], 404)
+        self.assertEqual(asked() - before, 2, "asked again a minute on")
+        self.assertEqual(self.go("coast", self.key)[0], 303, "a real key is never held back")
+
 
 class WebhookAndKeys(unittest.TestCase):
     def setUp(self):
@@ -269,6 +283,36 @@ class Running(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(r.status, 200)
             async with s.post(f"{self.base}{billing.PATH}", data=body, headers={"Stripe-Signature": "t=1"}) as r:
                 self.assertEqual(r.status, 400)
+
+    async def test_webhook_body_read_to_the_end(self):
+        """A body that arrives in pieces is read whole (one read() returns only what has arrived), and one larger
+        than any Stripe event is refused as it comes in."""
+        body = event("invoice.paid", {"id": "in_2", "pad": "x" * 200_000}, int(time.time()))
+
+        async def pieces(data, size=16_384):
+            for i in range(0, len(data), size):
+                yield data[i:i + size]
+                await asyncio.sleep(0.005)
+
+        async with aiohttp.ClientSession() as s:
+            async with s.post(f"{self.base}{billing.PATH}", data=pieces(body),
+                              headers={"Stripe-Signature": billing.sign(body, SECRET, int(time.time()))}) as r:
+                self.assertEqual(r.status, 200)
+            big = b"x" * (srv.STRIPE_MAX_BODY + 1)
+            async with s.post(f"{self.base}{billing.PATH}", data=pieces(big, 65_536),
+                              headers={"Stripe-Signature": billing.sign(big, SECRET, int(time.time()))}) as r:
+                self.assertEqual(r.status, 413)
+
+    async def test_subscribe_limited_per_address(self):
+        async with aiohttp.ClientSession() as s:
+            async def go(addr):
+                async with s.get(f"{self.base}/v1/subscribe/port", params={"key": "x"}, allow_redirects=False,
+                                 headers={"Fly-Client-IP": addr}) as r:
+                    return r.status, r.headers.get("Retry-After")
+            for i in range(srv.SUBSCRIBE_PER_MINUTE):
+                self.assertEqual((await go(f"2001:db8:5:5::{i + 1:x}"))[0], 404)
+            self.assertEqual(await go("2001:db8:5:5::abcd"), (429, "60"), "the same /64")
+            self.assertEqual((await go("198.51.100.77"))[0], 404, "another address")
 
     async def test_subscribe_route(self):
         k = await self.db.key_issue(commercial())

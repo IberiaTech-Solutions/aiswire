@@ -11,8 +11,10 @@ Only hashes are ever sent: a key's or a token's SHA-256. The key or token itself
 from __future__ import annotations
 
 import ipaddress
+import ssl
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -254,23 +256,44 @@ def _loopback(host: str) -> bool:
         return False
 
 
+SUPABASE_CA = Path(__file__).with_name("certs") / "supabase-root-2021.crt"   # Supabase's own root, pinned Dec 21, 2026
+SUPABASE_HOSTS = (".supabase.co", ".supabase.com")
+
+
+def _verifying(cafile: str | None, hostname: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context(cafile=cafile)   # CERT_REQUIRED; the system's CAs when cafile is None
+    ctx.check_hostname = hostname
+    return ctx
+
+
 def check_database_url(url: str) -> tuple[str, object]:
-    """(dsn without sslmode, the ssl argument for asyncpg). postgres:// or postgresql:// only. TLS is required except
-    on a loopback address (the tests' throwaway Postgres): sslmode require, verify-ca or verify-full, require when
-    unset. The URL's text is never put in an error."""
+    """(dsn without sslmode or sslrootcert, the ssl argument for asyncpg). postgres:// or postgresql:// only. TLS is
+    required except on a loopback address (the tests' throwaway Postgres). The server's certificate is verified:
+
+    - a Supabase host (*.supabase.co, *.supabase.com) against Supabase's own root, bundled in aiswire/certs, whatever
+      the sslmode (unset, require, verify-ca or verify-full; verify-ca skips the hostname). Supabase's certificates
+      don't chain to a public CA, and require alone would let anyone in the path pose as the database (Dec 21, 2026
+      security audit);
+    - any other host against sslrootcert when the URL names one, else the system's CAs: verify-full when sslmode is
+      unset, and require (encrypted, unverified) only when the URL asks for it.
+
+    The URL's text is never put in an error."""
     parts = urlsplit(url)
     if parts.scheme not in ("postgres", "postgresql") or not parts.hostname:
         raise ValueError("STREAM_DATABASE_URL must be a postgres:// URL")
     query = dict(parse_qsl(parts.query))
     mode = query.pop("sslmode", "")
+    rootcert = query.pop("sslrootcert", None)
     rest = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
     if _loopback(parts.hostname) and mode in ("", "disable"):
         return rest, False
-    if mode in ("", "require"):
+    if mode not in ("", "require", "verify-ca", "verify-full"):
+        raise ValueError("STREAM_DATABASE_URL: sslmode must be require, verify-ca or verify-full")
+    if parts.hostname.endswith(SUPABASE_HOSTS):
+        return rest, _verifying(rootcert or str(SUPABASE_CA), hostname=mode != "verify-ca")
+    if mode == "require" and rootcert is None:
         return rest, "require"
-    if mode in ("verify-ca", "verify-full"):
-        return rest, mode
-    raise ValueError("STREAM_DATABASE_URL: sslmode must be require, verify-ca or verify-full")
+    return rest, _verifying(rootcert, hostname=mode != "verify-ca")
 
 
 # A station's messages go to the stream only when its stream is switched on AND its latest recorded acceptance of the

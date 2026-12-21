@@ -101,8 +101,14 @@ class RepoTests(unittest.TestCase):
                 if path.suffix == ".md":
                     line = line.replace("fiveblasts.com/stations", "")
                 self.assertIsNone(pattern.search(line), f"{path.relative_to(ROOT)}:{n} names another project")
+        # Three dependencies of its own; below them, what aiohttp itself needs. Every one pinned exactly.
         deps = (ROOT / "requirements.txt").read_text("utf-8")
-        self.assertEqual(sorted(re.findall(r"^([a-z0-9_-]+)", deps, re.M)), ["aiohttp", "asyncpg", "tzdata"])
+        own, _, aiohttps = deps.partition("# What aiohttp itself needs:")
+        self.assertEqual(sorted(re.findall(r"^([a-z0-9_-]+)", own, re.M)), ["aiohttp", "asyncpg", "tzdata"])
+        self.assertTrue(aiohttps, "aiohttp's own dependencies listed under their heading")
+        for line in deps.splitlines():
+            if line and not line.startswith("#"):
+                self.assertRegex(line, r"^[a-z0-9_-]+==[0-9][0-9.]*$", "pinned to one version")
 
 
 if __name__ == "__main__":

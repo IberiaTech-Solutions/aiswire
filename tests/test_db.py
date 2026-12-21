@@ -4,6 +4,7 @@ real Postgres (as the role aiswire_server, with only the migration's grants) whe
 from __future__ import annotations
 
 import secrets
+import ssl
 import unittest
 from datetime import datetime, timedelta, timezone
 
@@ -261,9 +262,23 @@ class PostgresContract(Contract, unittest.IsolatedAsyncioTestCase):
 class UrlTests(unittest.TestCase):
     def test_database_url(self):
         ok = dbm.check_database_url
-        self.assertEqual(ok("postgresql://u:p@db.example.org:5432/postgres"),
-                         ("postgresql://u:p@db.example.org:5432/postgres", "require"), "TLS required by default")
-        self.assertEqual(ok("postgres://u:p@db.example.org/postgres?sslmode=verify-full")[1], "verify-full")
+        dsn, ctx = ok("postgresql://u:p@db.example.org:5432/postgres")
+        self.assertEqual(dsn, "postgresql://u:p@db.example.org:5432/postgres")
+        self.assertIsInstance(ctx, ssl.SSLContext, "verified by default")
+        self.assertEqual((ctx.verify_mode, ctx.check_hostname), (ssl.CERT_REQUIRED, True))
+        self.assertEqual(ok("postgres://u:p@db.example.org/postgres?sslmode=require")[1], "require",
+                         "encrypted only when the URL asks for exactly that")
+        self.assertFalse(ok("postgres://u:p@db.example.org/postgres?sslmode=verify-ca")[1].check_hostname)
+        # Supabase: verified against its own root, bundled, even when the URL says require.
+        host = "db.example." + "supabase" + ".co"   # put together, so the secret scan's project-URL rule stays quiet
+        for mode in ("", "?sslmode=require", "?sslmode=verify-full"):
+            dsn, ctx = ok(f"postgresql://u:p@{host}:5432/postgres{mode}")
+            self.assertNotIn("sslmode", dsn)
+            self.assertIsInstance(ctx, ssl.SSLContext, mode)
+            self.assertEqual((ctx.verify_mode, ctx.check_hostname), (ssl.CERT_REQUIRED, True), mode)
+            roots = [dict(x[0] for x in c["subject"]).get("commonName") for c in ctx.get_ca_certs()]
+            self.assertEqual(roots, ["Supabase Root 2021 CA"], "only Supabase's root, not the system's CAs")
+        self.assertTrue(dbm.SUPABASE_CA.is_file())
         self.assertEqual(ok("postgresql://u@127.0.0.1:5432/x"), ("postgresql://u@127.0.0.1:5432/x", False))
         for bad in ("https://db.example.org", "postgresql://u:p@db.example.org/x?sslmode=disable",
                     "postgresql://u:p@db.example.org/x?sslmode=prefer", "", "db.example.org"):

@@ -209,3 +209,107 @@ class ServerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AuditFixes(unittest.IsolatedAsyncioTestCase):
+    """The Dec 21, 2026 security audit's fixes on the running server: per-address limits count an IPv6 address by
+    its /64, a client sending invalid keys over and over is refused unasked for a minute, a key allowed fewer
+    connections (a plan cancelled, a limit lowered) loses its newest sockets beyond the limit at the next re-check,
+    and every answer carries HSTS."""
+
+    def test_address_bucket(self):
+        b = srv.address_bucket
+        self.assertEqual(b("198.51.100.7"), "198.51.100.7")
+        self.assertEqual(b("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64")
+        self.assertEqual(b("2001:db8:1:2:ffff:ffff:ffff:ffff"), b("2001:db8:1:2::9"), "one /64, one count")
+        self.assertNotEqual(b("2001:db8:1:3::1"), b("2001:db8:1:2::1"))
+        self.assertEqual(b("::ffff:198.51.100.7"), "198.51.100.7")
+        self.assertEqual(b("not an address"), "not an address")
+
+    def test_failures(self):
+        f = srv.Failures(limit=3, window_s=60.0, max_addresses=2)
+        for _ in range(3):
+            self.assertFalse(f.blocked("a", 0.0))
+            f.add("a", 0.0)
+        self.assertTrue(f.blocked("a", 1.0))
+        self.assertFalse(f.blocked("b", 1.0), "another address has its own count")
+        self.assertFalse(f.blocked("a", 61.0), "a minute on")
+        f.add("b", 62.0); f.add("c", 62.0); f.add("d", 62.0)
+        self.assertLessEqual(len(f._seen), 2, "bounded")
+
+    async def asyncSetUp(self):
+        import contextlib, io
+        from tests.util import free_port
+        self.db = MemoryDatabase()
+        self.t = [1_800_000_000.0]
+        self.server = srv.StreamServer(self.db, trust_client_ip_header=True, clock=lambda: self.t[0])
+        self.port = free_port()
+        self._out = contextlib.redirect_stdout(io.StringIO())
+        self._out.__enter__()
+        await self.server.start(self.port, host="127.0.0.1")
+        self.url = f"ws://127.0.0.1:{self.port}/v0/stream"
+
+    async def asyncTearDown(self):
+        await self.server.stop()
+        self._out.__exit__(None, None, None)
+
+    async def refused(self, key: str, addr: str) -> str:
+        import json, websockets
+        async with websockets.connect(self.url, additional_headers={"Fly-Client-IP": addr}) as ws:
+            await ws.send(json.dumps({"APIKey": key, "BoundingBoxes": [[[-90, -180], [90, 180]]]}))
+            return json.loads(await asyncio.wait_for(ws.recv(), 3))["error"]
+
+    async def test_invalid_keys_capped_per_address(self):
+        from aiswire.keys import new_key
+        from aiswire.protocol import ERR_KEY, ERR_TOO_MANY_BAD_KEYS
+        for i in range(srv.BAD_KEYS_PER_MINUTE):
+            self.assertEqual(await self.refused(new_key(), f"2001:db8:9:9::{i + 1:x}"), ERR_KEY)
+        asked = sum(1 for c in self.db.calls if c[0] == "key_lookup")
+        self.assertEqual(await self.refused(new_key(), "2001:db8:9:9::ffff"), ERR_TOO_MANY_BAD_KEYS,
+                         "the same /64, on another address in it")
+        self.assertEqual(sum(1 for c in self.db.calls if c[0] == "key_lookup"), asked, "the database not asked")
+        self.assertEqual(await self.refused(new_key(), "198.51.100.3"), ERR_KEY, "another address is asked as ever")
+        self.t[0] += 61
+        self.assertEqual(await self.refused(new_key(), "2001:db8:9:9::1"), ERR_KEY, "a minute on")
+
+    async def test_fewer_connections_closes_the_newest(self):
+        import json, websockets
+        from dataclasses import replace
+        from aiswire.db import NewKey
+        from aiswire.keys import key_hash, new_key
+        from aiswire.protocol import ERR_TOO_MANY
+        key = new_key()
+        kid = await self.db.key_issue(NewKey(key_hash=key_hash(key), label="Plan", email=None, max_connections=3,
+                                             per_ip_connections=None, max_session_seconds=None,
+                                             connects_per_ip_per_hour=None, demo=False))
+        socks = []
+        try:
+            for i in range(3):
+                ws = await websockets.connect(self.url)
+                await ws.send(json.dumps({"APIKey": key, "BoundingBoxes": [[[-90, -180], [90, 180]]]}))
+                for _ in range(100):
+                    if len(self.server.hub.subscribers) == i + 1:
+                        break
+                    await asyncio.sleep(0.02)
+                socks.append(ws)
+                self.t[0] += 1
+            self.assertEqual(len(self.server.hub.subscribers), 3)
+            self.db.keys[kid].new = replace(self.db.keys[kid].new, max_connections=1)   # the plan cancelled
+            await self.server.revalidate()
+            for ws in socks[1:]:
+                self.assertEqual(json.loads(await asyncio.wait_for(ws.recv(), 3)), {"error": ERR_TOO_MANY})
+            self.assertEqual(len(self.server.hub.subscribers), 1)
+            self.assertEqual(next(iter(self.server.hub.subscribers)).key.max_connections, 1, "the limits refreshed")
+            self.assertEqual(self.server.counts["over_limit_closed"], 2)
+            await self.server.revalidate()
+            self.assertEqual(len(self.server.hub.subscribers), 1, "the oldest kept")
+        finally:
+            for ws in socks:
+                await ws.close()
+
+    async def test_hsts_everywhere(self):
+        import aiohttp
+        async with aiohttp.ClientSession() as s:
+            for path in ("/health", "/status", "/no-such-page", "/v1/key"):
+                async with s.get(f"http://127.0.0.1:{self.port}{path}") as r:
+                    self.assertEqual(r.headers.get("Strict-Transport-Security"), srv.HSTS, path)

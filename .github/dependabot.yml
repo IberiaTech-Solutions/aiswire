@@ -1,0 +1,20 @@
+# Updates as pull requests, never merged by themselves: the server's Python packages, the image's base, and the CI
+# actions, all pinned to exact versions (the Dec 21, 2026 security audit). Security fixes come at once, whatever
+# the schedule.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

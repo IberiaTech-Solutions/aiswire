@@ -26,6 +26,7 @@ A slow subscriber loses messages rather than holding back anyone else, and one t
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import os
 import signal
@@ -47,11 +48,11 @@ from .decoder import NmeaDecoder
 from .intake import FLUSH_S, MAX_BODY, PATH as STATION_PATH, RELOAD_S, Intake
 from .keys import REVALIDATE_S, KeyRecord, Keys, key_hash
 from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_KEY_LAPSED, ERR_KEY_UNVERIFIED, ERR_TIMEOUT, ERR_TOO_MANY,
-                       ERR_TOO_MANY_CONNECTS,
+                       ERR_TOO_MANY_BAD_KEYS, ERR_TOO_MANY_CONNECTS,
                        ERR_TOO_MANY_IP, MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
                        err_session, parse_subscription)
 from .rules import Cleaner
-from .station_page import Watch, page as station_page_json, slug
+from .station_page import Watch, neighborhood, page as station_page_json, slug
 
 # -- configuration (env) -----------------------------------------------------------------------------------------------
 ENV_PORT = "PORT"
@@ -60,6 +61,8 @@ ENV_DATABASE_URL = "STREAM_DATABASE_URL"
 ENV_TRUST_CLIENT_IP = "TRUST_FLY_CLIENT_IP"   # "1" to read Fly-Client-IP; on by default on a Fly machine
 
 CLIENT_IP_HEADER = "Fly-Client-IP"
+# Every answer tells browsers to use HTTPS only (Fly redirects http:// already; this stops the first plain request).
+HSTS = "max-age=63072000"
 
 # -- limits ------------------------------------------------------------------------------------------------------------
 HEARTBEAT_S = 30.0             # websocket pings: a dead client is found and its slot freed
@@ -78,6 +81,8 @@ SHIPS_MAX = 20_000             # ships remembered per station
 ONLINE_S = 600                 # /stations.json: posted in the last 10 minutes = online
 OFFLINE_S = 86_400             # offline up to 24 hours; then offline for days; dead after 7 days
 DEAD_S = 7 * 86_400
+BAD_KEYS_PER_MINUTE = 20      # invalid keys one client address may send on the stream in a minute, then refused unasked
+SUBSCRIBE_PER_MINUTE = 10     # checkout links one client address may open in a minute (each may call Stripe)
 USAGE_MAX = 100_000            # key-hours kept through a long database outage (the newest)
 
 
@@ -127,6 +132,52 @@ class RateMeter:
     def total(self, now: float) -> int:
         self._trim(int(now // 60))
         return sum(c for _, c in self._buckets)
+
+
+def address_bucket(addr: str) -> str:
+    """The address the per-address limits count by: an IPv4 address as it is, an IPv6 address by its /64 (one
+    customer line or host usually holds a whole /64, and rotating within it must not reset a limit)."""
+    try:
+        ip = ipaddress.ip_address(addr.strip())
+    except ValueError:
+        return addr
+    if ip.version == 6:
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return str(ip)
+
+
+class Failures:
+    """Failures per client address over the last minute: blocked() once an address reaches its limit."""
+
+    def __init__(self, limit: int, window_s: float = 60.0, max_addresses: int = 100_000):
+        self.limit = limit
+        self.window_s = window_s
+        self.max_addresses = max_addresses
+        self._seen: OrderedDict[str, deque[float]] = OrderedDict()
+
+    def _recent(self, peer: str, now: float) -> deque[float] | None:
+        q = self._seen.get(peer)
+        while q and q[0] <= now - self.window_s:
+            q.popleft()
+        if q is not None and not q:
+            del self._seen[peer]
+            return None
+        return q
+
+    def blocked(self, peer: str, now: float) -> bool:
+        q = self._recent(peer, now)
+        return q is not None and len(q) >= self.limit
+
+    def add(self, peer: str, now: float) -> None:
+        q = self._recent(peer, now)
+        if q is None:
+            q = self._seen[peer] = deque()
+            while len(self._seen) > self.max_addresses:
+                self._seen.popitem(last=False)
+        q.append(now)
+        self._seen.move_to_end(peer)
 
 
 class ConnectLimiter:
@@ -194,6 +245,7 @@ class Subscriber:
     behind_since: float | None = None
     closing: bool = False
     on_sent: Callable[["Subscriber"], None] | None = None
+    opened: float = 0.0
 
     def offer(self, text: str, now: float) -> bool:
         """Queue one message; False when this subscriber has been behind too long and should be closed."""
@@ -307,6 +359,8 @@ class StreamServer:
         self.intake = Intake(self._stations_source, self.enqueue, clock=clock, log=log)
         self.connects = ConnectLimiter()
         self.status_checks = ConnectLimiter(window_s=60.0)   # GET /v1/key, per client address
+        self.subscribes = ConnectLimiter(window_s=60.0)      # GET /v1/subscribe, per client address
+        self.bad_keys = Failures(BAD_KEYS_PER_MINUTE)         # invalid keys on the stream, per client address
         self.usage = Usage()
         self.admin = None
         if admin is not None:
@@ -315,7 +369,8 @@ class StreamServer:
                                           stations_changed=self.stations_changed, key_changed=self.keys.forget),
                                clock=clock, log=log, links=links)
         self.counts = {"feed_dropped": 0, "undecoded": 0, "connections": 0, "refused": 0, "slow_closed": 0,
-                       "revoked_closed": 0, "lapsed_closed": 0, "session_closed": 0}
+                       "revoked_closed": 0, "lapsed_closed": 0, "session_closed": 0,
+                       "over_limit_closed": 0}
         self.stations: dict[str, float] = {}       # public name -> last sentence into the stream
         self.heard: dict[str, OrderedDict[int, float]] = {}   # public name -> MMSI -> last heard (the last hour)
         self._public: tuple[float, bytes] | None = None       # /stations.json's cached body
@@ -328,11 +383,12 @@ class StreamServer:
 
     # -- the websocket ---------------------------------------------------------------------------------------------
     def client_address(self, request: web.Request) -> str:
+        """The address the per-address limits count by (address_bucket). Fly's proxy sets Fly-Client-IP itself,
+        replacing any the client sends (checked live, Dec 21, 2026)."""
+        addr = request.remote or ""
         if self.trust_client_ip_header:
-            given = request.headers.get(CLIENT_IP_HEADER, "").strip()
-            if given:
-                return given
-        return request.remote or ""
+            addr = request.headers.get(CLIENT_IP_HEADER, "").strip() or addr
+        return address_bucket(addr)
 
     async def _refuse(self, ws: web.WebSocketResponse, message: str, peer: str) -> web.WebSocketResponse:
         self.counts["refused"] += 1
@@ -362,10 +418,15 @@ class StreamServer:
             sub = parse_subscription(msg.data)
         except SubscriptionError as exc:
             return await self._refuse(ws, str(exc), peer)
+        if self.bad_keys.blocked(peer, self.clock()):
+            return await self._refuse(ws, ERR_TOO_MANY_BAD_KEYS, peer)
         rec, err = await self.keys.check(sub.api_key)
         if rec is None:
+            if err in (None, ERR_KEY):
+                self.bad_keys.add(peer, self.clock())
             return await self._refuse(ws, err or ERR_KEY, peer)
-        s = Subscriber(ws=ws, sub=sub, key=rec, key_hash=key_hash(sub.api_key), peer=peer, on_sent=self._sent)
+        s = Subscriber(ws=ws, sub=sub, key=rec, key_hash=key_hash(sub.api_key), peer=peer, on_sent=self._sent,
+                       opened=self.clock())
         # The slot checks, the hourly count and the add, with no await between them.
         refusal = self.hub.refusal(s)
         if refusal is None and not self.connects.allow(rec.id, peer, rec.connects_per_ip_per_hour, self.clock()):
@@ -452,14 +513,24 @@ class StreamServer:
 
     async def handle_stripe(self, request: web.Request) -> web.Response:
         """POST /v1/stripe: one Stripe event (aiswire/billing.py)."""
-        body = await request.content.read(STRIPE_MAX_BODY + 1)
-        if len(body) > STRIPE_MAX_BODY:
+        # Read to the end: one read() returns only what has arrived so far, and a signature over part of a body
+        # fails. Stop as soon as it is larger than any Stripe event.
+        if (request.content_length or 0) > STRIPE_MAX_BODY:
             return web.json_response({"error": "too large"}, status=413)
+        body = bytearray()
+        while chunk := await request.content.read(65_536):
+            body += chunk
+            if len(body) > STRIPE_MAX_BODY:
+                return web.json_response({"error": "too large"}, status=413)
+        body = bytes(body)
         status, answer = await self.webhook.handle(body, request.headers.get("Stripe-Signature", ""))
         return web.json_response(answer, status=status)
 
     async def handle_subscribe(self, request: web.Request) -> web.Response:
         """GET /v1/subscribe/<plan>?key=<id>: off to Stripe's checkout for that key, or a sentence why not."""
+        if not self.subscribes.allow("subscribe", self.client_address(request), SUBSCRIBE_PER_MINUTE, self.clock()):
+            return web.Response(text="Too many checkout links opened from this address. Try again in a minute.\n",
+                                status=429, headers={"Cache-Control": "no-store", "Retry-After": "60"})
         status, answer = await self.checkout.handle(request.match_info["plan"], request.query.get("key", ""))
         if status == 303:
             raise web.HTTPSeeOther(answer, headers={"Cache-Control": "no-store"})
@@ -523,7 +594,9 @@ class StreamServer:
                 ships.popitem(last=False)
             if place is not None:
                 meta = envelope["MetaData"]
-                point = (place.lat, place.lon) if place.lat is not None and place.lon is not None else None
+                # Range is measured from the public cell's centre, never the point: a distance measured from the
+                # point, set against the ships' positions on the stream, would give the point away.
+                point = neighborhood(place.lat, place.lon) if place.lat is not None and place.lon is not None else None
                 jumped = self.cleaner.reason == "jump"
                 self.watch.add(place.id, place.tz, mmsi, now, None if jumped else meta.get("latitude"),
                                None if jumped else meta.get("longitude"), point)
@@ -550,7 +623,9 @@ class StreamServer:
     # -- chores ----------------------------------------------------------------------------------------------------
     async def revalidate(self) -> None:
         """Every live key re-asked: a revoked or deleted key's sockets closed, and a lapsed one's (a commercial key
-        past its free period with no paid plan); last_seen_at at most once a minute."""
+        past its free period with no paid plan); a key now allowed fewer connections (a plan cancelled or downgraded,
+        a limit lowered on /admin) has its newest sockets beyond the limit closed; last_seen_at at most once a
+        minute."""
         for kid, live in list(self.hub.by_key.items()):
             if not live:
                 continue
@@ -563,6 +638,14 @@ class StreamServer:
                     log("lapsed_closed" if lapsed else "revoked_closed", key=kid)
                     await self.close(s, ERR_KEY_LAPSED if lapsed else ERR_KEY)
                 continue
+            if known and rec is not None:
+                for s in live:
+                    s.key = rec          # the key's limits as they stand now
+                extra = sorted((s for s in live if not s.closing), key=lambda s: s.opened)[rec.max_connections:]
+                for s in extra:
+                    self.counts["over_limit_closed"] += 1
+                    log("over_limit_closed", key=kid, allowed=rec.max_connections)
+                    await self.close(s, ERR_TOO_MANY)
             if self.keys.touch_due(kid):
                 await self.keys.touch(kid)
 
@@ -761,6 +844,10 @@ class StreamServer:
     def app(self) -> web.Application:
         # client_max_size bounds a request body (the intake's posts); a websocket message has its own limit.
         a = web.Application(client_max_size=MAX_BODY)
+
+        async def hsts(_request: web.Request, response: web.StreamResponse) -> None:
+            response.headers.setdefault("Strict-Transport-Security", HSTS)
+        a.on_response_prepare.append(hsts)
         a.router.add_get(STREAM_PATH, self.handle_stream)
         a.router.add_post(STATION_PATH, self.intake.handle)
         a.router.add_get("/status", self.handle_status)

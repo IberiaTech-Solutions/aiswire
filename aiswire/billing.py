@@ -50,6 +50,8 @@ CANCEL_URL = "https://aiswire.com/key"
 SIGNATURE_TOLERANCE_S = 300
 MAX_BODY = 512 * 1024
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+UNKNOWN_S = 60.0          # a checkout link naming no key is not looked up again for a minute
+UNKNOWN_MAX = 10_000
 SUB = re.compile(r"^sub_[A-Za-z0-9]{1,250}$")
 CUS = re.compile(r"^cus_[A-Za-z0-9]{1,250}$")
 
@@ -170,6 +172,18 @@ class Checkout:
         self.clock = clock
         self.log = log
         self._prices: dict[str, str] = {}
+        self._unknown: dict[str, float] = {}   # key ids that named no key: not asked again for UNKNOWN_S
+
+    def _known_unknown(self, key_id: str, now: float) -> bool:
+        t = self._unknown.get(key_id)
+        return t is not None and now - t < UNKNOWN_S
+
+    def _remember_unknown(self, key_id: str, now: float) -> None:
+        if len(self._unknown) >= UNKNOWN_MAX:
+            self._unknown = {k: t for k, t in self._unknown.items() if now - t < UNKNOWN_S}
+            if len(self._unknown) >= UNKNOWN_MAX:
+                self._unknown.clear()
+        self._unknown[key_id] = now
 
     async def price(self, slug: str) -> str:
         if slug not in self._prices:
@@ -192,12 +206,15 @@ class Checkout:
     async def handle(self, slug: str, key_id: str) -> tuple[int, str]:
         """(303, Stripe's checkout URL) or (status, a sentence for the holder)."""
         key = None
-        if slug in PLANS and UUID.match(key_id or ""):
+        now = self.clock()
+        if slug in PLANS and UUID.match(key_id or "") and not self._known_unknown(key_id, now):
             try:
                 key = await self.db.key_checkout(key_id)
             except Exception as exc:
                 self.log("db_failed", step="checkout", error=type(exc).__name__)
                 return 503, "AISWire couldn't look up this key just now. Try again in a minute."
+            if key is None:
+                self._remember_unknown(key_id, now)
         if key is None or key.revoked or key.use_kind != "commercial":
             return 404, "This checkout link isn't valid. Write to support@aiswire.com with the email your key came to."
         if key.plan:

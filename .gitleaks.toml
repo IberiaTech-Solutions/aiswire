@@ -31,6 +31,12 @@ regex = '''eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'''
 keywords = ["eyJ"]
 
 [[rules]]
+id = "stripe-webhook-secret"
+description = "Stripe webhook signing secret (STRIPE_WEBHOOK_SECRET belongs in Fly secrets only)"
+regex = '''whsec_[A-Za-z0-9]{24,}'''
+keywords = ["whsec_"]
+
+[[rules]]
 id = "fly-token"
 description = "Fly.io access token"
 regex = '''(FlyV1 fm[12]_[A-Za-z0-9+/=_,-]{20,}|fo1_[A-Za-z0-9_-]{20,})'''

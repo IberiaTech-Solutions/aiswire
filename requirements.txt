@@ -1,5 +1,17 @@
-# The server's dependencies: the web server, and the driver for its own Postgres.
-aiohttp>=3.11,<4
-asyncpg>=0.30,<1
-# Time zones for the station pages, where the image has no system zone database.
-tzdata>=2024.1
+# The server's dependencies, every version pinned (the Dec 21, 2026 security audit): the image installs exactly
+# these, the versions running in production that day. Dependabot (.github/dependabot.yml) proposes updates as pull
+# requests, security fixes at once.
+# The web server, and the driver for its own Postgres:
+aiohttp==3.14.5
+asyncpg==0.32.0
+# Time zones for the station pages, where the image has no system zone database:
+tzdata==2026.6
+# What aiohttp itself needs:
+aiohappyeyeballs==2.7.1
+aiosignal==1.4.0
+attrs==26.1.0
+frozenlist==1.8.0
+idna==3.22
+multidict==7.3.0
+propcache==0.5.4
+yarl==1.25.1

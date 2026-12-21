@@ -50,6 +50,7 @@ class DocsTests(unittest.TestCase):
         text = (DOCS / "PROTOCOL.md").read_text("utf-8")
         for err in (protocol.ERR_KEY, protocol.ERR_KEY_UNVERIFIED, protocol.ERR_KEY_LAPSED, protocol.ERR_TIMEOUT, protocol.ERR_TOO_MANY,
                     protocol.ERR_TOO_MANY_IP, protocol.ERR_KEY_CHANGED, protocol.ERR_TOO_MANY_CONNECTS,
+                    protocol.ERR_TOO_MANY_BAD_KEYS,
                     protocol.err_session("<n>")):
             self.assertIn(f"`{err}`", text)
         self.assertIn(f"| Bounding boxes per subscription | {protocol.MAX_BOXES} |", text)

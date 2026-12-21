@@ -875,6 +875,31 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
   on /key, connect-src for stream.aiswire.com, and the privacy line "a connection or a key check" (Luis: "Approve
   the wording"). Checked in Chrome on aiswire.com: a wrong key reads back "That key isn't valid". Hosts' refused
   uploads and a cancelled plan's end date wait in NEXT.md.
+- The backup took all nine tables (Luis: "fix the backup missing the two tables"): station_acceptances and
+  stripe_subscriptions added, pushed as f70579a. Offsite backups have never run: the Keychain item `aiswire-backup`
+  is Luis's to create, then the nightly job is installed and a restore tested.
+- The security audit (Dec 21, 2026, Luis: "aduit for security", then "Everything, lows included"). Three
+  read-only reviews (the admin page; the public server; data, site and infrastructure) and live checks. Live, and
+  sound: HTTPS only on both hosts, TLS 1.0/1.1 refused; Fly-Client-IP can't be spoofed past the limits; no known
+  vulnerability in the production packages; Supabase's advisor 0 errors (the one warning is the waitlist's insert,
+  by design); GitHub secret scanning, push protection and Dependabot turned on. Fixed, on branch `security-fixes`:
+  - High: a station could exhaust the decoder's memory and time with fragment counts up to 99 and endless half
+    messages; fragments are now 1..9, at most 1,000 half messages are kept (the oldest dropped), and the ship
+    memories are capped at 20,000.
+  - Medium: the station page's range figures were measured from the private point, so a few ships' distances gave
+    it away; they are now measured from the public 2 km cell's centre. A cancelled or smaller plan kept its extra
+    sockets; the re-check now closes the newest beyond the limit. /admin could be locked for everyone by failing
+    logins from many addresses; a browser that has logged in before is no longer held by that limit. Checkout
+    links and invalid keys are limited per address (10 links, 20 invalid keys a minute), and a link naming no key
+    isn't looked up again for a minute. The key form's endpoint refuses requests that come from no page or another
+    site, and limits sends per address.
+  - Low: the Stripe webhook is read to its end; "²" and other non-ASCII digits are refused, not a crash; an
+    acceptance dated year 1 refused; HSTS on stream.aiswire.com; an IPv6 address counts by its /64 for every
+    per-address limit; the database's certificate is verified against Supabase's own root (bundled in
+    aiswire/certs; checked live: the right host passes, another name fails); every package, the image's base and
+    the CI actions pinned, the gitleaks download checksummed, Dependabot proposing updates; the site's scripts moved
+    out of the pages, so its CSP allows no inline script (checked in Chrome under the CSP: every page runs); the
+    station numbers escaped; the secret scan knows Stripe's webhook secret; /admin logs no address.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 

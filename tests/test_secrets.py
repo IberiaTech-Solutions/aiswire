@@ -35,6 +35,8 @@ class SecretScanTests(unittest.TestCase):
             "aws-access-key": "AK" + "IA" + "ABCDEFGHIJKLMNOP",
             "github-token": "gh" + "p_" + "a" * 36,
             "private-key-block": "-----BEGIN " + "RSA PRIVATE KEY-----",
+            "stripe-key": "r" + "k_live_" + filler,
+            "stripe-webhook-secret": "wh" + "sec_" + filler,
             "fly-token": "Fly" + "V1 fm2_" + filler,
             "postgres-url-password": "postgres" + "ql://aiswire_server:" + filler + "@db.example.org:5432/postgres",
             "aiswire-key": "a" + "w_" + "A" * 43,

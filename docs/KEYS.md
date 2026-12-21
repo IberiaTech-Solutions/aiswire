@@ -17,6 +17,11 @@ some other way (directly in the database) is caught by the re-check below, withi
 
 The Keys page lists every key with its limits, when it was last seen, and its use over the last 24 hours.
 
+**Logging in.** Failed logins are limited per client address and from every address together. A browser that has
+logged in before keeps a signed device cookie for 180 days, and the limit on every address together doesn't apply
+to it, so nobody can lock the operator out by failing logins from many addresses. Logging out ends the session on
+this server; changing `ADMIN_SESSION_SECRET` ends every session and device cookie at once.
+
 ## Uses, the screen, and the free period (DRAFT: charging branch, until terms version 2)
 
 Every key but the demo key is issued for one use (`use_kind`), recorded with the holder's country and the time of the
@@ -41,7 +46,13 @@ unpaid. A link is the server's own, `GET /v1/subscribe/<plan>?key=<id>` (the key
 makes a Stripe Checkout Session whose trial ends on the key's `free_until`, so subscribing early never charges early.
 The first charge falls on the day the free period ends (or 48 hours out, if less is left; at checkout, once it has
 lapsed). A key already on a plan is sent to Stripe's customer portal. The route needs `STRIPE_API_KEY`, a restricted
-key that may write Checkout Sessions and read Prices.
+key that may write Checkout Sessions and read Prices. A link is meant for its holder only: whoever opens it reaches a
+checkout with the holder's email filled in, so send it to the holder and nowhere else. One client address may open 10
+links a minute (an IPv6 address counts by its /64), and a link naming no key isn't looked up again for a minute.
+
+A plan cancelled or changed to fewer connections takes effect at the next re-check, within about a minute: the
+key's oldest connections stay up to its new limit, and the newest beyond it are closed with
+`Too many connections for this Api Key`.
 
 **Lapsing.** A commercial key past `free_until` with no plan in force is refused with
 `Api Key's free period has ended: subscribe at aiswire.com/key to keep using it`. Its open connections close at the

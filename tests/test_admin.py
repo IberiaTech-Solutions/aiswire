@@ -175,6 +175,48 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.server.admin.limiter.clock = lambda: 10 ** 12
         self.assertEqual(await b.login(self.password), 303, "after the window")
 
+    async def test_known_browser_never_locked_out(self):
+        """Failed logins from many addresses together lock out new browsers for the window, never one that has
+        logged in here before (its signed device cookie); its own address's limit still holds. No address is
+        logged (Dec 21, 2026 security audit)."""
+        mine = self.browser("192.0.2.10")
+        self.assertEqual(await mine.login(self.password), 303)
+        self.assertIn(adm.DEVICE_COOKIE, mine.cookies)
+        _, page, _ = await mine.get("/admin/keys")
+        await mine.post("/admin/logout", {"csrf": mine.csrf(page)})
+        self.assertIn(adm.DEVICE_COOKIE, mine.cookies, "kept after logging out")
+
+        lim = self.server.admin.limiter
+        for i in range(adm.LOGIN_MAX_FAILS_ALL):
+            lim.failed(f"203.0.113.{i}")
+        stranger = self.browser("198.51.100.200")
+        self.assertEqual(await stranger.login(self.password), 429, "a new browser waits out the window")
+        self.assertEqual(await mine.login(self.password), 303, "the operator's browser still gets in")
+
+        forged = self.browser("198.51.100.201")
+        forged.cookies[adm.DEVICE_COOKIE] = mine.cookies[adm.DEVICE_COOKIE][:-2] + "xx"
+        self.assertEqual(await forged.login(self.password), 429, "a forged device cookie counts for nothing")
+
+        _, page, _ = await mine.get("/admin/keys")
+        await mine.post("/admin/logout", {"csrf": mine.csrf(page)})
+        for _ in range(adm.LOGIN_MAX_FAILS):
+            self.assertEqual(await mine.login("wrong-" + test_password()), 401)
+        self.assertEqual(await mine.login(self.password), 429, "its own address's limit still holds")
+
+        logs = self.out.getvalue()
+        self.assertIn("admin_login", logs)
+        for addr in ("192.0.2.10", "198.51.100.200", "198.51.100.201", "203.0.113."):
+            self.assertNotIn(addr, logs, "no client address in the logs")
+
+    async def test_limits_take_ascii_digits_only(self):
+        b = self.browser()
+        await b.login(self.password)
+        _, page, _ = await b.get("/admin/keys")
+        status, page, _ = await b.post("/admin/keys", {"csrf": b.csrf(page), "label": "Odd", "max_connections": "\u00b2"})
+        self.assertEqual(status, 400, "a superscript two is a digit to str.isdigit, not to int()")
+        self.assertIn("a whole number", page)
+        self.assertEqual(self.db.keys, {})
+
     async def test_key_shown_once_hash_stored_and_revoke_closes_sockets(self):
         b = self.browser()
         self.assertEqual(await b.login(self.password), 303)
@@ -292,7 +334,8 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
                     "accepted_at": "2026-12-20T21:15", "terms_version": "2", "stream_use": "no",
                     "range_shown": "no"}
         for bad in ({"station": "nope"}, {"accepted_by": ""}, {"email": "not-an-address"}, {"terms_version": ""},
-                    {"stream_use": ""}, {"range_shown": ""}, {"accepted_at": "yesterday"}, {"accepted_at": "2099-01-01T00:00"}):
+                    {"stream_use": ""}, {"range_shown": ""}, {"accepted_at": "yesterday"}, {"accepted_at": "2099-01-01T00:00"},
+                    {"accepted_at": "0001-01-01T00:00"}):
             status, _, _ = await b.post("/admin/acceptances", {**accepted, **bad})
             self.assertEqual(status, 400, bad)
         self.assertEqual(st.acceptances, [])

@@ -172,7 +172,7 @@
   function message(s, r) {
     const d = new Date(Date.parse(data.t0) + r[0] * 1000);
     const utc = d.toISOString().replace("T", " ").replace(/\.\d+Z$/, " +0000 UTC");
-    const k = (n) => `<span class="k">"${n}"</span>`, num = (v) => `<span class="n">${v}</span>`, str = (v) => `<span class="s">"${esc(v)}"</span>`;
+    const k = (n) => `<span class="k">"${n}"</span>`, num = (v) => `<span class="n">${esc(v)}</span>`, str = (v) => `<span class="s">"${esc(v)}"</span>`;
     const lat = (r[2] / 1e5).toFixed(5), lon = (r[1] / 1e5).toFixed(5);
     return `{ ${k("MessageType")}: ${str("PositionReport")},\n` +
       `  ${k("MetaData")}: {\n` +

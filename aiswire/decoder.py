@@ -21,7 +21,8 @@ docs/PROTOCOL.md.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
+from collections import OrderedDict
+from dataclasses import dataclass
 
 # Sentence talkers a receiver emits: AIVDM (heard), AIVDO (own ship), and the
 # BS/AB/SA variants some base stations and receivers use.
@@ -29,6 +30,11 @@ _TALKERS = ("AIVDM", "AIVDO", "BSVDM", "ABVDM", "ANVDM", "SAVDM")
 # A multi-part message whose parts haven't all arrived within this many
 # seconds is dropped (type 5 parts are sent back to back).
 FRAGMENT_TTL_S = 10.0
+# The bounds a station's lines can't push past (aiswire/intake.py hands every station's lines here):
+MAX_FRAGMENTS = 9          # NMEA 0183's fragment count is one digit; AIS needs at most 5
+MAX_OPEN_MESSAGES = 1_000  # multi-part messages waiting for their parts; beyond it the oldest is dropped
+PRUNE_EVERY_S = 1.0        # expired fragments are swept at most once a second, not on every line
+MAX_SHIPS = 20_000         # ships whose last position and name are remembered; the least recently heard go first
 
 
 def checksum_ok(line: str) -> bool:
@@ -269,7 +275,7 @@ class StationStats:
     not_ais: int = 0
     messages: int = 0
     other_types: int = 0
-    vessels: set[int] = field(default_factory=set)
+    vessels: int = 0          # distinct ships remembered (at most MAX_SHIPS)
 
 
 class NmeaDecoder:
@@ -285,8 +291,10 @@ class NmeaDecoder:
         self.clock = clock
         self.stats = StationStats()
         self._parts: dict[tuple[str, str, int], tuple[float, list[str | None], int]] = {}
-        self._last_pos: dict[int, tuple[float, float]] = {}
-        self._last_name: dict[int, str] = {}
+        self._pruned_at = float("-inf")
+        self._last_pos: OrderedDict[int, tuple[float, float]] = OrderedDict()
+        self._last_name: OrderedDict[int, str] = OrderedDict()
+        self._ships: OrderedDict[int, None] = OrderedDict()
 
     def feed(self, line: str) -> dict | None:
         """One NMEA line -> an envelope, or None (a fragment, a bad line, a
@@ -312,6 +320,9 @@ class NmeaDecoder:
         except ValueError:
             self.stats.not_ais += 1
             return None
+        if not (1 <= count <= MAX_FRAGMENTS and 1 <= number <= count):
+            self.stats.not_ais += 1
+            return None
         seq, channel, payload = fields[3], fields[4], fields[5]
         now = self.clock()
         if count == 1:
@@ -328,14 +339,22 @@ class NmeaDecoder:
         return self._envelope(bits, now)
 
     def _assemble(self, seq, channel, count, number, payload, fill, now):
-        for key in [k for k, (t0, _, _) in self._parts.items() if now - t0 > FRAGMENT_TTL_S]:
-            del self._parts[key]
+        if now - self._pruned_at >= PRUNE_EVERY_S:
+            self._pruned_at = now
+            for key in [k for k, (t0, _, _) in self._parts.items() if now - t0 > FRAGMENT_TTL_S]:
+                del self._parts[key]
         key = (seq, channel, count)
         if number == 1 or key not in self._parts:
+            self._parts.pop(key, None)
+            while len(self._parts) >= MAX_OPEN_MESSAGES:
+                del self._parts[next(iter(self._parts))]   # the oldest waiting message
             self._parts[key] = (now, [None] * count, 0)
         t0, parts, last_fill = self._parts[key]
-        if not 1 <= number <= count:
-            return None, 0
+        if now - t0 > FRAGMENT_TTL_S:   # expired since the last sweep: start again from this part
+            del self._parts[key]
+            if number != 1:
+                return None, 0
+            return self._assemble(seq, channel, count, number, payload, fill, now)
         parts[number - 1] = payload
         if number == count:
             last_fill = fill
@@ -344,6 +363,14 @@ class NmeaDecoder:
             return None, 0
         del self._parts[key]
         return "".join(parts), last_fill
+
+    @staticmethod
+    def _remember(memory: OrderedDict, mmsi: int, value) -> None:
+        """Set a ship's entry as the most recent; past MAX_SHIPS the least recently heard ship is forgotten."""
+        memory[mmsi] = value
+        memory.move_to_end(mmsi)
+        if len(memory) > MAX_SHIPS:
+            memory.popitem(last=False)
 
     def _envelope(self, bits: str, now: float) -> dict | None:
         decoded = decode(bits)
@@ -358,13 +385,14 @@ class NmeaDecoder:
             self.stats.other_types += 1
             return None
         self.stats.messages += 1
-        self.stats.vessels.add(mmsi)
+        self._remember(self._ships, mmsi, None)
+        self.stats.vessels = len(self._ships)
         if body.get("Latitude") is not None and body.get("Longitude") is not None:
-            self._last_pos[mmsi] = (body["Latitude"], body["Longitude"])
+            self._remember(self._last_pos, mmsi, (body["Latitude"], body["Longitude"]))
         # MetaData.ShipName as before: the name trimmed (the body keeps AISStream's text as sent).
         name = (body.get("Name") or (body.get("ReportA") or {}).get("Name") or "").strip()
         if name:
-            self._last_name[mmsi] = name
+            self._remember(self._last_name, mmsi, name)
         meta = {"MMSI": mmsi, "ShipName": self._last_name.get(mmsi, ""), "time_utc": _time_utc(now),
                 "Station": self.station}
         pos = self._last_pos.get(mmsi)

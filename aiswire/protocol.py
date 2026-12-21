@@ -43,6 +43,7 @@ ERR_TOO_MANY = "Too many connections for this Api Key"
 ERR_TOO_MANY_IP = "Too many connections for this Api Key from this address"
 ERR_KEY_CHANGED = "APIKey cannot change on an open connection"
 ERR_TOO_MANY_CONNECTS = "Too many new connections for this Api Key from this address in the last hour; try again later"
+ERR_TOO_MANY_BAD_KEYS = "Too many invalid Api Keys from this address; try again in a minute"
 
 
 def err_session(seconds: int) -> str:
@@ -105,7 +106,9 @@ def parse_subscription(text: str | bytes) -> Subscription:
     mmsis = None
     if doc.get("FiltersShipMMSI") is not None:
         raw = doc["FiltersShipMMSI"]
-        if not isinstance(raw, list) or not all(isinstance(m, str) and m.isdigit() and len(m) <= 9 for m in raw):
+        # ASCII digits only: "²".isdigit() is True, but int() can't read it.
+        if not isinstance(raw, list) or not all(isinstance(m, str) and m.isascii() and m.isdigit() and len(m) <= 9
+                                                for m in raw):
             raise SubscriptionError("FiltersShipMMSI must be a list of MMSI strings")
         if len(raw) > MAX_MMSI:
             raise SubscriptionError(f"FiltersShipMMSI: at most {MAX_MMSI} MMSIs")

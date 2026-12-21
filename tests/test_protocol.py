@@ -54,6 +54,9 @@ class SubscriptionTests(unittest.TestCase):
                                                     "FiltersShipMMSI": [366053209]}))
         self.assertIn("MMSI strings", self.refused({"APIKey": "k", "BoundingBoxes": [SF_BOX],
                                                     "FiltersShipMMSI": "366053209"}))
+        self.assertIn("MMSI strings", self.refused({"APIKey": "k", "BoundingBoxes": [SF_BOX],
+                                                    "FiltersShipMMSI": ["36605320\u00b2"]}),
+                      "a superscript digit is refused, not a crash")
         self.assertIn("at most 50", self.refused({"APIKey": "k", "BoundingBoxes": [SF_BOX],
                                                   "FiltersShipMMSI": [str(366000000 + i) for i in range(51)]}))
         self.assertIn("unknown message type Bogus", self.refused({"APIKey": "k", "BoundingBoxes": [SF_BOX],
