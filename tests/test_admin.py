@@ -129,6 +129,8 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         status, _, _ = await b.post("/admin/login", {"csrf": b.csrf(page), "password": self.password},
                                     headers={"Origin": "https://evil.example"})
         self.assertEqual(status, 403, "another site's Origin")
+        self.assertNotEqual(adm.SECURITY_HEADERS["Referrer-Policy"], "no-referrer",
+                            "no-referrer makes browsers send Origin: null on form posts, which the check refuses")
         self.assertEqual(await b.login(self.password + "x"), 401)
         self.assertEqual(await b.login(self.password), 303)
         cookie = [c for c in b.set_cookies if c.startswith(adm.SESSION_COOKIE + "=")][-1]

@@ -188,7 +188,9 @@ SECURITY_HEADERS = {
                                "frame-ancestors 'none'; base-uri 'none'",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
+    # same-origin, never no-referrer: under no-referrer a browser sends "Origin: null" with every form post, and
+    # the Origin check below would refuse them all (it did, Dec 20, 2026).
+    "Referrer-Policy": "same-origin",
 }
 
 
