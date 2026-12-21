@@ -707,7 +707,11 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
   database or the logs", but the stream server logged it as `peer` on connect, update, disconnect and refusal,
   and the live Fly logs showed it. The peer field is dropped from every stream log line (a test scans for it).
   The address stays in memory for the per-address limits. The admin login lines still log the address (the
-  operator's own, and anyone trying passwords). Live until the next deploy.
+  operator's own, and anyone trying passwords). Deployed alone on Dec 21, 2026 (Luis: "yes"): Fly release v11
+  is main ee44caa plus commit 17fa844 on the local branch `log-no-address` (log lines only; main's 96 tests
+  pass). Checked live: a refused connection logs `{"event":"refused","reason":"Api Key Is Not Valid"}`, no
+  address. The deploy also applied the three staged Stripe secrets; main's code doesn't read them. Lines logged
+  before v11 still carry addresses for as long as Fly keeps its logs.
 - **Station table (3):** when /stations.json can't be read, the table shows the last list this browser read,
   labelled "the last known state, as of <time>", or says plainly that the state is unknown; the map pin says so
   too. The list is kept in the visitor's localStorage; the privacy page now says so.
