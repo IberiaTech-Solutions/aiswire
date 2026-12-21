@@ -46,7 +46,8 @@ services IberiaTech Solutions runs. What it grants AISWire, in short:
   agrees to and what we promise in return. The host grants a worldwide, non-exclusive, royalty-free, perpetual and
   irrevocable licence, which can be sublicensed but never transferred: if the service is sold, the buyer needs each
   host's agreement again (the operator, Dec 20, 2026). It covers carrying the station's messages in the stream,
-  selling access to them, and letting key holders use them under these terms. The host may feed the same data to any other network.
+  selling access to them, and letting key holders use them under these terms. The host may feed the same data to
+  any other network.
 - **H2. Two uses, each ticked.** The Five Blasts app, and the AISWire stream, each ticked on its own and each
   switchable per station. A station's messages enter the stream only once its host has ticked the stream use.
 - **H3. Stopping.** A host can stop at any time by switching the station or the stream use off. Stopping works from
