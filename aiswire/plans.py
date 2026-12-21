@@ -19,7 +19,10 @@ from datetime import datetime, timedelta, timezone
 
 FREE_DAYS = 30
 # Nobody pays before February 1, 2027 (Luis, Dec 21, 2026): the README promised nothing for sale before January 31.
-FIRST_CHARGE = datetime(2027, 2, 1, tzinfo=timezone.utc)
+# Noon UTC, not midnight: Stripe Checkout shows the trial's end in the buyer's time zone, and midnight UTC is still
+# January 31 everywhere in the Americas (the client test caught "starting January 31, 2027"). Noon UTC is February 1
+# from UTC-11 to UTC+11, Hawaii and every US zone included.
+FIRST_CHARGE = datetime(2027, 2, 1, 12, tzinfo=timezone.utc)
 
 
 def free_until(issued: datetime) -> datetime:

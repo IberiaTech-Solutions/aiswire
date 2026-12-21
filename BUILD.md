@@ -592,7 +592,8 @@ waits on /admin, and the next key issued to the same email takes it; one that ca
 - **The README's promise.** It said pricing is decided on January 31, 2027, the list hears it first, and nothing is
   for sale before then. Luis chose: prices announced on Dec 23, the waitlist emailed them before the README and site
   change, and nobody charged before February 1, 2027. `plans.free_until` makes a commercial key free for FREE_DAYS or
-  until `FIRST_CHARGE` (Feb 1, 2027, 00:00 UTC), whichever is later; terms v2 section 3, the /key page, the home
+  until `FIRST_CHARGE` (Feb 1, 2027, 12:00 UTC: Checkout shows the date in the buyer's zone, and midnight UTC read
+  "January 31" in the Americas in the client test), whichever is later; terms v2 section 3, the /key page, the home
   page's FAQ and the key email say so in one clause each. The README says plainly that pricing came early.
 - **Terms v2's effective date.** Version 1 promised 30 days before a change binds existing keys, so v2 applies to
   keys issued from Dec 23 at once and to earlier keys from Jan 22, 2027. Version 1 stays, word for word, at
@@ -628,6 +629,34 @@ The email records a promise being changed, so it has to be accurate about where 
 the notice v1's change clause requires: it is published, emailed to holders, and takes effect 30 days later. Both
 are ready to send on Dec 23; neither is sent yet.
 
+**The client test (Dec 21, 2026, sandbox, Luis as the client at his personal address).** The `charging` server ran
+on 127.0.0.1 with the memory database, its Stripe calls going through the sandbox CLI. The site was previewed locally,
+and the approved key email was sent to the test address. Luis chose the sandbox now and a live test with his own card
+on Dec 23 after the deploy, so that nothing goes public before the emails.
+- **Worked:** the key email's Port link opened Checkout at "41 days free … $0.00 due today". Luis started the trial
+  with test card 4242, which created a $0.00 invoice and no charge. Both webhooks were answered 200 and the key took
+  plan port. The portal showed "Free trial ends Feb 1, 2027 · $20.71 due" ($19 plus South Carolina's 9%). Luis
+  cancelled there, Stripe set cancel_at to the free period's end, the webhook kept the key on Port until then, and
+  there were 0 charges.
+- **Fixed:**
+  - `FIRST_CHARGE` was midnight UTC, which Checkout showed as "starting January 31, 2027" in US time. It is now noon
+    UTC, which is February 1 in every zone from UTC-11 to UTC+11, and a test checks every zone.
+  - After paying, a client landed on /key's request form with nothing to say it worked. /key#subscribed now shows a
+    confirmation with the manage/cancel link (CSS :target, no script).
+  - The cancel link was buried in the fine print. It now has its own line under the plans ("Already subscribed?")
+    and is in every page's footer ("Manage plan"); the /terms/v1 archive is left as published.
+- **Wording fixed (Luis: "Name both ways"):** terms v2 section 4, the /key page and the key email said the portal is
+  "linked from every receipt". Under Managed Payments, Link sends the receipts, and its customers cancel at link.com
+  (Stripe's "How Managed Payments works"). They now name both: our portal (from /key and the key email) and the
+  Link account at link.com, which Link's receipts point to. Link also emails a trial-start confirmation and a
+  trial-ending reminder before the first charge.
+- **Open:**
+  - The key email's "(30 days, and nobody pays before February 1, 2027)" sits beside a February 1 date that is 40
+    days out for a December key. The proposed text, "It's free until <free_until>; nobody pays before February 1,
+    2027.", waits for Luis's word.
+  - Gmail turns "LINK.COM*" in the plain-text email into a link to link.com.
+  - The sandbox portal emails only team members, so the emailed login link is unproved until live.
+
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
@@ -636,9 +665,11 @@ are ready to send on Dec 23; neither is sent yet.
    plans, the README), and `fly deploy` (the server with checkout and the webhook; the three staged Stripe secrets
    apply).
 3. GitHub's About line gains "Free for personal use; paid plans from $19."
-4. Checks: /health; /terms, /terms/v1 and /key live; one checkout link for a test key opens Stripe's live Checkout
-   showing the free period to Feb 1, 2027 or later (a session costs nothing unless completed; it is left to expire);
-   /admin shows checkout links for commercial keys.
+4. Checks: /health; /terms, /terms/v1 and /key live; /admin shows checkout links for commercial keys. Then Luis's
+   live test as a client, with his own card: a commercial key for his personal address, its Port link ("starting
+   February 1, 2027", $0.00 due today), Start trial, the /key#subscribed confirmation, Link's trial-start email and
+   receipt (check where they point for cancelling), the portal's emailed login link, then cancel in the portal so
+   nothing is ever charged.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 

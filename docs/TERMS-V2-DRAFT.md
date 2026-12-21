@@ -50,7 +50,8 @@ stops working. We never hold a card for you, so nothing is ever charged unless y
 - **Renewal.** A plan renews automatically every month, on the day of the month your free period ended and the first
   charge was made, at the price you subscribed at, until you cancel. We change a price only with 30 days' notice by
   email, and you can cancel before it applies.
-- **Cancelling.** One click in Stripe's customer portal, linked from every receipt and from aiswire.com/key.
+- **Cancelling.** One click in Stripe's customer portal, linked from aiswire.com/key and from your key email, or in
+  your Link account at link.com, which Link's receipts point to.
   Cancelling stops the next renewal. Your key keeps working to the end of the month you paid for, then stops.
 - **Refunds.** We don't refund part of a month when you cancel, except where the law where you live requires it
   (Stripe applies cooling-off periods where they apply). We refund in full what you paid for time you didn't get if

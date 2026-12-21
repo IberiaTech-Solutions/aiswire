@@ -75,7 +75,9 @@ class Signature(unittest.TestCase):
     def test_free_until_never_before_february(self):
         utc = timezone.utc
         self.assertEqual(plans.free_until(datetime(2026, 12, 23, 15, tzinfo=utc)), plans.FIRST_CHARGE)
-        self.assertEqual(plans.FIRST_CHARGE, datetime(2027, 2, 1, tzinfo=utc))
+        self.assertEqual(plans.FIRST_CHARGE, datetime(2027, 2, 1, 12, tzinfo=utc))
+        for hours in range(-11, 12):   # February 1 in every time zone a buyer's Checkout could show it in
+            self.assertEqual((plans.FIRST_CHARGE + timedelta(hours=hours)).date().isoformat(), "2027-02-01", hours)
         self.assertEqual(plans.free_until(datetime(2027, 1, 10, 9, tzinfo=utc)), datetime(2027, 2, 9, 9, tzinfo=utc))
 
     def test_trial_end(self):
