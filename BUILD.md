@@ -669,6 +669,17 @@ automatic:
   key by itself.
 - Personal sessions are not timed out (Luis left that out; it would bother honest users too).
 
+**Sending as support@aiswire.com (Luis, Dec 21, 2026: the Dec 23 emails come from support@, not a gmail.com
+address).** Namecheap only forwards mail to aiswire.com, so sending goes through Gmail. Done by Dec 22, not on the
+day:
+1. Luis creates a Google app password (2-Step Verification on) and adds "Send mail as" support@aiswire.com in Gmail:
+   smtp.gmail.com, port 587, TLS, his Gmail username and the app password. Gmail's verification email to support@
+   arrives through the forwarding.
+2. aiswire.com's one SPF record at Namecheap becomes
+   `v=spf1 include:spf.efwd.registrar-servers.com include:_spf.google.com ~all` (it was the first include only).
+3. Test: send from support@ to Luis's personal address and check "Show original" for SPF and DKIM pass, and the inbox
+   rather than spam.
+
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
