@@ -115,7 +115,9 @@ intake, which stay. `/status` showed stations connected 1, and aiswire.com's sta
 an AISStream client does, a bounding box over the harbor, and got 15 live messages from 11 ships in under 3 minutes
 (PositionReport, StandardClassBPositionReport, StaticDataReport), every one tagged `MetaData.Station`
 "Charleston 1"; the key was revoked right after and no live key remains. So the gate on hand-issued keys and on the
-README's live wording, real Charleston data confirmed flowing, is met; both wait on the operator's word. Still the
+README's live wording, real Charleston data confirmed flowing, is met, and the operator said "Issue keys now": the
+pages and the README say keys go out by hand now, and the home page's top carries a live line (Charleston 1's ships
+in the last hour, from `stations.json`, hidden when no station is online). Still the
 operator's: the admin password (no /admin until it is set) and the backup passphrase.
 
 **Who pays.** During early access nobody pays: IberiaTech Solutions carries the running cost. Keys are free, issued
@@ -197,8 +199,9 @@ Still open:
 
 - **Dec 20, 2026, early access:** Charleston only, from our own station only. Free keys go by hand to people we
   approve. Nothing is sold, and no host's data is used.
-- **Dec 23, 2026, open day:** the waitlist opens to everyone and the guide and the code are announced; keys go out by
-  hand once Charleston 1 is on watch and its data is confirmed flowing (Dec 20, 2026: "Waitlist opens Dec 23"). The code is already public, so the
+- **Dec 23, 2026, open day:** the guide and the code are announced. Keys already go out by hand: Charleston's data
+  was confirmed flowing on Dec 20, 2026, and that night the operator said "Issue keys now" (it replaces the same
+  day's "Waitlist opens Dec 23"). The code is already public, so the
   remaining step is to **audit the full git history before the open day**: a full secret and config scan of every
   commit. The waitlist opens on the 23rd whatever the audit finds; any finding is fixed before the announcement links
   here. First pass Dec 20, 2026 (13 commits, every branch): gitleaks with the default rules and with

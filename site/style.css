@@ -291,3 +291,12 @@ form .button[disabled] { opacity: .6; cursor: default; }
   .compare th[scope="row"] { width: auto; }
   .diff { font-size: 12px; }
 }
+
+/* The hero's live line: real numbers from the public station list, shown only while a station is online */
+.live-line { display: flex; align-items: center; gap: 10px; margin: var(--s5) 0 0; font-size: 14px; color: var(--on-night-quiet); }
+.live-line strong { color: var(--on-night); font-weight: 600; font-variant-numeric: tabular-nums; }
+.live-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.live-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--accent); opacity: 0;
+                   animation: live-ring 2.8s ease-out infinite; }
+@keyframes live-ring { from { transform: scale(0.6); opacity: 0.8; } to { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-dot::after { animation: none; } }

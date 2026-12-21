@@ -20,10 +20,12 @@ change the address and the key, and that's the switch. One field is added:
   host licence is final. It is not a global feed, and this page
   won't pretend it is. If your port isn't covered yet, the options at the
   bottom of this page are what else there is.
+- **Live:** Charleston 1 has been on the stream since December 20, 2026.
+  aiswire.com shows its state and the ships it heard in the last hour.
 - **Keys:** free during early access, handed out by hand. Ask at
   aiswire.com/key and tell me which port you need.
-- **Dates:** early access is open now. The waitlist opens to everyone on December 23, 2026, and keys go out by
-  hand once Charleston 1 is on watch. Pricing is decided on
+- **Dates:** early access is open now, and keys go out by hand. December 23,
+  2026 is the open day, when the guide is announced. Pricing is decided on
   January 31, 2027, and everyone on the list hears it first. Nothing is for
   sale until then.
 
