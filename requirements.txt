@@ -1,3 +1,5 @@
 # The server's dependencies: the web server, and the driver for its own Postgres.
 aiohttp>=3.11,<4
 asyncpg>=0.30,<1
+# Time zones for the station pages, where the image has no system zone database.
+tzdata>=2024.1

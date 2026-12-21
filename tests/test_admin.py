@@ -275,6 +275,19 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "active": "off"})
         self.assertFalse(self.server.intake.by_hash[st.token_hash].active)
 
+        # The station's point: private, both numbers or neither, the server's copy follows at once.
+        for bad in ({"lat": "32.77", "lon": ""}, {"lat": "north", "lon": "-79.93"}, {"lat": "95", "lon": "-79.93"}):
+            status, _, _ = await b.post(f"/admin/stations/{st.id}/point", {"csrf": csrf, **bad})
+            self.assertEqual(status, 400, bad)
+        self.assertIsNone(st.lat)
+        status, _, _ = await b.post(f"/admin/stations/{st.id}/point", {"csrf": csrf, "lat": "32.7765",
+                                                                         "lon": "-79.9311"})
+        self.assertEqual(status, 303)
+        self.assertEqual((st.lat, st.lon), (32.7765, -79.9311))
+        self.assertEqual(self.server.places["Charleston One"].lat, 32.7765, "the server follows at once")
+        await b.post(f"/admin/stations/{st.id}/point", {"csrf": csrf, "lat": "", "lon": ""})
+        self.assertIsNone(st.lat, "both boxes empty clears it")
+
         await self.db.waitlist_insert("first@example.org", "Charleston", "personal", True, "<i>Ana</i>")
         await self.db.waitlist_insert("second@example.org", "<b>Savannah</b>", "commercial", False)
         status, page, _ = await b.get("/admin/waitlist")

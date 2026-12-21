@@ -91,7 +91,7 @@ class RepoTests(unittest.TestCase):
                     line = line.replace("fiveblasts.com/stations", "")
                 self.assertIsNone(pattern.search(line), f"{path.relative_to(ROOT)}:{n} names another project")
         deps = (ROOT / "requirements.txt").read_text("utf-8")
-        self.assertEqual(sorted(re.findall(r"^([a-z0-9_-]+)", deps, re.M)), ["aiohttp", "asyncpg"])
+        self.assertEqual(sorted(re.findall(r"^([a-z0-9_-]+)", deps, re.M)), ["aiohttp", "asyncpg", "tzdata"])
 
 
 if __name__ == "__main__":

@@ -259,7 +259,7 @@ func main() {
       const d = await r.json();
       const fmt = (n) => (n === null ? "–" : n.toLocaleString("en-US"));
       document.getElementById("station-rows").innerHTML = d.stations.map((s) =>
-        `<tr><th scope="row">${esc(s.name)}<span class="area">${esc(s.area)}</span></th>` +
+        `<tr><th scope="row">${s.slug ? `<a href="/stations/${esc(s.slug)}">${esc(s.name)}</a>` : esc(s.name)}<span class="area">${esc(s.area)}</span></th>` +
         `<td><span class="state ${s.state}"><span class="state-dot" aria-hidden="true"></span>${STATE[s.state] || esc(s.state)}</span></td>` +
         `<td class="num" data-label="Uptime, 7 days">${s.uptime_7d === null ? "–" : s.uptime_7d + "%"}</td>` +
         `<td class="num" data-label="Ships, last hour">${s.state === "not_connected" ? "–" : fmt(s.ships_last_hour)}</td>` +

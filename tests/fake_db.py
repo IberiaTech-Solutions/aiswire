@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 from aiswire.db import (DuplicateName, KeyListing, KeyRow, NewKey, PublicStation, StationListing, StationRow,
                         WaitlistRow, utc)
+from aiswire.station_page import StationPageData
 
 
 def now() -> datetime:
@@ -38,6 +39,9 @@ class _Station:
     stream_on: bool = False
     created_at: datetime = field(default_factory=now)
     last_post_at: datetime | None = None
+    lat: float | None = None
+    lon: float | None = None
+    tz: str = "America/New_York"
 
 
 RANGES = {"max_connections": (1, 100), "per_ip_connections": (1, 100), "max_session_seconds": (60, 86400),
@@ -49,6 +53,8 @@ class MemoryDatabase:
         self.keys: dict[str, _Key] = {}
         self.stations_: dict[str, _Station] = {}
         self.minutes: dict[tuple[str, datetime], int] = {}
+        self.ship_hours: dict[tuple[str, datetime], tuple] = {}   # (station, hour) -> (ships, placed, sectors, dists)
+        self.ship_days: dict[tuple[str, object], int] = {}
         self.usage: dict[tuple[str, datetime], list[int]] = {}
         self.waitlist_: list[WaitlistRow] = []
         self.calls: list[tuple[str, tuple]] = []
@@ -92,7 +98,8 @@ class MemoryDatabase:
     async def stations(self) -> list[StationRow]:
         self._call("stations")
         return [StationRow(id=s.id, name=s.name, area=s.area, token_hash=s.token_hash, active=s.active,
-                           stream_on=s.stream_on) for s in sorted(self.stations_.values(), key=lambda s: s.created_at)]
+                           stream_on=s.stream_on, lat=s.lat, lon=s.lon, tz=s.tz)
+                for s in sorted(self.stations_.values(), key=lambda s: s.created_at)]
 
     async def station_minutes_add(self, rows, last_posts) -> None:
         self._call("station_minutes_add", rows, last_posts)
@@ -107,6 +114,44 @@ class MemoryDatabase:
             s = self.stations_.get(sid)
             if s is not None:
                 s.last_post_at = max(s.last_post_at or utc(t), utc(t))
+
+    async def station_counts_add(self, hours, days) -> None:
+        self._call("station_counts_add", hours, days)
+        for sid, hour, ships, placed, sectors, dists in hours:
+            if sid not in self.stations_:
+                raise ValueError("foreign key: no such station")
+            if utc(hour).timestamp() % 3600:
+                raise ValueError("hour not on the hour")
+            old = self.ship_hours.get((sid, utc(hour)))
+            if old is None or ships >= old[0]:
+                self.ship_hours[(sid, utc(hour))] = (ships, placed, list(sectors), list(dists))
+        for sid, day, ships in days:
+            if sid not in self.stations_:
+                raise ValueError("foreign key: no such station")
+            self.ship_days[(sid, day)] = max(self.ship_days.get((sid, day), 0), ships)
+
+    async def station_page(self, name: str):
+        self._call("station_page", name)
+        s = next((s for s in self.stations_.values() if s.name == name and s.active and s.stream_on), None)
+        if s is None:
+            return None
+        t = now()
+        mine = {m: n for (sid, m), n in self.minutes.items() if sid == s.id}
+        good = sorted(m for m, n in mine.items() if n > 0)
+        hourly: dict[datetime, list[int]] = {}
+        for m, n in mine.items():
+            if m >= t - timedelta(days=31):
+                cell = hourly.setdefault(m.replace(minute=0, second=0, microsecond=0), [0, 0])
+                cell[0] += 1 if n > 0 else 0
+                cell[1] += n
+        ships = sorted((h, *v) for (sid, h), v in self.ship_hours.items()
+                       if sid == s.id and h >= t - timedelta(days=31))
+        days = sorted((d, n) for (sid, d), n in self.ship_days.items() if sid == s.id)
+        return StationPageData(name=s.name, area=s.area, tz=s.tz, created_at=s.created_at,
+                               last_post_at=s.last_post_at, lat=s.lat, lon=s.lon,
+                               first_minute=good[0] if good else None, minutes_all=len(good),
+                               hourly=[(h, c[0], c[1]) for h, c in sorted(hourly.items())],
+                               ship_hours=ships, ship_days=days)
 
     # -- /admin --------------------------------------------------------------------------------------------------------
     async def key_issue(self, new: NewKey) -> str:
@@ -165,6 +210,16 @@ class MemoryDatabase:
             s.stream_on = stream_on
         return True
 
+    async def station_point(self, station_id: str, lat, lon) -> bool:
+        self._call("station_point", station_id, lat, lon)
+        s = self.stations_.get(station_id)
+        if s is None:
+            return False
+        if (lat is None) != (lon is None) or (lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180)):
+            raise ValueError("check: point")
+        s.lat, s.lon = lat, lon
+        return True
+
     async def stations_list(self) -> list[StationListing]:
         self._call("stations_list")
         since = now() - timedelta(hours=24)
@@ -173,7 +228,7 @@ class MemoryDatabase:
             cells = [n for (sid, m), n in self.minutes.items() if sid == s.id and m >= since]
             out.append(StationListing(id=s.id, name=s.name, area=s.area, active=s.active, stream_on=s.stream_on,
                                       created_at=s.created_at, last_post_at=s.last_post_at, minutes_24h=len(cells),
-                                      messages_24h=sum(cells)))
+                                      messages_24h=sum(cells), lat=s.lat, lon=s.lon))
         return out
 
     async def waitlist(self) -> list[WaitlistRow]:

@@ -9,6 +9,7 @@ One listener, PORT (8080), behind the host's TLS proxy:
   through its own decoder (aiswire/decoder.py), then the rules (aiswire/rules.py, docs/SUPPRESSION.md), then out to
   every subscriber whose filters want them.
 - GET /status (one public line: stations connected, messages per hour, subscribers connected) and GET /health.
+- GET /stations.json (the public list) and GET /stations/<slug>.json (one station's page; aiswire/station_page.py).
 - /admin: keys, stations and the waitlist (aiswire/admin.py), only when ADMIN_PASSWORD_HASH is set.
 
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
@@ -40,6 +41,7 @@ from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_TIMEOUT, ERR_TOO_MANY, ERR_
                        MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
                        err_session, parse_subscription)
 from .rules import Cleaner
+from .station_page import Watch, page as station_page_json, slug
 
 # -- configuration (env) -----------------------------------------------------------------------------------------------
 ENV_PORT = "PORT"
@@ -77,6 +79,15 @@ def log(event: str, **fields) -> None:
                          separators=(",", ":")), flush=True)
     except OSError:
         pass
+
+
+def station_state(last_post_at: datetime | None, now: float) -> str:
+    """online (posted in the last 10 minutes), offline (in the last day), offline_days, dead (7 days), or
+    not_connected (never posted)."""
+    if last_post_at is None:
+        return "not_connected"
+    ago = now - last_post_at.timestamp()
+    return "online" if ago < ONLINE_S else "offline" if ago < OFFLINE_S else "offline_days" if ago < DEAD_S else "dead"
 
 
 def _number(v) -> bool:
@@ -274,7 +285,10 @@ class StreamServer:
         self.decoders: OrderedDict[str, NmeaDecoder] = OrderedDict()
         self._decode_time = 0.0
         self.feed: asyncio.Queue | None = None
-        self.intake = Intake(db.stations, self.enqueue, clock=clock, log=log)
+        self.places: dict = {}                      # public name -> its station row (its id, point and time zone)
+        self.watch = Watch()                         # ships per hour and per day, for the station pages
+        self._pages: dict[str, tuple[float, bytes]] = {}   # slug -> a station page's cached body
+        self.intake = Intake(self._stations_source, self.enqueue, clock=clock, log=log)
         self.connects = ConnectLimiter()
         self.usage = Usage()
         self.admin = None
@@ -422,6 +436,12 @@ class StreamServer:
         except Exception as exc:
             log("db_failed", step="stations", error=type(exc).__name__)
 
+    async def _stations_source(self):
+        """The intake's station list, kept by name as well, for the pages' counts."""
+        rows = await self.db.stations()
+        self.places = {r.name: r for r in rows}
+        return rows
+
     # -- the feed (from the intake) --------------------------------------------------------------------------------
     def enqueue(self, station: str, nmea: str, rx: float | None) -> None:
         """One good sentence of a stream-on station, from the intake: queued, never awaited."""
@@ -457,6 +477,11 @@ class StreamServer:
             ships.move_to_end(mmsi)
             while len(ships) > SHIPS_MAX:
                 ships.popitem(last=False)
+            place = self.places.get(station)
+            if place is not None:
+                meta = envelope["MetaData"]
+                point = (place.lat, place.lon) if place.lat is not None and place.lon is not None else None
+                self.watch.add(place.id, place.tz, mmsi, now, meta.get("latitude"), meta.get("longitude"), point)
         if out is None:
             return
         self.rate.add(now)
@@ -507,6 +532,14 @@ class StreamServer:
             await self.intake.flush(self.db)
         except Exception as exc:
             log("db_failed", step="station_minutes", error=type(exc).__name__)
+        hours, days = self.watch.rows()
+        if hours or days:
+            try:
+                await self.db.station_counts_add(hours, days)
+            except Exception as exc:
+                log("db_failed", step="station_counts", error=type(exc).__name__)
+            else:
+                self.watch.written(self.clock())
 
     async def _chores(self) -> None:
         reported = flushed = self.clock()
@@ -559,16 +592,12 @@ class StreamServer:
         ships = self.ships(now)
         out = []
         for st in stations:
-            if st.last_post_at is None:
-                state, uptime = "not_connected", None
-            else:
-                ago = now - st.last_post_at.timestamp()
-                state = ("online" if ago < ONLINE_S else "offline" if ago < OFFLINE_S
-                         else "offline_days" if ago < DEAD_S else "dead")
+            state, uptime = station_state(st.last_post_at, now), None
+            if st.last_post_at is not None:
                 window = max(1.0, min(7 * 1440.0, (now - st.created_at.timestamp()) / 60))
                 uptime = round(min(100.0, 100 * st.minutes_7d / window), 1)
             heard, only = ships.get(st.name, (0, 0))
-            out.append({"name": st.name, "area": st.area, "state": state,
+            out.append({"name": st.name, "slug": slug(st.name), "area": st.area, "state": state,
                         "last_heard": st.last_post_at.astimezone(timezone.utc).isoformat() if st.last_post_at else None,
                         "uptime_7d": uptime, "messages_24h": st.messages_24h,
                         "ships_last_hour": heard, "only_here_last_hour": only})
@@ -588,6 +617,35 @@ class StreamServer:
                 self._public = (now, body)
         return web.Response(body=self._public[1], content_type="application/json",
                             headers={"Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*"})
+
+    async def handle_station_page(self, request: web.Request) -> web.Response:
+        """GET /stations/<slug>.json: one stream-on station's page, read at most once a minute."""
+        f = request.match_info["file"]
+        wanted = f[:-5] if f.endswith(".json") else ""
+        name = next((r.name for r in self.places.values() if r.active and r.stream_on and slug(r.name) == wanted), None)
+        headers = {"Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*"}
+        if name is None:
+            return web.json_response({"error": "no such station"}, status=404, headers=headers)
+        now = self.clock()
+        cached = self._pages.get(wanted)
+        if cached is None or now - cached[0] >= PUBLIC_CACHE_S:
+            try:
+                data = await self.db.station_page(name)
+            except Exception as exc:
+                log("db_failed", step="station_page", error=type(exc).__name__)
+                data = None
+                if cached is None:
+                    return web.json_response({"error": "unavailable"}, status=503, headers=headers)
+            else:
+                if data is None:
+                    return web.json_response({"error": "no such station"}, status=404, headers=headers)
+                heard, only = self.ships(now).get(name, (0, 0))
+                body = json.dumps(station_page_json(data, now, station_state(data.last_post_at, now), heard, only),
+                                  separators=(",", ":")).encode()
+                cached = self._pages[wanted] = (now, body)
+                for k in [k for k in self._pages if k not in {slug(n) for n in self.places}]:
+                    del self._pages[k]
+        return web.Response(body=cached[1], content_type="application/json", headers=headers)
 
     def health_counts(self) -> dict:
         now = self.clock()
@@ -611,6 +669,7 @@ class StreamServer:
         a.router.add_post(STATION_PATH, self.intake.handle)
         a.router.add_get("/status", self.handle_status)
         a.router.add_get("/stations.json", self.handle_stations_json)
+        a.router.add_get("/stations/{file}", self.handle_station_page)
         a.router.add_get("/health", self.handle_health)
         if self.admin is not None:
             a.add_routes(self.admin.routes())

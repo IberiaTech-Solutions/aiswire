@@ -16,6 +16,8 @@ from datetime import datetime, timezone
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from .station_page import StationPageData
+
 DB_TIMEOUT_S = 10.0
 POOL_MIN = 1
 POOL_MAX = 4
@@ -40,6 +42,9 @@ class StationRow:
     token_hash: str
     active: bool
     stream_on: bool
+    lat: float | None = None     # the station's own point (private; /admin sets it), for its page's range
+    lon: float | None = None
+    tz: str = "America/New_York"
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,8 @@ class StationListing:
     last_post_at: datetime | None
     minutes_24h: int
     messages_24h: int
+    lat: float | None = None
+    lon: float | None = None
 
 
 @dataclass(frozen=True)
@@ -120,12 +127,16 @@ class Database(Protocol):
     async def stations(self) -> list[StationRow]: ...
     async def station_minutes_add(self, rows: list[tuple[str, datetime, int]],
                                   last_posts: dict[str, datetime]) -> None: ...
+    # The station page: ships per hour (with range) and per local day, written whole; the page's read.
+    async def station_counts_add(self, hours: list[tuple], days: list[tuple]) -> None: ...
+    async def station_page(self, name: str) -> "StationPageData | None": ...
     # /admin.
     async def key_issue(self, new: NewKey) -> str: ...
     async def key_revoke(self, key_id: str) -> bool: ...
     async def keys_list(self) -> list[KeyListing]: ...
     async def station_add(self, name: str, area: str, token_hash: str) -> str: ...
     async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool: ...
+    async def station_point(self, station_id: str, lat: float | None, lon: float | None) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
     async def waitlist(self) -> list[WaitlistRow]: ...
     # The public list.
@@ -226,9 +237,10 @@ class PgDatabase:
     # -- stations ------------------------------------------------------------------------------------------------------
     async def stations(self) -> list[StationRow]:
         rows = await self._p().fetch(
-            "select id, name, area, token_hash, active, stream_on from public.stations order by created_at")
+            "select id, name, area, token_hash, active, stream_on, lat, lon, tz from public.stations order by created_at")
         return [StationRow(id=str(r["id"]), name=r["name"], area=r["area"], token_hash=r["token_hash"],
-                           active=r["active"], stream_on=r["stream_on"]) for r in rows]
+                           active=r["active"], stream_on=r["stream_on"], lat=r["lat"], lon=r["lon"], tz=r["tz"])
+                for r in rows]
 
     async def station_minutes_add(self, rows: list[tuple[str, datetime, int]],
                                   last_posts: dict[str, datetime]) -> None:
@@ -243,6 +255,57 @@ class PgDatabase:
                     await con.executemany(
                         "update public.stations set last_post_at = greatest(coalesce(last_post_at, $2), $2) "
                         "where id = $1", [(s, utc(t)) for s, t in last_posts.items()])
+
+    async def station_counts_add(self, hours: list[tuple], days: list[tuple]) -> None:
+        """An hour or a day is written whole; a smaller count (a restart part way through) never replaces a larger."""
+        import json
+        async with self._p().acquire() as con:
+            async with con.transaction():
+                if hours:
+                    await con.executemany(
+                        "insert into public.station_hours as h (station_id, hour, ships, placed, sectors, distances) "
+                        "values ($1, $2, $3, $4, $5::jsonb, $6::jsonb) on conflict (station_id, hour) do update set "
+                        "ships = excluded.ships, placed = excluded.placed, sectors = excluded.sectors, "
+                        "distances = excluded.distances where excluded.ships >= h.ships",
+                        [(s, utc(t), n, p, json.dumps(sec), json.dumps(dist)) for s, t, n, p, sec, dist in hours])
+                if days:
+                    await con.executemany(
+                        "insert into public.station_days as d (station_id, day, ships) values ($1, $2, $3) "
+                        "on conflict (station_id, day) do update set ships = greatest(d.ships, excluded.ships)",
+                        list(days))
+
+    async def station_page(self, name: str) -> StationPageData | None:
+        import json
+        p = self._p()
+        st = await p.fetchrow(
+            "select id, name, area, tz, created_at, last_post_at, lat, lon from public.stations "
+            "where name = $1 and active and stream_on", name)
+        if st is None:
+            return None
+        totals = await p.fetchrow(
+            "select min(minute) as first, count(*)::bigint as n from public.station_minutes "
+            "where station_id = $1 and messages > 0", st["id"])
+        hourly = await p.fetch(
+            "select date_trunc('hour', minute) as h, count(*) filter (where messages > 0)::bigint as n, "
+            "coalesce(sum(messages), 0)::bigint as m from public.station_minutes "
+            "where station_id = $1 and minute >= now() - interval '31 days' group by 1 order by 1", st["id"])
+        ships = await p.fetch(
+            "select hour, ships, placed, sectors, distances from public.station_hours "
+            "where station_id = $1 and hour >= now() - interval '31 days' order by hour", st["id"])
+        days = await p.fetch(
+            "select day, ships from public.station_days where station_id = $1 "
+            "and day >= (now() - interval '32 days')::date order by day", st["id"])
+
+        def arr(v):
+            return json.loads(v) if isinstance(v, str) else list(v or [])
+        return StationPageData(
+            name=st["name"], area=st["area"], tz=st["tz"], created_at=st["created_at"],
+            last_post_at=st["last_post_at"], lat=st["lat"], lon=st["lon"],
+            first_minute=totals["first"], minutes_all=int(totals["n"]),
+            hourly=[(utc(r["h"]), int(r["n"]), int(r["m"])) for r in hourly],
+            ship_hours=[(utc(r["hour"]), r["ships"], r["placed"], arr(r["sectors"]), arr(r["distances"]))
+                        for r in ships],
+            ship_days=[(r["day"], r["ships"]) for r in days])
 
     # -- /admin --------------------------------------------------------------------------------------------------------
     async def key_issue(self, new: NewKey) -> str:
@@ -292,16 +355,22 @@ class PgDatabase:
             "where id = $1", station_id, active, stream_on)
         return status.endswith(" 1")
 
+    async def station_point(self, station_id: str, lat: float | None, lon: float | None) -> bool:
+        status = await self._p().execute(
+            "update public.stations set lat = $2, lon = $3 where id = $1", station_id, lat, lon)
+        return status.endswith(" 1")
+
     async def stations_list(self) -> list[StationListing]:
         rows = await self._p().fetch(
-            "select s.id, s.name, s.area, s.active, s.stream_on, s.created_at, s.last_post_at, "
+            "select s.id, s.name, s.area, s.active, s.stream_on, s.created_at, s.last_post_at, s.lat, s.lon, "
             "count(m.minute)::bigint as n24, coalesce(sum(m.messages), 0)::bigint as m24 "
             "from public.stations s left join public.station_minutes m "
             "on m.station_id = s.id and m.minute >= now() - interval '24 hours' "
             "group by s.id order by s.created_at")
         return [StationListing(id=str(r["id"]), name=r["name"], area=r["area"], active=r["active"],
                                stream_on=r["stream_on"], created_at=r["created_at"], last_post_at=r["last_post_at"],
-                               minutes_24h=int(r["n24"]), messages_24h=int(r["m24"])) for r in rows]
+                               minutes_24h=int(r["n24"]), messages_24h=int(r["m24"]), lat=r["lat"], lon=r["lon"])
+                for r in rows]
 
     async def waitlist(self) -> list[WaitlistRow]:
         rows = await self._p().fetch(

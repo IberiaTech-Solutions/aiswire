@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Station · AISWire</title>
+<meta name="description" content="One AISWire station: whether it is on watch, its uptime, the ships it hears and how far it reaches, all measured by the server.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0d1420">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+  <nav aria-label="Main">
+      <a class="hide-sm" href="/#coverage">Stations</a>
+      <a href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <a class="key-link" href="/key">Get a key</a>
+    </nav>
+</header>
+
+<main class="wrap">
+  <div class="page st" id="st" aria-busy="true">
+    <p class="st-back"><a href="/#coverage">All stations</a></p>
+    <h1 id="st-name">Station</h1>
+    <p class="st-area" id="st-area">&nbsp;</p>
+    <p class="st-state"><span class="state" id="st-state"><span class="state-dot" aria-hidden="true"></span><span>Reading from the server…</span></span>
+      <span class="st-heard" id="st-heard"></span></p>
+
+    <dl class="st-figs" id="st-figs">
+      <div><dt>Uptime, 30 days</dt><dd data-k="uptime_30d">&nbsp;</dd></div>
+      <div><dt>Hours on watch</dt><dd data-k="hours_on_watch">&nbsp;</dd></div>
+      <div><dt>Days in a row at 90%+</dt><dd data-k="streak_days">&nbsp;</dd></div>
+      <div><dt>Ships, last hour</dt><dd data-k="ships_last_hour">&nbsp;</dd></div>
+      <div><dt>Heard only here</dt><dd data-k="only_here_last_hour">&nbsp;</dd></div>
+    </dl>
+
+    <section class="st-check" aria-labelledby="h-check">
+      <h2 id="h-check">What to check</h2>
+      <ul id="st-check"><li class="quiet">Reading from the server…</li></ul>
+    </section>
+
+    <section class="st-sec" aria-labelledby="h-24">
+      <h2 id="h-24">The last 24 hours</h2>
+      <p class="caption" id="st-24-note">Messages and ships per hour, in the station's time.</p>
+      <div class="st-two">
+        <figure><figcaption>Messages per hour</figcaption><div class="st-chart" id="ch-msgs"></div></figure>
+        <figure><figcaption>Ships per hour</figcaption><div class="st-chart" id="ch-ships"></div></figure>
+      </div>
+    </section>
+
+    <section class="st-sec" aria-labelledby="h-range">
+      <h2 id="h-range">How far it hears</h2>
+      <div class="st-range">
+        <div class="st-rose" id="st-rose"></div>
+        <div>
+          <dl class="st-facts" id="st-range-facts"></dl>
+          <p class="caption" id="st-range-note">The farthest ship heard in each direction over the last 30 days. The circle
+            in the middle is the station's neighborhood, about 2 km across: never its exact spot.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="st-sec" aria-labelledby="h-days">
+      <h2 id="h-days">Day by day</h2>
+      <p class="caption">Uptime is the share of minutes in which the station sent at least one good message. The dashed
+        line is 90%: days at or above it count toward the streak.</p>
+      <div class="st-two">
+        <figure><figcaption>Uptime by day</figcaption><div class="st-chart" id="ch-uptime"></div></figure>
+        <figure><figcaption>Ships by day</figcaption><div class="st-chart" id="ch-days"></div></figure>
+      </div>
+    </section>
+
+    <section class="st-sec" aria-labelledby="h-busy">
+      <h2 id="h-busy">Busiest hours</h2>
+      <p class="caption">Messages by hour of the day over the last 30 days, in the station's time.</p>
+      <div class="st-chart st-wide" id="ch-busy"></div>
+    </section>
+
+    <p class="caption st-foot">Every figure here is counted by the server from what the station sent; none is typed in.
+      Government and Navy vessels are never counted. <a id="st-json" href="#">This page as JSON</a></p>
+  </div>
+</main>
+
+<footer>
+  <span>Early access: free keys, issued by hand. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
+</footer>
+
+<script>
+(() => {
+  const slug = (location.pathname.split("/").filter(Boolean)[1] || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+  const api = `/stations/${slug}.json`;
+  const $ = (id) => document.getElementById(id);
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const fmt = (n) => (n === null || n === undefined ? "–" : Number(n).toLocaleString("en-US"));
+  const STATE = { online: "Online", offline: "Offline", offline_days: "Offline for days", dead: "Not heard in a week",
+                  not_connected: "Coming online" };
+  const NS = "http://www.w3.org/2000/svg";
+  $("st-json").href = api;
+
+  function ago(iso) {
+    if (!iso) return "";
+    const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (s < 90) return `${Math.round(s)} s ago`;
+    if (s < 5400) return `${Math.round(s / 60)} min ago`;
+    if (s < 172800) return `${Math.round(s / 3600)} h ago`;
+    return `${Math.round(s / 86400)} days ago`;
+  }
+
+  // A bar chart in SVG: one value per bar, null drawn as no bar (no data), a label under some bars.
+  function bars(el, values, labels, opts = {}) {
+    const W = opts.w || 520, H = opts.h || 150, padB = 22, padT = 16;
+    const max = Math.max(opts.max || 0, ...values.filter((v) => v !== null), 1);
+    const n = values.length, gap = n > 26 ? 2 : 3, bw = (W - gap * (n - 1)) / n;
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", opts.label || "");
+    const add = (tag, attrs, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text !== undefined) e.textContent = text;
+      svg.appendChild(e); return e;
+    };
+    add("line", { x1: 0, x2: W, y1: H - padB, y2: H - padB, class: "ch-axis" });
+    if (opts.rule !== undefined) {
+      const y = H - padB - (opts.rule / max) * (H - padB - padT);
+      add("line", { x1: 0, x2: W, y1: y, y2: y, class: "ch-rule" });
+    }
+    values.forEach((v, i) => {
+      const x = i * (bw + gap);
+      if (v !== null) {
+        const h = Math.max(v > 0 ? 2 : 0, (v / max) * (H - padB - padT));
+        const r = add("rect", { x, y: H - padB - h, width: bw, height: h, rx: 1.5,
+                                class: opts.lastIsNow && i === n - 1 ? "ch-bar now" : "ch-bar" });
+        const t = document.createElementNS(NS, "title");
+        t.textContent = `${labels[i] || ""}: ${opts.unit ? v + opts.unit : fmt(v)}`;
+        r.appendChild(t);
+      }
+      if (labels[i] && (opts.every ? i % opts.every === 0 : true))
+        add("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle", class: "ch-label" }, labels[i]);
+    });
+    add("text", { x: 0, y: 11, class: "ch-label" }, opts.unit ? `${max}${opts.unit}` : fmt(max));
+    el.replaceChildren(svg);
+  }
+
+  function empty(el, text) { el.innerHTML = `<p class="st-empty">${esc(text)}</p>`; }
+
+  // The range rose: the farthest ship per 22.5° sector, the neighborhood circle, and the coastline under it when the
+  // station is in Charleston Harbor (harbor.json, the hero's public-domain shoreline).
+  async function rose(el, r) {
+    const S = 320, C = S / 2, R = 140;
+    const far = Math.max(...r.sectors_km, 3);
+    const step = far > 60 ? 20 : far > 30 ? 10 : far > 12 ? 5 : 2;
+    const reach = Math.ceil(far / step) * step;
+    const k = R / reach;                              // pixels per km
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${S} ${S}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Range by direction. Farthest ${r.farthest_km ?? 0} km toward the ${r.farthest_toward || "–"}.`);
+    const add = (tag, attrs, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const a in attrs) e.setAttribute(a, attrs[a]);
+      if (text !== undefined) e.textContent = text;
+      svg.appendChild(e); return e;
+    };
+    const [clat, clon] = r.centre, KX = Math.cos(clat * Math.PI / 180);
+    try {
+      const h = await (await fetch("/harbor.json")).json();
+      const [x0, y0, x1, y1] = h.bbox;
+      if (clon * 1e5 > x0 && clon * 1e5 < x1 && clat * 1e5 > y0 && clat * 1e5 < y1) {
+        const px = (lon) => C + ((lon / 1e5 - clon) * KX * 111.32) * k;
+        const py = (lat) => C - ((lat / 1e5 - clat) * 111.32) * k;
+        add("rect", { width: S, height: S, class: "rose-land" });
+        let d = "";
+        for (const poly of h.water) for (const ring of poly) {
+          d += `M${px(ring[0]).toFixed(1)},${py(ring[1]).toFixed(1)}`;
+          for (let i = 2; i < ring.length; i += 2) d += `L${px(ring[i]).toFixed(1)},${py(ring[i + 1]).toFixed(1)}`;
+          d += "Z";
+        }
+        add("path", { d, class: "rose-water", "fill-rule": "evenodd" });
+      }
+    } catch (e) { /* no coastline: the rose alone */ }
+    for (let km = step; km <= reach; km += step) {
+      add("circle", { cx: C, cy: C, r: km * k, class: "rose-ring" });
+      const a = Math.PI / 4;   // ring labels along the northeast diagonal, clear of the N
+      add("text", { x: C + km * k * Math.cos(a) + 3, y: C - km * k * Math.sin(a) - 3, class: "ch-label" }, `${km} km`);
+    }
+    let d = "";
+    r.sectors_km.forEach((km, i) => {
+      if (!km) return;
+      const a0 = (i * 22.5 - 11.25 - 90) * Math.PI / 180, a1 = (i * 22.5 + 11.25 - 90) * Math.PI / 180, rr = km * k;
+      d += `M${C},${C}L${(C + rr * Math.cos(a0)).toFixed(1)},${(C + rr * Math.sin(a0)).toFixed(1)}` +
+           `A${rr.toFixed(1)},${rr.toFixed(1)} 0 0 1 ${(C + rr * Math.cos(a1)).toFixed(1)},${(C + rr * Math.sin(a1)).toFixed(1)}Z`;
+    });
+    if (d) add("path", { d, class: "rose-wedge" });
+    add("circle", { cx: C, cy: C, r: Math.max(4, r.radius_km * k), class: "rose-hood" });
+    add("text", { x: C, y: 14, "text-anchor": "middle", class: "ch-label" }, "N");
+    el.replaceChildren(svg);
+  }
+
+  function checks(d) {
+    const out = [];
+    const today = d.days.length ? d.days[d.days.length - 1] : null;
+    if (d.state === "not_connected") {
+      out.push("The server has not heard from this station yet. Once AIS-catcher is set up with the station's line, "
+               + "it shows here within a minute.");
+    } else if (d.state !== "online") {
+      out.push(`Last heard ${ago(d.last_heard)}. Check that the Pi has power and is online, then that AIS-catcher is running.`);
+      out.push("A station counts as online once it has sent a good message in the last 10 minutes.");
+    } else if (today && today.uptime !== null && today.uptime < 90) {
+      out.push(`Online now, but today's uptime is ${today.uptime}%. Gaps usually mean the Pi lost power or its network for a while.`);
+    } else {
+      out.push(`Nothing to check: heard ${ago(d.last_heard)}.`);
+    }
+    if (d.state === "online" && d.ships_last_hour === 0)
+      out.push("No ships in the last hour. That can be a quiet harbor; if it lasts, check the antenna and its cable.");
+    $("st-check").innerHTML = out.map((t) => `<li>${esc(t)}</li>`).join("");
+  }
+
+  async function load() {
+    let d;
+    try {
+      const r = await fetch(api, { cache: "no-store" });
+      if (r.status === 404) {
+        $("st-name").textContent = "No such station";
+        $("st-state").innerHTML = '<span class="state-dot" aria-hidden="true"></span><span>Not on the stream</span>';
+        $("st-check").innerHTML = '<li>This address names no station on the stream. <a href="/#coverage">See every station</a>.</li>';
+        $("st").setAttribute("aria-busy", "false");
+        return;
+      }
+      if (!r.ok) throw new Error(r.status);
+      d = await r.json();
+    } catch (e) {
+      $("st-check").innerHTML = '<li>The server could not be read just now. <a href="/status">Server status</a></li>';
+      return;
+    }
+    const tz = d.tz;
+    const hourFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", timeZone: tz });
+    const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    const sinceFmt = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: tz });
+    const zoneName = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" })
+      .formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value || tz;
+
+    document.title = `${d.name} · AISWire`;
+    $("st-name").textContent = d.name;
+    $("st-area").textContent = d.area || "";
+    const st = $("st-state");
+    st.className = `state ${d.state}`;
+    st.querySelector("span:last-child").textContent = STATE[d.state] || d.state;
+    $("st-heard").textContent = [d.last_heard ? `last heard ${ago(d.last_heard)}` : "",
+      d.on_stream_since ? `on the stream since ${sinceFmt.format(new Date(d.on_stream_since))}` : ""].filter(Boolean).join(" · ");
+
+    const figs = { uptime_30d: d.uptime_30d === null ? "–" : `${d.uptime_30d}%`, hours_on_watch: fmt(d.hours_on_watch),
+                   streak_days: fmt(d.streak_days), ships_last_hour: fmt(d.ships_last_hour),
+                   only_here_last_hour: fmt(d.only_here_last_hour) };
+    for (const dd of $("st-figs").querySelectorAll("dd")) dd.textContent = figs[dd.dataset.k];
+    checks(d);
+
+    $("st-24-note").textContent = `Messages and ships per hour, in the station's time (${zoneName}). The last bar is the hour under way.`;
+    if (d.last_24h.length) {
+      const lab = d.last_24h.map((h, i) => (i % 6 === 0 ? hourFmt.format(new Date(h.hour)) : ""));
+      bars($("ch-msgs"), d.last_24h.map((h) => h.messages), lab, { label: "Messages per hour, last 24 hours", lastIsNow: true });
+      bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { label: "Ships per hour, last 24 hours", lastIsNow: true });
+    } else { empty($("ch-msgs"), "Nothing heard yet."); empty($("ch-ships"), "Nothing heard yet."); }
+
+    if (d.days.length) {
+      const every = Math.ceil(d.days.length / 6);
+      const lab = d.days.map((x, i) => (i % every === 0 ? dayFmt.format(new Date(x.day + "T00:00:00Z")) : ""));
+      bars($("ch-uptime"), d.days.map((x) => x.uptime), lab, { label: "Uptime by day", max: 100, unit: "%", rule: 90, ruleLabel: "90%", lastIsNow: true });
+      bars($("ch-days"), d.days.map((x) => x.ships), lab, { label: "Ships by day", lastIsNow: true });
+    } else { empty($("ch-uptime"), "No full day yet."); empty($("ch-days"), "No full day yet."); }
+
+    if (d.busiest_hours.some((v) => v > 0)) {
+      const lab = d.busiest_hours.map((_, h) => (h % 3 === 0 ? (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`) : ""));
+      bars($("ch-busy"), d.busiest_hours, lab, { label: "Messages by hour of the day", w: 1040, h: 160 });
+    } else empty($("ch-busy"), "Not enough yet.");
+
+    const r = d.range;
+    if (r && r.placed > 0) {
+      await rose($("st-rose"), r);
+      $("st-range-facts").innerHTML =
+        `<div><dt>Typical</dt><dd>${r.typical_km} km</dd></div>` +
+        `<div><dt>9 in 10 within</dt><dd>${r.p90_km} km</dd></div>` +
+        `<div><dt>Farthest</dt><dd>${r.farthest_km} km <span class="quiet">toward the ${esc(r.farthest_toward)}</span></dd></div>` +
+        `<div><dt>Positions placed</dt><dd>${fmt(r.placed)}</dd></div>`;
+    } else {
+      empty($("st-rose"), r ? "No ship has been placed yet. Range fills in as ships report positions."
+                            : "Range shows once the operator has set the station's point. The point itself is never published.");
+      $("st-range-note").hidden = !r;
+    }
+    $("st").setAttribute("aria-busy", "false");
+  }
+  load();
+  setInterval(load, 60000);
+})();
+</script>
+</body>
+</html>

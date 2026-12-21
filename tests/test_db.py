@@ -92,6 +92,31 @@ class Contract:
         self.assertEqual((p.name, p.area, p.minutes_7d, p.messages_24h, p.last_post_at),
                          ("Station One", "Charleston Harbor", 2, 6, t2))
 
+    async def test_station_page_counts(self):
+        sid = await self.db.station_add("Page Station", "Harbor", token_hash("st_page" + secrets.token_hex(4)))
+        self.assertTrue(await self.db.station_point(sid, 32.7765, -79.9311))
+        await self.db.station_set(sid, stream_on=True)
+        row = next(r for r in await self.db.stations() if r.id == sid)
+        self.assertEqual((row.lat, row.lon, row.tz), (32.7765, -79.9311, "America/New_York"))
+        h = hour_now()
+        m = h.replace(minute=5)
+        await self.db.station_minutes_add([(sid, m, 7), (sid, m + timedelta(minutes=1), 3)], {sid: m})
+        today = datetime.now(timezone.utc).date()
+        await self.db.station_counts_add([(sid, h, 4, 2, [0.0] * 15 + [9.5], [3.25, 9.5])], [(sid, today, 6)])
+        await self.db.station_counts_add([(sid, h, 2, 1, [0.0] * 16, [1.0])], [(sid, today, 3)])   # after a restart
+        page = await self.db.station_page("Page Station")
+        self.assertEqual((page.lat, page.minutes_all), (32.7765, 2))
+        self.assertEqual(page.first_minute, m)
+        self.assertEqual(page.hourly, [(h, 2, 10)])
+        [(hour, ships, placed, sectors, dists)] = page.ship_hours
+        self.assertEqual((hour, ships, placed, sectors[15], dists), (h, 4, 2, 9.5, [3.25, 9.5]),
+                         "a smaller count never replaces a larger one")
+        self.assertEqual(page.ship_days, [(today, 6)])
+        self.assertTrue(await self.db.station_point(sid, None, None))
+        self.assertIsNone((await self.db.station_page("Page Station")).lat)
+        await self.db.station_set(sid, stream_on=False)
+        self.assertIsNone(await self.db.station_page("Page Station"), "a station with its stream off has no page")
+
     async def test_waitlist(self):
         self.assertTrue(await self.waitlist_insert("first@example.org", "Charleston", "personal", True, "Ana"))
         self.assertTrue(await self.waitlist_insert("second@example.org", "Savannah", "commercial", False))

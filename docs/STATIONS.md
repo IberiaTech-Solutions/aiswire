@@ -75,6 +75,7 @@ name is already public, in every message's `MetaData.Station`. Read from the dat
 | Field | Meaning |
 |---|---|
 | `name`, `area` | As entered on `/admin` |
+| `slug` | The station page's address: aiswire.com/stations/`slug` |
 | `state` | `online` (posted in the last 10 minutes), `offline` (up to 24 hours), `offline_days` (up to 7 days), `dead` (longer), `not_connected` (never posted) |
 | `last_heard` | Its last post (UTC), or null |
 | `uptime_7d` | Percent of minutes with a good sentence over the last 7 days (or since it was added, if newer) |
@@ -84,6 +85,29 @@ name is already public, in every message's `MetaData.Station`. Read from the dat
 
 Beside them, `hosts_offered`: how many waitlist answers said they could host a station (a count, nothing else).
 No location beyond the area a host agreed to, and never a host's name or contact.
+
+## Each station's page
+
+`GET /stations/<slug>.json`, shown at aiswire.com/stations/`<slug>` (Charleston 1 is `charleston-1`), is one station's
+record, for developers deciding whether it covers what they need and for its host to see it is on watch. Read from
+the database at most once a minute; only stations that are on with their stream on have one. Every figure is counted
+by the server (`aiswire/station_page.py`); none is typed in.
+
+- **From `station_minutes`:** `uptime_30d` (minutes with a good sentence over the last 30 days, or since its first),
+  `hours_on_watch` (all such minutes, in hours), `streak_days` (days in a row at 90% or more, today not breaking it),
+  `days` (each local day's uptime and messages), `busiest_hours` (messages by local hour of day over 30 days) and
+  `last_24h` (messages per UTC hour).
+- **Ships, counted as they are heard:** the server keeps, per station, the ships of each UTC hour and of each local
+  day (`station_hours`, `station_days`), written once a minute with the station minutes. A restart loses the counts of
+  the hour and the day under way, and the stored count then keeps the larger of the two. Government and Navy vessels
+  are never counted, as on the list.
+- **Range:** only once the operator has set the station's point on `/admin`. The point never leaves the server: the
+  page gets `range.centre`, the middle of the 2 km grid cell the point lies in (the station is within about 1.4 km of
+  it), a 2 km radius, the farthest ship heard in each of 16 directions over 30 days (`sectors_km`), the median and
+  90th-percentile distance, and how many positions were placed. A position more than 150 km from the station is taken
+  as a bad report and left out.
+- **What to check:** the page reads the state and today's uptime and says what a host should look at (power, network,
+  AIS-catcher, the antenna). There is no host sign-in yet: the page is public, like the list.
 
 ## The host standard
 

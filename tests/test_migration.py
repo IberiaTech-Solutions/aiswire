@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The schema's grants (supabase/migrations): the public (anon) role may only insert into the waitlist, authenticated
-may do nothing, and aiswire_server may touch only the five tables and delete nothing. Checked in the SQL itself, and
+may do nothing, and aiswire_server may touch only the seven tables and delete nothing. Checked in the SQL itself, and
 against a real Postgres with Supabase's default grants in place when one is reachable (tests/pg.py)."""
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ import unittest
 
 from tests import pg
 
-TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist"}
+TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist",
+          "public.station_hours", "public.station_days"}
 ANON_COLUMNS = {"email", "port", "plan", "can_host", "name"}
 
 
@@ -68,9 +69,12 @@ class StaticGrants(unittest.TestCase):
         self.assertEqual(created, TABLES)
         for t in TABLES:
             self.assertIn(f"alter table {t} enable row level security", statements())
-        revokes = [s for s in statements() if s.startswith("revoke all on")]
-        self.assertTrue(any("from public, anon, authenticated" in s and all(t in s for t in TABLES) for s in revokes),
-                        "Supabase's default grants taken back from every table")
+        revoked = set()
+        for s in statements():
+            m = re.fullmatch(r"revoke all on (.+) from public, anon, authenticated", s)
+            if m:
+                revoked |= {t.strip() for t in m.group(1).split(",")}
+        self.assertEqual(revoked & TABLES, TABLES, "Supabase's default grants taken back from every table")
 
 
 @unittest.skipUnless(pg.admin_url(), "no Postgres reachable: the static checks ran alone")
@@ -94,7 +98,8 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
                          "no table-wide privilege for anon, authenticated or PUBLIC")
         self.assertEqual({(t, p) for g, t, p in table_level if g == "aiswire_server"},
                          {("stations", "SELECT"), ("station_minutes", "SELECT"), ("stream_keys", "SELECT"),
-                          ("key_usage", "SELECT"), ("waitlist", "SELECT")})
+                          ("key_usage", "SELECT"), ("waitlist", "SELECT"), ("station_hours", "SELECT"),
+                          ("station_days", "SELECT")})
         cols = await self.con.fetch(
             "select grantee, table_name, column_name, privilege_type from information_schema.column_privileges "
             "where table_schema = 'public' and grantee in ('anon', 'authenticated', 'aiswire_server') "
@@ -106,7 +111,10 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
                   if r["grantee"] == "aiswire_server"}
         self.assertIn(("stream_keys", "revoked_at", "UPDATE"), server)
         self.assertNotIn(("stream_keys", "key_hash", "UPDATE"), server, "a key's hash never changes")
-        self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage"})
+        self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage",
+                                                     "station_hours", "station_days"})
+        self.assertIn(("stations", "lat", "UPDATE"), server)
+        self.assertNotIn(("stations", "token_hash", "UPDATE"), server, "a token's hash never changes")
         for role in ("anon", "authenticated", "aiswire_server"):
             for table in TABLES:
                 for priv in ("DELETE", "TRUNCATE"):

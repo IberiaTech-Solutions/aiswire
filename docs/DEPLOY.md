@@ -36,7 +36,7 @@ against an in-process stand-in otherwise. The run says which.
    supabase db push                               # applies supabase/migrations
    ```
 
-   The migration creates the five tables (stations, station_minutes, stream_keys, key_usage, waitlist), row level
+   The migrations create the seven tables (stations, station_minutes, stream_keys, key_usage, waitlist, station_hours, station_days), row level
    security on each, and the server's role `aiswire_server`, created without the right to log in.
 3. Give `aiswire_server` its password and the right to log in, **by hand**, so the password is never in a file, a
    migration or the SQL editor's history. Generate a password of letters and digits (no URL escaping needed), for
@@ -54,7 +54,7 @@ against an in-process stand-in otherwise. The run says which.
    ```
 
    `\password` sends the password already hashed; it never appears in a log. `aiswire_server` can read and write only
-   what the server needs on the five tables, and delete nothing ([KEYS.md](KEYS.md)).
+   what the server needs on the seven tables, and delete nothing ([KEYS.md](KEYS.md)).
 4. The server's connection string, `STREAM_DATABASE_URL`, is one of these (hosts from the project's Connect page):
 
    ```
@@ -153,4 +153,4 @@ key revoked on `/admin` closes its connections at once.
 
 ## Backups
 
-A nightly encrypted dump of the five tables, on the operator's Mac: [BACKUPS.md](BACKUPS.md).
+A nightly encrypted dump of the seven tables, on the operator's Mac: [BACKUPS.md](BACKUPS.md).

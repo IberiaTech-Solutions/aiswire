@@ -240,6 +240,23 @@ that names the network ("via Open Waters") on every message we pass on.
 - **The demo key.** One public demo key, listed in the README's testing section. It carries the same suppression as
   every key, under tight limits, and it can be revoked on the admin page.
 
+## Next, from DockTalk and AIS Commons (Dec 20, 2026)
+
+Looked at docktalk.app (a VHF network with public station pages) and aiscommons.org (a feeder network) for ideas.
+Built the same night: each station's page (aiswire.com/stations/<slug>, docs/STATIONS.md), with what to check, uptime,
+hours on watch, a streak and range, and a 404 page. Planned (Luis, Dec 20, 2026: all four, free to build):
+
+1. **A sample message per type** on aiswire.com: one real, decoded example of each of the five types, so a developer
+   sees the JSON before asking for a key, each labelled a sample, as the one on the page is today.
+2. **The terms in short:** a plain-language box at the top of `/privacy` and of the terms once counsel has them.
+3. **Hiding a vessel by MMSI:** an owner can ask for their vessel to be left out; by email like a removal request,
+   added to `EXCLUDED_MMSIS` with its reason in docs/SUPPRESSION.md (never the owner's name).
+4. **Call names for hosts:** a host may pick the public name of their station instead of a place or their own name;
+   `/admin` already sets the name, so this is a line in the host terms and the host form.
+
+Not now: a leaderboard (only once there are several stations); hardware for hosts at prime spots (costs money: Luis's
+call); DockTalk's Charleston station in Mount Pleasant as a possible host (nobody is contacted without Luis's word).
+
 ## The dates
 
 - **Dec 20, 2026, early access:** Charleston only, from our own station only. Free keys go by hand to people we

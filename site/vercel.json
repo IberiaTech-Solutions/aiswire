@@ -9,6 +9,14 @@
     {
       "source": "/stations.json",
       "destination": "https://stream.aiswire.com/stations.json"
+    },
+    {
+      "source": "/stations/:slug.json",
+      "destination": "https://stream.aiswire.com/stations/:slug.json"
+    },
+    {
+      "source": "/stations/:slug",
+      "destination": "/station"
     }
   ],
   "headers": [

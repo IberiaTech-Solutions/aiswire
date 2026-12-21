@@ -1,7 +1,7 @@
 # Backups
 
 AISWire's database lives in its own Supabase project. Once a night, a Mac belonging to the operator takes a
-data-only dump of its five tables, encrypts it, and keeps it outside Supabase.
+data-only dump of its seven tables, encrypts it, and keeps it outside Supabase.
 
 | | |
 |---|---|

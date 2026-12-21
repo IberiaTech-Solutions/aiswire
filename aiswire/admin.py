@@ -249,6 +249,7 @@ class Admin:
             web.get("/admin/keys/{id}/revoke", self.revoke_page), web.post("/admin/keys/{id}/revoke", self.revoke),
             web.get("/admin/stations", self.stations_page), web.post("/admin/stations", self.station_add),
             web.post("/admin/stations/{id}", self.station_set),
+            web.post("/admin/stations/{id}/point", self.station_point),
             web.get("/admin/waitlist", self.waitlist_page),
         ]
 
@@ -526,11 +527,16 @@ class Admin:
                              'the stream use</label> '))
             active = (switch(s, "active", False, "Turn the station off") if s.active else
                       switch(s, "active", True, "Turn the station on"))
+            point = (f'<form method="post" action="/admin/stations/{esc(s.id)}/point"><input type="hidden" '
+                     f'name="csrf" value="{csrf}"><input type="text" name="lat" inputmode="decimal" size="9" '
+                     f'placeholder="32.7765" aria-label="Latitude" value="{"" if s.lat is None else s.lat}">'
+                     f'<input type="text" name="lon" inputmode="decimal" size="9" placeholder="-79.9311" '
+                     f'aria-label="Longitude" value="{"" if s.lon is None else s.lon}"><button>Set</button></form>')
             rows.append(f'<tr class="{"" if s.active else "off"}"><td>{esc(s.name)}</td><td>{esc(s.area)}</td>'
                         f'<td>{"on" if s.active else "off"}<br>{active}</td>'
                         f'<td>{"on" if s.stream_on else "off"}<br>{stream}</td><td>{when(s.last_post_at)}</td>'
                         f'<td>{s.minutes_24h} of 1440 minutes, {s.messages_24h} messages</td>'
-                        f'<td>{when(s.created_at)}</td></tr>')
+                        f'<td>{when(s.created_at)}</td><td>{point}</td></tr>')
         body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
                 f'<form method="post" action="/admin/stations"><fieldset><legend>Add a station</legend>'
                 f'<input type="hidden" name="csrf" value="{csrf}">'
@@ -541,7 +547,9 @@ class Admin:
                 f'is shown once, on the next page, with its AIS-catcher line. A new station starts with the stream '
                 f'off.</p></fieldset></form>'
                 f'<table><tr><th>Name</th><th>Area</th><th>Station</th><th>Stream</th><th>Last post</th>'
-                f'<th>Heard, last 24 h</th><th>Added</th></tr>{"".join(rows)}</table>')
+                f'<th>Heard, last 24 h</th><th>Added</th><th>Point (private)</th></tr>{"".join(rows)}</table>'
+                f'<p class="note">A station\'s point gives its page its range. It never leaves the server: the page '
+                f'shows a neighborhood about 2 km across and distances. Leave both boxes empty to clear it.</p>')
         return self._page("Stations", body, nonce, status)
 
     async def station_add(self, request: web.Request) -> web.Response:
@@ -580,6 +588,24 @@ class Admin:
         if not await self.db.station_set(station_id, active=active, stream_on=stream_on):
             raise web.HTTPNotFound(text="No such station.", headers=SECURITY_HEADERS)
         self.log("station_changed", station=station_id, active=active, stream_on=stream_on)
+        await self.hooks.stations_changed()
+        return redirect("/admin/stations")
+
+    async def station_point(self, request: web.Request) -> web.Response:
+        nonce, form = await self._guard(request, post=True)
+        station_id = self._uuid(request)
+        lat_s, lon_s = str(form.get("lat", "")).strip(), str(form.get("lon", "")).strip()
+        lat = lon = None
+        if lat_s or lon_s:
+            try:
+                lat, lon = float(lat_s), float(lon_s)
+            except ValueError:
+                return await self._stations(nonce, "Point: a latitude and a longitude in decimal degrees.", 400)
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
+                return await self._stations(nonce, "Point: latitude -90 to 90, longitude -180 to 180.", 400)
+        if not await self.db.station_point(station_id, lat, lon):
+            raise web.HTTPNotFound(text="No such station.", headers=SECURITY_HEADERS)
+        self.log("station_point", station=station_id, point="set" if lat is not None else "cleared")
         await self.hooks.stations_changed()
         return redirect("/admin/stations")
 

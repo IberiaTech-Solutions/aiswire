@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # AISWire: the backup outside Supabase (docs/BACKUPS.md).
 #
-# A logical, data-only dump of AISWire's five tables, encrypted, written outside
+# A logical, data-only dump of AISWire's seven tables, encrypted, written outside
 # Supabase. Runs on the operator's Mac, never on the Fly machine.
 #
 #   scripts/backup_db.sh dump      dump, encrypt, write <dest>/aiswire-<UTC stamp>.sql.gz.gpg
@@ -33,6 +33,8 @@ TABLES=(
   public.key_usage
   public.station_minutes
   public.waitlist
+  public.station_hours
+  public.station_days
 )
 
 PG_BIN="${PG_BIN:-/opt/homebrew/opt/libpq/bin}"

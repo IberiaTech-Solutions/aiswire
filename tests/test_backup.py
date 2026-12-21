@@ -16,9 +16,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
-TABLES = ["public.stations", "public.stream_keys", "public.key_usage", "public.station_minutes", "public.waitlist"]
+TABLES = ["public.stations", "public.stream_keys", "public.key_usage", "public.station_minutes", "public.waitlist",
+          "public.station_hours", "public.station_days"]
 ROWS = {"public.stations": 2, "public.stream_keys": 3, "public.key_usage": 0, "public.station_minutes": 5,
-        "public.waitlist": 1}
+        "public.waitlist": 1, "public.station_hours": 0, "public.station_days": 0}
 
 
 def executable(path: Path, text: str) -> None:

@@ -1,4 +1,4 @@
-# The stream server's image: the aiswire package and its two dependencies, nothing else. The build context is
+# The stream server's image: the aiswire package and its three dependencies, nothing else. The build context is
 # whitelisted by .dockerignore: no tests, no docs, no migrations, no env files.
 FROM python:3.14-slim
 
