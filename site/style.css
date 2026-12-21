@@ -175,7 +175,7 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 
 /* Reading sheets on chart paper. On the home page they alternate with a deeper band, so each section reads as its own
    chapter in both themes (Luis, Dec 21, 2026: "Alternating bands"). */
-.sheet { padding: var(--s9) var(--gutter); }
+.sheet { padding: clamp(56px, 7vw, 88px) var(--gutter); }
 .sheet.tint { background: var(--band); border-block: 1px solid var(--rule); }
 .sheet-inner { max-width: 1180px; margin: 0 auto; }
 .sub { color: var(--quiet); max-width: 40em; margin: 0 0 var(--s7); font-size: 18px; }
@@ -195,7 +195,8 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 
 /* The photograph, edge to edge */
 .band { margin: 0; }
-.band img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: cover; background: var(--paper-2); }
+/* Cropped to the ship and the bridge: the photo's top third was sky. */
+.band img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 6; max-height: 70vh; object-fit: cover; object-position: center 78%; background: var(--paper-2); }
 .band figcaption { padding: var(--s3) var(--gutter); font-size: 13px; color: var(--quiet); }
 
 /* A message, annotated */
@@ -220,7 +221,12 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .map-phone .map-label { font-size: 33px; } .map-phone .map-sea { font-size: 30px; }
 .map-phone .map-name { font-size: 40px; stroke-width: 9px; } .map-phone .map-state { font-size: 33px; stroke-width: 9px; }
 .map-water { fill: var(--night); }
-.map-land { fill: var(--land); stroke: var(--coast); stroke-width: 1; stroke-linejoin: round; }
+.map-land { fill: var(--land); stroke: var(--coast); stroke-width: 1.6; stroke-linejoin: round; }
+/* The coverage map is small: by night its land is a step lighter than the hero's, so the coast reads at a glance. */
+:root[data-theme="dark"] .map-wrap { --land: oklch(0.38 0.035 70); --coast: oklch(0.72 0.04 75); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map-wrap { --land: oklch(0.38 0.035 70); --coast: oklch(0.72 0.04 75); }
+}
 .map-place { fill: var(--chart-land-name); }
 .map-label { fill: var(--chart-land-name); font: 500 15px var(--body); }
 .map-sea { fill: var(--chart-water-name); font: italic 15px var(--body); letter-spacing: .12em; }
@@ -246,6 +252,10 @@ thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform
 .station { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s7); align-items: center; margin-top: var(--s8); }
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
 .photos figure { margin: 0; }
+/* The antenna photo is mostly wall: zoom to the antenna's base and mount. */
+.photos .crop-antenna { overflow: hidden; border-radius: 4px; }
+.photos .crop-antenna img { transform: scale(1.7); transform-origin: 54% 86%; }
+.photos .crop-antenna figcaption { position: relative; background: var(--band); }
 .photos img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 4px; background: var(--paper-2); }
 .photos figcaption { font-size: 13px; color: var(--quiet); margin-top: 6px; }
 .station-copy p { color: var(--quiet); margin: 0 0 var(--s4); }
@@ -256,7 +266,9 @@ thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform
 .compare code { font-size: .88em; }
 
 /* FAQ */
-.faq-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--s8); }
+.faq-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--s8); align-items: start; }
+/* The short column of a two-column section follows the long one down, so neither leaves an empty well. */
+.faq-grid > :first-child, .code-intro, .anatomy .message { position: sticky; top: 88px; }
 .faq details { border-top: 1px solid var(--rule); }
 .faq details:last-child { border-bottom: 1px solid var(--rule); }
 .faq summary { cursor: pointer; list-style: none; padding: var(--s4) var(--s6) var(--s4) 0; font-weight: 600; position: relative; }
@@ -266,7 +278,7 @@ thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform
 .faq p { margin: 0 0 var(--s4); color: var(--quiet); max-width: 40em; }
 
 /* Closing, back on the night chart */
-.closing { background: var(--night); color: var(--on-night); padding: var(--s9) var(--gutter); }
+.closing { background: var(--night); color: var(--on-night); padding: clamp(56px, 7vw, 88px) var(--gutter); }
 .closing h2 { font-size: clamp(36px, 5vw, 64px); font-stretch: 118%; margin-bottom: var(--s3); }
 .closing p { color: var(--on-night-quiet); margin: 0 0 var(--s6); font-size: 19px; }
 
@@ -354,6 +366,7 @@ form .button[disabled] { opacity: .6; cursor: default; }
   .tape pre:nth-child(n+2) { display: none; }
   .replay-note { padding: var(--s3) var(--gutter) var(--s6); }
   #code .sheet-inner, .anatomy, .cov, .station, .faq-grid { grid-template-columns: 1fr; gap: var(--s5); }
+  .faq-grid > :first-child, .code-intro, .anatomy .message { position: static; }
   .notes div { grid-template-columns: 1fr; gap: var(--s1); }
   .sheet { padding: var(--s8) var(--gutter); }
   .band { margin-bottom: var(--s8); }
@@ -383,6 +396,8 @@ form .button[disabled] { opacity: .6; cursor: default; }
 @media (max-width: 370px) {
   .hide-xs { display: none; }
   nav { gap: var(--s3); }
+  h1 { font-size: 34px; }          /* "websocket." fits a 320px screen */
+  .diff { font-size: 11px; }
 }
 
 /* The hero's live line: real numbers from the public station list, shown only while a station is online */

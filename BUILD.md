@@ -697,6 +697,34 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 - Secondary text and links are past WCAG AAA's 7:1 with room for glare: grey text 9.2:1 on light (was 7.5) and
   10.3:1 on dark (was 7.8), the header and code grey 11.6:1 (was 8.9), light-theme links 7.4:1 (was 6.3).
 
+**The Dec 23 trust list (Luis, Dec 21, 2026), checked against the code before any copy changed.**
+- **Plan numbers (1):** no page on this branch, on main or on the live site says "1 connection / 200 a second" or
+  "one region"; every page already says Port 2 and Coast 10, as terms v2 does. The server has no message-rate or
+  region limit: only connections per key, per address and new connections per address per hour.
+- **/status (2):** live, aiswire.com/status is a Vercel rewrite to stream.aiswire.com/status and answers 200 (plain
+  text counts). The 404 came from the local preview, which didn't apply the rewrites; the preview now does.
+- **The client's address in the logs:** the privacy page said a connection's address is "not written to the
+  database or the logs", but the stream server logged it as `peer` on connect, update, disconnect and refusal,
+  and the live Fly logs showed it. The peer field is dropped from every stream log line (a test scans for it).
+  The address stays in memory for the per-address limits. The admin login lines still log the address (the
+  operator's own, and anyone trying passwords). Live until the next deploy.
+- **Station table (3):** when /stations.json can't be read, the table shows the last list this browser read,
+  labelled "the last known state, as of <time>", or says plainly that the state is unknown; the map pin says so
+  too. The list is kept in the visitor's localStorage; the privacy page now says so.
+- **The hero's live line** never hid: `display: flex` overrode `hidden`. Fixed.
+- **Hero (4):** each URL breaks only between host and path, Copy stays beside it; the sample JSON is set narrower
+  and wraps at spaces under 1100px, so it never runs past its card. Checked at 320 to 1920px, both themes.
+- **Terms address (5):** no PO Box appears anywhere in the repo or on the live terms, privacy or key pages, so
+  neither address was touched. Waiting for Luis.
+- **Plans (6), data strip and footer (7):** a Plans section (Personal, Port, Coast; 30 free days; nobody pays
+  before Feb 1, 2027) and a data-handling strip on the home page; support@aiswire.com and "Run by IberiaTech
+  Solutions LLC" in every footer.
+- **Balance (8):** section padding 56 to 88px (was 96), the short column of the code, message and FAQ sections
+  follows the long one (sticky), the ship photo cropped to 16:6 at the ship, the antenna photo zoomed to the
+  antenna, the dark coverage map's land and coast lighter and heavier.
+- **Phones (9):** at 320px the nav, the headline and the comparison table overflowed; the table now stacks, the
+  GitHub link hides under 370px, and the headline is 34px there. Nothing runs past the screen from 320px up.
+
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
