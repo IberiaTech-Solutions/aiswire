@@ -767,6 +767,24 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
   1920px: nothing runs past the screen (the 404's stream address now wraps).
 
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
+
+> **Warning: pushing main is a publishing act.** Checked Dec 21, 2026:
+> - **Vercel deploys aiswire.com to Production on every push to main.** The project's Git link (production branch
+>   main, root directory `site`) built Production from 17fa844 within a minute of its push. A push of main publishes
+>   the site at once: the prices, terms version 2, /key's plans, the privacy page. A push of any other branch builds a
+>   Preview deployment on a vercel.app address.
+> - **GitHub publishes the code and the history** the moment main is pushed: the repo is public.
+> - **GitHub Actions only tests:** `.github/workflows/ci.yml` runs the tests and gitleaks on every push and deploys
+>   nothing.
+> - **Fly does not deploy on a push.** Releases v1 to v11 were each a `fly deploy` from this Mac; the push of 17fa844
+>   made no release. The stream server changes only with step 2's `fly deploy`.
+> - **Supabase does not apply migrations from the repo**: they go in by hand with the Supabase CLI. Nothing here can
+>   see whether a GitHub integration was ever switched on in the Supabase dashboard; Project Settings, Integrations
+>   says (Luis).
+>
+> So in step 2 the push is the moment the site goes public. The migration goes in first; `fly deploy` follows at
+> once, because the new site links checkout and shows the new /status, which only the new server provides.
+> `main` was merged locally on Dec 21, 2026 (b08b66a, 116 tests on it, gitleaks clean), and is not pushed.
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
    the list was emailed the prices before the page changed. If the texts aren't approved, steps 2 to 4 wait.
