@@ -431,6 +431,9 @@ class StreamServer:
             await self.close(s, ERR_KEY)
 
     async def stations_changed(self) -> None:
+        # A recorded acceptance or switch takes effect at once: the cached pages (range, the public list) are dropped.
+        self._pages.clear()
+        self._public = None
         try:
             await self.intake.reload()
         except Exception as exc:

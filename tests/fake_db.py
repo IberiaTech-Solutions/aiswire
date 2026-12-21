@@ -11,8 +11,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (DuplicateName, KeyListing, KeyRow, NewKey, PublicStation, StationListing, StationRow,
-                        WaitlistRow, utc)
+from aiswire.db import (Acceptance, DuplicateName, KeyListing, KeyRow, NewKey, PublicStation, StationListing,
+                        StationRow, WaitlistRow, utc)
 from aiswire.station_page import StationPageData
 
 
@@ -42,6 +42,24 @@ class _Station:
     lat: float | None = None
     lon: float | None = None
     tz: str = "America/New_York"
+    acceptances: list[Acceptance] = field(default_factory=list)   # append only; the last counts
+
+    @property
+    def streams(self) -> bool:
+        """The schema's STREAMS: switched on and the latest acceptance has the stream use ticked."""
+        return self.stream_on and bool(self.acceptances) and self.acceptances[-1].stream_use
+
+    @property
+    def range_shown(self) -> bool:
+        """The schema's RANGE: the latest acceptance has the range tick."""
+        return bool(self.acceptances) and self.acceptances[-1].range_shown
+
+
+async def accept(db, station_id: str, stream_use: bool = True, by: str = "A test host",
+                 range_shown: bool = False) -> bool:
+    """Record a host's acceptance of the licence for a station, as /admin does (either database)."""
+    return await db.station_accept(station_id, accepted_at=now(), accepted_by=by, email=None, terms_version="2",
+                                   stream_use=stream_use, range_shown=range_shown)
 
 
 RANGES = {"max_connections": (1, 100), "per_ip_connections": (1, 100), "max_session_seconds": (60, 86400),
@@ -98,7 +116,7 @@ class MemoryDatabase:
     async def stations(self) -> list[StationRow]:
         self._call("stations")
         return [StationRow(id=s.id, name=s.name, area=s.area, token_hash=s.token_hash, active=s.active,
-                           stream_on=s.stream_on, lat=s.lat, lon=s.lon, tz=s.tz)
+                           stream_on=s.streams, lat=s.lat, lon=s.lon, tz=s.tz)
                 for s in sorted(self.stations_.values(), key=lambda s: s.created_at)]
 
     async def station_minutes_add(self, rows, last_posts) -> None:
@@ -132,7 +150,7 @@ class MemoryDatabase:
 
     async def station_page(self, name: str):
         self._call("station_page", name)
-        s = next((s for s in self.stations_.values() if s.name == name and s.active and s.stream_on), None)
+        s = next((s for s in self.stations_.values() if s.name == name and s.active and s.streams), None)
         if s is None:
             return None
         t = now()
@@ -148,7 +166,8 @@ class MemoryDatabase:
                        if sid == s.id and h >= t - timedelta(days=31))
         days = sorted((d, n) for (sid, d), n in self.ship_days.items() if sid == s.id)
         return StationPageData(name=s.name, area=s.area, tz=s.tz, created_at=s.created_at,
-                               last_post_at=s.last_post_at, lat=s.lat, lon=s.lon,
+                               last_post_at=s.last_post_at, lat=s.lat if s.range_shown else None,
+                               lon=s.lon if s.range_shown else None,
                                first_minute=good[0] if good else None, minutes_all=len(good),
                                hourly=[(h, c[0], c[1]) for h, c in sorted(hourly.items())],
                                ship_hours=ships, ship_days=days)
@@ -186,7 +205,8 @@ class MemoryDatabase:
                                   per_ip_connections=n.per_ip_connections, max_session_seconds=n.max_session_seconds,
                                   connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
                                   created_at=k.created_at, revoked_at=k.revoked_at, last_seen_at=k.last_seen_at,
-                                  connections_24h=sum(c for c, _ in cells), messages_24h=sum(m for _, m in cells)))
+                                  connections_24h=sum(c for c, _ in cells), messages_24h=sum(m for _, m in cells),
+                                  terms_version=n.terms_version))
         return out
 
     async def station_add(self, name: str, area: str, token_hash: str) -> str:
@@ -220,6 +240,21 @@ class MemoryDatabase:
         s.lat, s.lon = lat, lon
         return True
 
+    async def station_accept(self, station_id: str, *, accepted_at, accepted_by: str, email, terms_version: str,
+                             stream_use: bool, range_shown: bool = False) -> bool:
+        self._call("station_accept", station_id, accepted_at, accepted_by, email, terms_version, stream_use)
+        s = self.stations_.get(station_id)
+        if s is None:
+            return False
+        if not (1 <= len(accepted_by) <= 120 and accepted_by == accepted_by.strip()):
+            raise ValueError("check: accepted_by")
+        if not (1 <= len(terms_version) <= 20):
+            raise ValueError("check: terms_version")
+        s.acceptances.append(Acceptance(accepted_at=utc(accepted_at), accepted_by=accepted_by, email=email,
+                                        terms_version=terms_version, stream_use=stream_use, recorded_at=now(),
+                                        range_shown=range_shown))
+        return True
+
     async def stations_list(self) -> list[StationListing]:
         self._call("stations_list")
         since = now() - timedelta(hours=24)
@@ -228,7 +263,8 @@ class MemoryDatabase:
             cells = [n for (sid, m), n in self.minutes.items() if sid == s.id and m >= since]
             out.append(StationListing(id=s.id, name=s.name, area=s.area, active=s.active, stream_on=s.stream_on,
                                       created_at=s.created_at, last_post_at=s.last_post_at, minutes_24h=len(cells),
-                                      messages_24h=sum(cells), lat=s.lat, lon=s.lon))
+                                      messages_24h=sum(cells), lat=s.lat, lon=s.lon,
+                                      accepted=s.acceptances[-1] if s.acceptances else None))
         return out
 
     async def waitlist(self) -> list[WaitlistRow]:
@@ -240,7 +276,7 @@ class MemoryDatabase:
         t = now()
         out = []
         for s in sorted(self.stations_.values(), key=lambda s: s.created_at):
-            if not (s.active and s.stream_on):
+            if not (s.active and s.streams):
                 continue
             n7 = sum(1 for (sid, m), n in self.minutes.items() if sid == s.id and n > 0 and m >= t - timedelta(days=7))
             m24 = sum(n for (sid, m), n in self.minutes.items() if sid == s.id and m >= t - timedelta(hours=24))

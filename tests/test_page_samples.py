@@ -27,7 +27,7 @@ from aiswire import server as srv
 from aiswire.db import NewKey
 from aiswire.keys import key_hash, new_key
 from tests.encoder import class_a, sentences
-from tests.fake_db import MemoryDatabase
+from tests.fake_db import MemoryDatabase, accept
 from tests.util import free_port
 
 PAGE = Path(__file__).resolve().parent.parent / "site" / "index.html"
@@ -60,6 +60,7 @@ class PageSamples(unittest.IsolatedAsyncioTestCase):
         self.token = "st_test_" + new_key()[3:]
         sid = await self.db.station_add(STATION, "Charleston Harbor", intake_mod.token_hash(self.token))
         await self.db.station_set(sid, stream_on=True)
+        await accept(self.db, sid)
         self.server = srv.StreamServer(self.db)
         port = free_port()
         await self.server.start(port, host="127.0.0.1")

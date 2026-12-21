@@ -64,6 +64,19 @@ class KeyListing:
     last_seen_at: datetime | None
     connections_24h: int
     messages_24h: int
+    terms_version: str | None = None     # the AISWire terms version it was issued under; none before Dec 20, 2026
+
+
+@dataclass(frozen=True)
+class Acceptance:
+    """A station's latest acceptance of the host licence (public.station_acceptances; the latest row counts)."""
+    accepted_at: datetime
+    accepted_by: str
+    email: str | None
+    terms_version: str
+    stream_use: bool
+    recorded_at: datetime
+    range_shown: bool = False   # the range tick: the station page shows how far it hears only when ticked
 
 
 @dataclass(frozen=True)
@@ -79,6 +92,11 @@ class StationListing:
     messages_24h: int
     lat: float | None = None
     lon: float | None = None
+    accepted: Acceptance | None = None   # the latest acceptance; the stream flows only when it has the stream use
+
+    @property
+    def streaming(self) -> bool:
+        return self.active and self.stream_on and self.accepted is not None and self.accepted.stream_use
 
 
 @dataclass(frozen=True)
@@ -114,6 +132,7 @@ class NewKey:
     demo: bool
     name: str | None = None      # the key holder's name; none for the demo key
     port: str | None = None      # the port or area the key is for
+    terms_version: str | None = None   # the AISWire terms version shown at issue (aiswire/terms.py)
 
 
 class Database(Protocol):
@@ -137,6 +156,8 @@ class Database(Protocol):
     async def station_add(self, name: str, area: str, token_hash: str) -> str: ...
     async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool: ...
     async def station_point(self, station_id: str, lat: float | None, lon: float | None) -> bool: ...
+    async def station_accept(self, station_id: str, *, accepted_at: datetime, accepted_by: str, email: str | None,
+                             terms_version: str, stream_use: bool, range_shown: bool = False) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
     async def waitlist(self) -> list[WaitlistRow]: ...
     # The public list.
@@ -180,6 +201,17 @@ def check_database_url(url: str) -> tuple[str, object]:
         return rest, mode
     raise ValueError("STREAM_DATABASE_URL: sslmode must be require, verify-ca or verify-full")
 
+
+# A station's messages go to the stream only when its stream is switched on AND its latest recorded acceptance of the
+# host licence has the stream use ticked (supabase/migrations/20261221030000_terms.sql). Every read that decides what
+# streams, or what is public, uses this one expression.
+STREAMS = ("(s.stream_on and coalesce((select a.stream_use from public.station_acceptances a where a.station_id = s.id "
+           "order by a.recorded_at desc, a.id desc limit 1), false))")
+
+# The range tick (the host licence, "What is shown publicly"): the latest acceptance has it, or no range is shown,
+# even with the station's point set. The page is handed no point without it.
+RANGE = ("coalesce((select a.range_shown from public.station_acceptances a where a.station_id = s.id "
+         "order by a.recorded_at desc, a.id desc limit 1), false)")
 
 _KEY_COLS = "id, max_connections, per_ip_connections, max_session_seconds, connects_per_ip_per_hour, demo"
 
@@ -237,7 +269,8 @@ class PgDatabase:
     # -- stations ------------------------------------------------------------------------------------------------------
     async def stations(self) -> list[StationRow]:
         rows = await self._p().fetch(
-            "select id, name, area, token_hash, active, stream_on, lat, lon, tz from public.stations order by created_at")
+            f"select s.id, s.name, s.area, s.token_hash, s.active, {STREAMS} as stream_on, s.lat, s.lon, s.tz "
+            "from public.stations s order by s.created_at")
         return [StationRow(id=str(r["id"]), name=r["name"], area=r["area"], token_hash=r["token_hash"],
                            active=r["active"], stream_on=r["stream_on"], lat=r["lat"], lon=r["lon"], tz=r["tz"])
                 for r in rows]
@@ -278,8 +311,9 @@ class PgDatabase:
         import json
         p = self._p()
         st = await p.fetchrow(
-            "select id, name, area, tz, created_at, last_post_at, lat, lon from public.stations "
-            "where name = $1 and active and stream_on", name)
+            f"select s.id, s.name, s.area, s.tz, s.created_at, s.last_post_at, case when {RANGE} then s.lat end as lat, "
+            f"case when {RANGE} then s.lon end as lon from public.stations s "
+            f"where s.name = $1 and s.active and {STREAMS}", name)
         if st is None:
             return None
         totals = await p.fetchrow(
@@ -311,10 +345,11 @@ class PgDatabase:
     async def key_issue(self, new: NewKey) -> str:
         r = await self._p().fetchval(
             "insert into public.stream_keys (key_hash, label, email, name, port, max_connections, per_ip_connections, "
-            "max_session_seconds, connects_per_ip_per_hour, demo) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) "
+            "max_session_seconds, connects_per_ip_per_hour, demo, terms_version, terms_accepted_at) "
+            "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $11::text is null then null else now() end) "
             "returning id",
             new.key_hash, new.label, new.email, new.name, new.port, new.max_connections, new.per_ip_connections,
-            new.max_session_seconds, new.connects_per_ip_per_hour, new.demo)
+            new.max_session_seconds, new.connects_per_ip_per_hour, new.demo, new.terms_version)
         return str(r)
 
     async def key_revoke(self, key_id: str) -> bool:
@@ -325,7 +360,7 @@ class PgDatabase:
     async def keys_list(self) -> list[KeyListing]:
         rows = await self._p().fetch(
             "select k.id, k.label, k.email, k.name, k.port, k.max_connections, k.per_ip_connections, k.max_session_seconds, "
-            "k.connects_per_ip_per_hour, k.demo, k.created_at, k.revoked_at, k.last_seen_at, "
+            "k.connects_per_ip_per_hour, k.demo, k.created_at, k.revoked_at, k.last_seen_at, k.terms_version, "
             "coalesce(sum(u.connections), 0)::bigint as c24, coalesce(sum(u.messages), 0)::bigint as m24 "
             "from public.stream_keys k left join public.key_usage u "
             "on u.key_id = k.id and u.hour >= date_trunc('hour', now()) - interval '23 hours' "
@@ -335,7 +370,8 @@ class PgDatabase:
                            per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
                            connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"],
                            created_at=r["created_at"], revoked_at=r["revoked_at"], last_seen_at=r["last_seen_at"],
-                           connections_24h=int(r["c24"]), messages_24h=int(r["m24"])) for r in rows]
+                           connections_24h=int(r["c24"]), messages_24h=int(r["m24"]),
+                           terms_version=r["terms_version"]) for r in rows]
 
     async def station_add(self, name: str, area: str, token_hash: str) -> str:
         import asyncpg
@@ -360,16 +396,38 @@ class PgDatabase:
             "update public.stations set lat = $2, lon = $3 where id = $1", station_id, lat, lon)
         return status.endswith(" 1")
 
+    async def station_accept(self, station_id: str, *, accepted_at: datetime, accepted_by: str, email: str | None,
+                             terms_version: str, stream_use: bool, range_shown: bool = False) -> bool:
+        import asyncpg
+        try:
+            await self._p().execute(
+                "insert into public.station_acceptances (station_id, accepted_at, accepted_by, email, terms_version, "
+                "stream_use, range_shown) values ($1, $2, $3, $4, $5, $6, $7)",
+                station_id, utc(accepted_at), accepted_by, email, terms_version, stream_use, range_shown)
+        except asyncpg.ForeignKeyViolationError:
+            return False
+        return True
+
     async def stations_list(self) -> list[StationListing]:
         rows = await self._p().fetch(
             "select s.id, s.name, s.area, s.active, s.stream_on, s.created_at, s.last_post_at, s.lat, s.lon, "
-            "count(m.minute)::bigint as n24, coalesce(sum(m.messages), 0)::bigint as m24 "
+            "count(m.minute)::bigint as n24, coalesce(sum(m.messages), 0)::bigint as m24, "
+            "a.accepted_at, a.accepted_by, a.email as a_email, a.terms_version, a.stream_use, a.recorded_at, "
+            "a.range_shown "
             "from public.stations s left join public.station_minutes m "
             "on m.station_id = s.id and m.minute >= now() - interval '24 hours' "
-            "group by s.id order by s.created_at")
+            "left join lateral (select * from public.station_acceptances x where x.station_id = s.id "
+            "order by x.recorded_at desc, x.id desc limit 1) a on true "
+            "group by s.id, a.accepted_at, a.accepted_by, a.email, a.terms_version, a.stream_use, a.recorded_at, "
+            "a.range_shown "
+            "order by s.created_at")
         return [StationListing(id=str(r["id"]), name=r["name"], area=r["area"], active=r["active"],
                                stream_on=r["stream_on"], created_at=r["created_at"], last_post_at=r["last_post_at"],
-                               minutes_24h=int(r["n24"]), messages_24h=int(r["m24"]), lat=r["lat"], lon=r["lon"])
+                               minutes_24h=int(r["n24"]), messages_24h=int(r["m24"]), lat=r["lat"], lon=r["lon"],
+                               accepted=None if r["recorded_at"] is None else Acceptance(
+                                   accepted_at=r["accepted_at"], accepted_by=r["accepted_by"], email=r["a_email"],
+                                   terms_version=r["terms_version"], stream_use=r["stream_use"],
+                                   recorded_at=r["recorded_at"], range_shown=r["range_shown"]))
                 for r in rows]
 
     async def waitlist(self) -> list[WaitlistRow]:
@@ -385,7 +443,7 @@ class PgDatabase:
             "coalesce(sum(m.messages) filter (where m.minute >= now() - interval '24 hours'), 0)::bigint as m24 "
             "from public.stations s left join public.station_minutes m "
             "on m.station_id = s.id and m.minute >= now() - interval '7 days' "
-            "where s.active and s.stream_on group by s.id order by s.created_at")
+            f"where s.active and {STREAMS} group by s.id order by s.created_at")
         return [PublicStation(name=r["name"], area=r["area"], created_at=r["created_at"],
                               last_post_at=r["last_post_at"], minutes_7d=int(r["n7"]), messages_24h=int(r["m24"]))
                 for r in rows]

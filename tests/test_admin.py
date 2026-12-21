@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import hashlib
 import io
+import html
 import json
 import os
 import re
@@ -244,6 +245,12 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
                           n.connects_per_ip_per_hour),
                          (True, adm.DEMO_LIMITS["max_connections"], adm.DEMO_LIMITS["per_ip_connections"], 300,
                           adm.DEMO_LIMITS["connects_per_ip_per_hour"]), "blank limits take the demo's; given ones stay")
+        from aiswire.terms import INTERIM_NOTICE, TERMS_VERSION
+        self.assertEqual(n.terms_version, TERMS_VERSION, "the key's record stores the terms version shown at issue")
+        self.assertIn(html.escape(INTERIM_NOTICE, quote=True), page, "the notice to send, shown at issue")
+        self.assertIn("aiswire.com/terms", INTERIM_NOTICE)
+        _, listing, _ = await b.get("/admin/keys")
+        self.assertIn(f"version {TERMS_VERSION}", listing)
 
     async def test_stations_and_waitlist(self):
         b = self.browser()
@@ -268,12 +275,34 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         status, _, _ = await b.post("/admin/stations", {"csrf": csrf, "name": "Charleston One"})
         self.assertEqual(status, 400, "names are unique")
         status, _, _ = await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "stream_on": "on"})
-        self.assertEqual(status, 400, "stream on only once the host has agreed")
+        self.assertEqual(status, 400, "stream on only once an acceptance with the stream use is recorded")
         self.assertFalse(st.stream_on)
-        status, _, _ = await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "stream_on": "on", "agreed": "yes"})
+        accepted = {"csrf": csrf, "station": st.id, "accepted_by": "A Host", "email": "Host@Example.org",
+                    "accepted_at": "2026-12-20T21:15", "terms_version": "2", "stream_use": "no",
+                    "range_shown": "no"}
+        for bad in ({"station": "nope"}, {"accepted_by": ""}, {"email": "not-an-address"}, {"terms_version": ""},
+                    {"stream_use": ""}, {"range_shown": ""}, {"accepted_at": "yesterday"}, {"accepted_at": "2099-01-01T00:00"}):
+            status, _, _ = await b.post("/admin/acceptances", {**accepted, **bad})
+            self.assertEqual(status, 400, bad)
+        self.assertEqual(st.acceptances, [])
+        status, _, _ = await b.post("/admin/acceptances", accepted)
+        self.assertEqual(status, 303)
+        self.assertEqual((st.acceptances[-1].stream_use, st.acceptances[-1].email,
+                          st.acceptances[-1].accepted_at.timestamp()), (False, "host@example.org", 1797819300.0),
+                         "read as Eastern time")
+        self.assertFalse(st.acceptances[-1].range_shown, "the range tick is recorded on its own")
+        status, _, _ = await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "stream_on": "on"})
+        self.assertEqual(status, 400, "an acceptance without the stream use is not enough")
+        await b.post("/admin/acceptances", {**accepted, "stream_use": "yes"})
+        status, _, _ = await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "stream_on": "on"})
         self.assertEqual(status, 303)
         self.assertTrue(st.stream_on)
         self.assertTrue(self.server.intake.by_hash[st.token_hash].stream_on, "the intake follows at once")
+        await b.post("/admin/acceptances", {**accepted, "stream_use": "no"})
+        self.assertFalse(self.server.intake.by_hash[st.token_hash].stream_on,
+                         "a switch off, recorded, stops the stream at once though the switch stays on")
+        self.assertEqual(len(st.acceptances), 3, "every record is kept")
+        await b.post("/admin/acceptances", {**accepted, "stream_use": "yes"})
         await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "active": "off"})
         self.assertFalse(self.server.intake.by_hash[st.token_hash].active)
 

@@ -13,7 +13,7 @@ from aiswire import server as srv
 from aiswire import station_page as sp
 from aiswire.keys import key_hash
 from tests.encoder import class_a, sentences
-from tests.fake_db import MemoryDatabase
+from tests.fake_db import MemoryDatabase, accept
 
 POINT = (32.7765, -79.9311)
 
@@ -130,6 +130,7 @@ class Endpoint(unittest.TestCase):
             a = await db.station_add("Charleston 1", "Charleston Harbor", key_hash("st_a"))
             await db.station_add("Quiet", "", key_hash("st_b"))           # stream off: no page
             await db.station_set(a, stream_on=True)
+            await accept(db, a, range_shown=True)
             await db.station_point(a, *POINT)
             db.stations_[a].last_post_at = datetime.fromtimestamp(t[0] - 20, timezone.utc)
             await s.intake.reload()
@@ -154,6 +155,13 @@ class Endpoint(unittest.TestCase):
         self.assertNotIn("32.7765", resp.body.decode())
         self.assertNotIn("-79.9311", resp.body.decode())
         self.assertEqual(resp.headers["Access-Control-Allow-Origin"], "*")
+        # The range tick switched off (recorded): no range on the page, though the point stays set.
+        asyncio.run(accept(db, sid, range_shown=False))
+        asyncio.run(s.stations_changed())   # /admin calls it after recording
+        unticked = json.loads(asyncio.run(s.handle_station_page(FakeRequest("charleston-1.json"))).body)
+        self.assertIsNone(unticked["range"], "no range tick recorded, no range shown")
+        asyncio.run(accept(db, sid, range_shown=True))
+        asyncio.run(s.stations_changed())
         for missing in ("quiet.json", "nobody.json", "charleston-1"):
             self.assertEqual(asyncio.run(s.handle_station_page(FakeRequest(missing))).status, 404, missing)
         listed = asyncio.run(s.public_stations())["stations"]

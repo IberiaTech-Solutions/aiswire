@@ -39,6 +39,7 @@ from aiohttp import web
 from .db import Database, DuplicateName, NewKey
 from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
+from .terms import HOST_LICENCE_VERSION, INTERIM_NOTICE, TERMS_VERSION
 
 ENV_PASSWORD_HASH = "ADMIN_PASSWORD_HASH"
 ENV_SESSION_SECRET = "ADMIN_SESSION_SECRET"
@@ -217,6 +218,7 @@ td button{background:var(--card);color:var(--ink);border-color:oklch(.22 .025 25
 td button:hover{background:var(--paper-2)}
 button.danger{background:var(--bad);border-color:var(--bad)}
 .note{font-size:13px;color:var(--quiet);margin:12px 0 0;max-width:80ch}
+.notice{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px;max-width:80ch}
 .err{background:oklch(.96 .03 25);border:1px solid oklch(.52 .17 25/.35);color:var(--bad);border-radius:10px;
 padding:10px 14px;margin:0 0 18px;font-weight:500}
 .table{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow-x:auto;margin:0 0 22px}
@@ -332,6 +334,7 @@ class Admin:
             web.get("/admin/keys", self.keys_page), web.post("/admin/keys", self.key_issue),
             web.get("/admin/keys/{id}/revoke", self.revoke_page), web.post("/admin/keys/{id}/revoke", self.revoke),
             web.get("/admin/stations", self.stations_page), web.post("/admin/stations", self.station_add),
+            web.post("/admin/acceptances", self.station_accept),
             web.post("/admin/stations/{id}", self.station_set),
             web.post("/admin/stations/{id}/point", self.station_point),
             web.get("/admin/waitlist", self.waitlist_page),
@@ -474,6 +477,7 @@ class Admin:
             f'<td>{limit(k.max_session_seconds)}</td><td>{limit(k.connects_per_ip_per_hour)}</td>'
             f'<td>{when(k.created_at)}</td><td>{when(k.last_seen_at)}</td>'
             f'<td>{k.connections_24h} connections, {k.messages_24h} messages</td>'
+            f'<td>{f"version {esc(k.terms_version)}" if k.terms_version else "none recorded"}</td>'
             f'<td>{self._revoke_cell(k)}</td></tr>' for k in keys)
         demo = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in DEMO_LIMITS.items())
         live = sum(1 for k in keys if not k.revoked_at)
@@ -496,12 +500,14 @@ class Admin:
                 f'become: {esc(demo)})</label><button>Issue the key</button>'
                 f'<p class="note">The key is shown once, on the next page. Only its SHA-256 is stored. A key for a '
                 f'person carries their name, email and port (from the waitlist); the demo key carries none.</p>'
+                f'<p class="note">Every key is issued under the terms, version {esc(TERMS_VERSION)}, and its record '
+                f'stores that. The next page shows the notice to send with the key: {esc(INTERIM_NOTICE)}</p>'
                 f'</fieldset></form>'
                 f'<p>{live} live, {len(keys) - live} revoked. '
                 f'Blank limits mean none (connections: {DEFAULT_MAX_CONNECTIONS}).</p>'
                 + table('<th>Label</th><th>Name</th><th>Email</th><th>Port</th><th>Connections</th><th>Per address</th>'
                         '<th>Session seconds</th><th>New per address per hour</th><th>Issued</th><th>Last seen</th>'
-                        '<th>Last 24 h</th><th></th>', rows, "No keys yet. Issue the first above."))
+                        '<th>Last 24 h</th><th>Terms</th><th></th>', rows, "No keys yet. Issue the first above."))
         return self._page("Keys", body, nonce, status)
 
     @staticmethod
@@ -542,7 +548,8 @@ class Admin:
                            max_connections=limits["max_connections"] or DEFAULT_MAX_CONNECTIONS,
                            per_ip_connections=limits["per_ip_connections"],
                            max_session_seconds=limits["max_session_seconds"],
-                           connects_per_ip_per_hour=limits["connects_per_ip_per_hour"], demo=demo)
+                           connects_per_ip_per_hour=limits["connects_per_ip_per_hour"], demo=demo,
+                           terms_version=TERMS_VERSION)
 
     async def key_issue(self, request: web.Request) -> web.Response:
         nonce, form = await self._guard(request, post=True)
@@ -559,7 +566,9 @@ class Admin:
                 f'{limit(new.max_session_seconds)}; new connections per address per hour '
                 f'{limit(new.connects_per_ip_per_hour)}.</p>'
                 f'<p>It connects to <code>wss://{esc(request.host)}/v0/stream</code> exactly as an AISStream key '
-                f'does.</p><p><a href="/admin/keys">Back to keys</a></p>')
+                f'does.</p><p>Issued under the terms, version {esc(TERMS_VERSION)}, recorded with the key. Send this '
+                f'notice with it:</p><p class="notice">{esc(INTERIM_NOTICE)}</p>'
+                f'<p><a href="/admin/keys">Back to keys</a></p>')
         return self._page("Key issued", body, nonce)
 
     async def revoke_page(self, request: web.Request) -> web.Response:
@@ -612,10 +621,15 @@ class Admin:
         rows = []
         online = 0
         for s in stations:
+            ok = s.accepted is not None and s.accepted.stream_use
             stream = (switch(s, "stream_on", False, "Stream off") if s.stream_on else
-                      switch(s, "stream_on", True, "Stream on",
-                             '<label><input type="checkbox" name="agreed" value="yes" required> The host agreed to '
-                             'the stream use</label> '))
+                      switch(s, "stream_on", True, "Stream on") if ok else
+                      '<p class="note">Record an acceptance with the stream use first.</p>')
+            a = s.accepted
+            accepted = ("None recorded" if a is None else
+                        f'{"Stream use ticked" if a.stream_use else "Stream use not ticked"}<br>'
+                        f'{"Range ticked" if a.range_shown else "Range not ticked: none shown"}<br>version '
+                        f'{esc(a.terms_version)}, {when(a.accepted_at)}<br>{esc(a.accepted_by)}')
             active = (switch(s, "active", False, "Turn the station off") if s.active else
                       switch(s, "active", True, "Turn the station on"))
             point = (f'<form method="post" action="/admin/stations/{esc(s.id)}/point"><input type="hidden" '
@@ -629,11 +643,12 @@ class Admin:
                         f'<span class="state{" on" if heard else ""}">{"Online" if heard else "Not heard"}</span></td>'
                         f'<td>{esc(s.area)}</td>'
                         f'<td>{"on" if s.active else "off"}{active}</td>'
-                        f'<td>{"on" if s.stream_on else "off"}{stream}</td><td>{when(s.last_post_at)}</td>'
+                        f'<td>{("streaming" if s.streaming else "on, not streaming") if s.stream_on else "off"}'
+                        f'{stream}</td><td>{accepted}</td><td>{when(s.last_post_at)}</td>'
                         f'<td>{s.minutes_24h} of 1440 minutes, {s.messages_24h} messages</td>'
                         f'<td>{when(s.created_at)}</td><td>{point}</td></tr>')
         body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
-                f'{figs([("Stations", len(stations)), ("Online now", online), ("Stream on", sum(1 for s in stations if s.stream_on)), ("Messages, 24 h", sum(s.messages_24h for s in stations))])}'
+                f'{figs([("Stations", len(stations)), ("Online now", online), ("Streaming", sum(1 for s in stations if s.streaming)), ("Messages, 24 h", sum(s.messages_24h for s in stations))])}'
                 f'<form method="post" action="/admin/stations"><fieldset><legend>Add a station</legend>'
                 f'<input type="hidden" name="csrf" value="{csrf}"><div class="fields">'
                 f'<label>Public name <input type="text" name="name" maxlength="{MAX_NAME}" required></label>'
@@ -642,7 +657,26 @@ class Admin:
                 f'<p class="note">The public name is what subscribers see in MetaData.Station. The station\'s token '
                 f'is shown once, on the next page, with its AIS-catcher line. A new station starts with the stream '
                 f'off.</p></fieldset></form>'
-                + table('<th>Name</th><th>Area</th><th>Station</th><th>Stream</th><th>Last post</th>'
+                + f'<form method="post" action="/admin/acceptances"><fieldset><legend>Record a host\'s acceptance'
+                f'</legend><input type="hidden" name="csrf" value="{csrf}"><div class="fields">'
+                f'<label>Station <select name="station" required><option value=""></option>'
+                + "".join(f'<option value="{esc(s.id)}">{esc(s.name)}</option>' for s in stations) +
+                f'</select></label>'
+                f'<label>Host\'s name <input type="text" name="accepted_by" maxlength="{MAX_PERSON}" required></label>'
+                f'<label>Host\'s email <input type="email" name="email" maxlength="254"></label>'
+                f'<label>Accepted at (Eastern) <input type="datetime-local" name="accepted_at" required></label>'
+                f'<label>Licence version <input type="text" name="terms_version" maxlength="20" '
+                f'value="{esc(HOST_LICENCE_VERSION)}" required></label>'
+                f'<label>The stream use <select name="stream_use" required><option value=""></option>'
+                f'<option value="yes">Ticked</option><option value="no">Not ticked</option></select></label>'
+                f'<label>Range on the station page <select name="range_shown" required><option value=""></option>'
+                f'<option value="yes">Ticked</option><option value="no">Not ticked</option></select></label></div>'
+                f'<button>Record it</button><p class="note">Copy these from the host\'s own acceptance '
+                f'record (its timestamp, version and ticks). Each record is kept; the latest counts. A '
+                f'station\'s messages enter the stream only while its stream is on and its latest record has the '
+                f'stream use ticked, and its page shows range only while that record has range ticked, even with '
+                f'its point set. A switch off is recorded the same way, as not ticked.</p></fieldset></form>'
+                + table('<th>Name</th><th>Area</th><th>Station</th><th>Stream</th><th>Acceptance</th><th>Last post</th>'
                         '<th>Heard, last 24 h</th><th>Added</th><th>Point (private)</th>', "".join(rows),
                         "No stations yet.") +
                 f'<p class="note">A station\'s point gives its page its range. It never leaves the server: the page '
@@ -669,7 +703,8 @@ class Admin:
                 f'Copy its line now: the token in it is shown this once and cannot be shown again. Only its SHA-256 '
                 f'is stored.</p><p>The line for the station\'s AIS-catcher (its config, beside any other '
                 f'<code>-H</code> outputs, which stay):</p><code class="once">{esc(line)}</code>'
-                f'<p>Turn its stream on on the Stations page once the host has agreed to the stream use.</p>'
+                f'<p>Record the host\'s acceptance with the stream use ticked, then turn its stream on, on the Stations '
+                f'page.</p>'
                 f'<p><a href="/admin/stations">Back to stations</a></p>')
         return self._page("Station added", body, nonce)
 
@@ -680,11 +715,49 @@ class Admin:
         stream_on = {"on": True, "off": False}.get(str(form.get("stream_on", "")))
         if active is None and stream_on is None:
             return await self._stations(nonce, "Nothing to change.", 400)
-        if stream_on and form.get("agreed") != "yes":
-            return await self._stations(nonce, "Tick that the host agreed to the stream use first.", 400)
+        if stream_on:
+            match = [s for s in await self.db.stations_list() if s.id == station_id]
+            if match and not (match[0].accepted is not None and match[0].accepted.stream_use):
+                return await self._stations(
+                    nonce, "Record the host's acceptance with the stream use ticked first.", 400)
         if not await self.db.station_set(station_id, active=active, stream_on=stream_on):
             raise web.HTTPNotFound(text="No such station.", headers=SECURITY_HEADERS)
         self.log("station_changed", station=station_id, active=active, stream_on=stream_on)
+        await self.hooks.stations_changed()
+        return redirect("/admin/stations")
+
+    async def station_accept(self, request: web.Request) -> web.Response:
+        nonce, form = await self._guard(request, post=True)
+        try:
+            station_id = str(uuid.UUID(str(form.get("station", ""))))
+        except ValueError:
+            return await self._stations(nonce, "Acceptance: choose the station.", 400)
+        by = " ".join(str(form.get("accepted_by", "")).split())
+        if not 1 <= len(by) <= MAX_PERSON:
+            return await self._stations(nonce, f"Acceptance: the host's name, 1 to {MAX_PERSON} characters.", 400)
+        email = str(form.get("email", "")).strip().lower() or None
+        if email is not None and (len(email) > 254 or not EMAIL.match(email)):
+            return await self._stations(nonce, "Acceptance: the email is not an address (or leave it blank).", 400)
+        version = str(form.get("terms_version", "")).strip()
+        if not 1 <= len(version) <= 20:
+            return await self._stations(nonce, "Acceptance: the licence version, as the host's record shows it.", 400)
+        use = {"yes": True, "no": False}.get(str(form.get("stream_use", "")))
+        if use is None:
+            return await self._stations(nonce, "Acceptance: say whether the stream use was ticked.", 400)
+        shown = {"yes": True, "no": False}.get(str(form.get("range_shown", "")))
+        if shown is None:
+            return await self._stations(nonce, "Acceptance: say whether range was ticked.", 400)
+        from zoneinfo import ZoneInfo
+        try:
+            at = datetime.fromisoformat(str(form.get("accepted_at", ""))).replace(tzinfo=ZoneInfo("America/New_York"))
+        except ValueError:
+            return await self._stations(nonce, "Acceptance: the date and time the host accepted.", 400)
+        if at.timestamp() > self.clock() + 300:
+            return await self._stations(nonce, "Acceptance: that time is in the future.", 400)
+        if not await self.db.station_accept(station_id, accepted_at=at, accepted_by=by, email=email,
+                                            terms_version=version, stream_use=use, range_shown=shown):
+            raise web.HTTPNotFound(text="No such station.", headers=SECURITY_HEADERS)
+        self.log("station_acceptance", station=station_id, stream_use=use, range_shown=shown, version=version)
         await self.hooks.stations_changed()
         return redirect("/admin/stations")
 

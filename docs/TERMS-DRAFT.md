@@ -1,10 +1,12 @@
-# Terms of use: draft
+# Terms of use: the draft, as it stood before publication
 
-> **DRAFT PENDING COUNSEL REVIEW.** Revised Dec 20, 2026, on the patterns in [LEGAL-MODELS.md](LEGAL-MODELS.md), then
-> on the research sync the same night (BUILD.md, "The legal basis"; [SOURCES.md](SOURCES.md)). Not
-> in force. Nothing here binds anyone until counsel has reviewed it and it is published, dated, on aiswire.com. Each
-> published version keeps its date. A change takes effect for existing keys no sooner than 30 days after it is
-> published. Square brackets mark a choice left to counsel.
+> **Published as version 1 on December 20, 2026, at [aiswire.com/terms](../site/terms.html), without counsel review
+> (the operator's decision, recorded in BUILD.md, "The published terms").** The published text is this draft with the
+> watermark removed, a version and an effective date added, the counsel brackets set at the conservative choices
+> (section 5's limit of liability, section 8's 30 days, a new section 9 on governing law), and H1's assignment carve-out.
+> This file is kept unchanged below as the record of the draft. Revised Dec 20, 2026, on the patterns in
+> [LEGAL-MODELS.md](LEGAL-MODELS.md), then on the research sync the same night (BUILD.md, "The legal basis";
+> [SOURCES.md](SOURCES.md)).
 
 These terms are between you and IberiaTech Solutions, which runs AISWire.
 

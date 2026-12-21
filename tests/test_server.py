@@ -11,7 +11,7 @@ from aiswire import server as srv
 from aiswire.keys import KeyRecord
 from aiswire.protocol import ERR_TOO_MANY, ERR_TOO_MANY_IP, Subscription
 from tests.encoder import class_a, sentences, static_5
-from tests.fake_db import MemoryDatabase
+from tests.fake_db import MemoryDatabase, accept
 
 WORLD = ((-90, 90, -180, 180),)
 
@@ -125,6 +125,8 @@ class ServerTests(unittest.TestCase):
             await db.station_add("Quiet", "", key_hash("st_c"))   # stream off: never listed
             await db.station_set(a, stream_on=True)
             await db.station_set(b, stream_on=True)
+            await accept(db, a)
+            await accept(db, b)
             db.stations_[a].created_at = datetime.fromtimestamp(t[0], timezone.utc) - timedelta(days=30)
             db.stations_[a].last_post_at = datetime.fromtimestamp(t[0] - 60, timezone.utc)
             await db.waitlist_insert("host@example.org", "Savannah", "personal", True)

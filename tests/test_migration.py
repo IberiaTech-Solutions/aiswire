@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The schema's grants (supabase/migrations): the public (anon) role may only insert into the waitlist, authenticated
-may do nothing, and aiswire_server may touch only the seven tables and delete nothing. Checked in the SQL itself, and
+may do nothing, and aiswire_server may touch only the eight tables and delete nothing. Checked in the SQL itself, and
 against a real Postgres with Supabase's default grants in place when one is reachable (tests/pg.py)."""
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import unittest
 from tests import pg
 
 TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist",
-          "public.station_hours", "public.station_days"}
+          "public.station_hours", "public.station_days", "public.station_acceptances"}
 ANON_COLUMNS = {"email", "port", "plan", "can_host", "name"}
 
 
@@ -99,7 +99,7 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({(t, p) for g, t, p in table_level if g == "aiswire_server"},
                          {("stations", "SELECT"), ("station_minutes", "SELECT"), ("stream_keys", "SELECT"),
                           ("key_usage", "SELECT"), ("waitlist", "SELECT"), ("station_hours", "SELECT"),
-                          ("station_days", "SELECT")})
+                          ("station_days", "SELECT"), ("station_acceptances", "SELECT")})
         cols = await self.con.fetch(
             "select grantee, table_name, column_name, privilege_type from information_schema.column_privileges "
             "where table_schema = 'public' and grantee in ('anon', 'authenticated', 'aiswire_server') "
@@ -112,8 +112,11 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("stream_keys", "revoked_at", "UPDATE"), server)
         self.assertNotIn(("stream_keys", "key_hash", "UPDATE"), server, "a key's hash never changes")
         self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage",
-                                                     "station_hours", "station_days"})
+                                                     "station_hours", "station_days", "station_acceptances"})
         self.assertIn(("stations", "lat", "UPDATE"), server)
+        self.assertFalse({c for tb, c, pv in server if tb == "station_acceptances" and pv == "UPDATE"},
+                         "an acceptance is never changed")
+        self.assertIn(("stream_keys", "terms_version", "INSERT"), server)
         self.assertNotIn(("stations", "token_hash", "UPDATE"), server, "a token's hash never changes")
         for role in ("anon", "authenticated", "aiswire_server"):
             for table in TABLES:

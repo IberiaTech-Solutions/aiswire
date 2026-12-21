@@ -31,7 +31,7 @@ from aiswire.decoder import POSITION_REPORT_FIELDS
 from aiswire.keys import key_hash, new_key
 from tests import pg
 from tests.encoder import class_a, sentences
-from tests.fake_db import FlakyDatabase, MemoryDatabase
+from tests.fake_db import FlakyDatabase, MemoryDatabase, accept
 from tests.util import Browser, free_port, test_password, test_secret
 
 SF_SENTENCE = "!AIVDM,1,1,,B,15M67FC000G?ufbE`FepT@3n00Sa,0*5C"          # 366053209, San Francisco Bay
@@ -146,6 +146,8 @@ class EndToEnd(unittest.IsolatedAsyncioTestCase):
             station_ids[name] = await db.station_add(name, "Charleston Harbor", intake_mod.token_hash(token))
         await db.station_set(station_ids["Station One"], stream_on=True)
         await db.station_set(station_ids["Station Two"], stream_on=True)   # Quiet stays off: counted, not streamed
+        for name in ("Station One", "Station Two", "Quiet"):
+            await accept(db, station_ids[name])   # Quiet: accepted, but its stream stays switched off
         password, session_secret = test_password(), test_secret()
         self.secrets_used += [good, one, revoked, short, password, session_secret, *tokens.values()]
 
