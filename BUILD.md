@@ -747,8 +747,8 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
   their windows).
 - **Address (2):** "PO Box 21722" appears nowhere in the repo or on the live site; nothing to replace. The privacy
   page gains "Writing to us": support@aiswire.com, or IberiaTech Solutions LLC, PO Box 30476, Charleston, SC 29417,
-  USA, which terms v2 already points to ("the address on the Privacy page"). Legal text: Luis reads it before it
-  publishes.
+  USA, which terms v2 already points to ("the address on the Privacy page"). Legal text: approved by Luis as written
+  on Dec 21, 2026.
 - **Plans (6):** a Business card, "From $499 a month, connections by agreement, Talk to us". The FAQ's cost answer
   names all three paid plans and their connections, and the commercial answer adds "nobody pays before February 1,
   2027", as terms v2 does.
@@ -787,6 +787,10 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 >   required checks, admins not locked out. That is what lets step 2 push local main straight to GitHub: local main
 >   holds the merge of `charging` (two merge commits in all), and it builds on GitHub's main, so the push is a plain
 >   fast-forward. A required pull request or linear history would refuse it. Don't turn those on before the push.
+>
+> - **Stripe, checked in the live Dashboard on Dec 21, 2026:** Managed Payments "Ready to use", all products
+>   eligible, tax category "Electronically Delivered Information Services - Business Use"; no activation step asked.
+>   The eligibility gate is through: the live client test can run on the day.
 >
 > So in step 2 the push is the moment the site goes public. The migration goes in first; `fly deploy` follows at
 > once, because the new site links checkout and shows the new /status, which only the new server provides.
