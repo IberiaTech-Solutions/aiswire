@@ -79,7 +79,8 @@ USAGE_MAX = 100_000            # key-hours kept through a long database outage (
 
 def log(event: str, **fields) -> None:
     """One structured line per event (JSON). Never a key, a token, a password or a cookie: a key is named by its row
-    id, a station by its id or public name."""
+    id, a station by its id or public name. Never a stream client's address either: it is held in memory for the
+    per-address limits only, as the privacy page says (the peer field was dropped on Dec 21, 2026)."""
     try:
         print(json.dumps({"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": event, **fields},
                          separators=(",", ":")), flush=True)
@@ -328,7 +329,7 @@ class StreamServer:
 
     async def _refuse(self, ws: web.WebSocketResponse, message: str, peer: str) -> web.WebSocketResponse:
         self.counts["refused"] += 1
-        log("refused", peer=peer, reason=message)
+        log("refused", reason=message)
         try:
             await ws.send_str(json.dumps({"error": message}))
             await ws.close(code=1008, message=b"")
@@ -367,7 +368,7 @@ class StreamServer:
         self.hub.add(s)
         self.counts["connections"] += 1
         self.usage.add(rec.id, self.clock(), connections=1)
-        log("connected", key=rec.id, peer=peer, boxes=len(sub.boxes), live=len(self.hub.subscribers))
+        log("connected", key=rec.id, boxes=len(sub.boxes), live=len(self.hub.subscribers))
         if self.keys.touch_due(rec.id):
             self._spawn(self.keys.touch(rec.id))
         sender = asyncio.create_task(s.pump())
@@ -395,13 +396,13 @@ class StreamServer:
                     await self.close(s, ERR_KEY_CHANGED)
                     break
                 s.sub = sub = update
-                log("updated", key=rec.id, peer=peer, boxes=len(sub.boxes))
+                log("updated", key=rec.id, boxes=len(sub.boxes))
         finally:
             if timer is not None:
                 timer.cancel()
             self.hub.remove(s)
             sender.cancel()
-            log("disconnected", key=rec.id, peer=peer, sent=s.sent, dropped=s.dropped,
+            log("disconnected", key=rec.id, sent=s.sent, dropped=s.dropped,
                 live=len(self.hub.subscribers))
         return ws
 
@@ -409,7 +410,7 @@ class StreamServer:
         if s.closing:
             return
         self.counts["session_closed"] += 1
-        log("session_closed", key=s.key.id, peer=s.peer, seconds=s.key.max_session_seconds)
+        log("session_closed", key=s.key.id, seconds=s.key.max_session_seconds)
         self._spawn(self.close(s, err_session(s.key.max_session_seconds)))
 
     async def close(self, s: Subscriber, error: str | None, code: int = 1008) -> None:
@@ -439,7 +440,7 @@ class StreamServer:
         self.keys.forget(key_id)
         for s in list(self.hub.by_key.get(key_id, ())):
             self.counts["revoked_closed"] += 1
-            log("revoked_closed", key=key_id, peer=s.peer)
+            log("revoked_closed", key=key_id)
             await self.close(s, ERR_KEY)
 
     async def handle_stripe(self, request: web.Request) -> web.Response:
@@ -527,7 +528,7 @@ class StreamServer:
             s = self.hub.slow.pop()
             if not s.closing:
                 self.counts["slow_closed"] += 1
-                log("slow_closed", key=s.key.id, peer=s.peer, dropped=s.dropped)
+                log("slow_closed", key=s.key.id, dropped=s.dropped)
                 self._spawn(self.close(s, None, code=1013))
 
     async def _drain_feed(self) -> None:
@@ -551,7 +552,7 @@ class StreamServer:
             if known and (rec is None or rec.revoked or lapsed):
                 for s in list(live):
                     self.counts["lapsed_closed" if lapsed else "revoked_closed"] += 1
-                    log("lapsed_closed" if lapsed else "revoked_closed", key=kid, peer=s.peer)
+                    log("lapsed_closed" if lapsed else "revoked_closed", key=kid)
                     await self.close(s, ERR_KEY_LAPSED if lapsed else ERR_KEY)
                 continue
             if self.keys.touch_due(kid):

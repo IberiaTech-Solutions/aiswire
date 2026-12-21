@@ -114,12 +114,14 @@ nav .key-link:hover { border-color: var(--on-night); }
 .deadline::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.035em; font-stretch: 118%; margin: 0 0 var(--s5); }
 .lede { font-size: 19px; line-height: 1.6; color: var(--on-night-quiet); margin: 0 0 var(--s6); max-width: 30em; }
-.diff { font: 400 13.5px/1.5 var(--mono); margin: 0 0 var(--s6); max-width: 30em; }
+.diff { font: 400 13.5px/1.5 var(--mono); margin: 0 0 var(--s6); max-width: 36em; }
+/* A URL breaks only between host and path (the <wbr>), never inside a word; the Copy button stays beside it. */
+.diff .url { min-width: 0; }
+.diff .url > span { white-space: nowrap; }
 .diff > div { display: flex; align-items: center; gap: var(--s3); padding: 9px 12px; }
 .diff .del { color: var(--del); text-decoration: line-through; text-decoration-color: oklch(0.78 0.08 25 / 0.5); background: oklch(0.78 0.08 25 / 0.08); }
 .diff .add { color: var(--add); background: oklch(0.83 0.12 165 / 0.09); }
 .diff span[aria-hidden] { flex: none; width: 1ch; opacity: .8; }
-.diff #new-url { overflow-wrap: anywhere; }
 .diff button { margin-left: auto; flex: none; font: 600 12px/1 var(--body); color: var(--on-night); background: none;
                border: 1px solid oklch(1 0 0 / 0.25); border-radius: 999px; padding: 6px 10px; cursor: pointer; min-height: 28px; }
 .diff button:hover { border-color: var(--on-night); }
@@ -130,7 +132,7 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .tape-head { margin: 0 0 var(--s2); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-night-quiet); }
 .tape { display: grid; gap: var(--s2); min-height: 360px; align-content: start; }
 .tape pre { margin: 0; padding: 12px 14px; background: oklch(0.14 0.025 250 / 0.86); border: 1px solid oklch(1 0 0 / 0.08);
-            font-size: 11px; line-height: 1.6; color: var(--on-night-quiet); white-space: pre; overflow: hidden; border-radius: 4px; }
+            font-size: 10.5px; font-stretch: 75%; line-height: 1.6; color: var(--on-night-quiet); white-space: pre; overflow: hidden; border-radius: 4px; }
 .tape pre:first-child { border-color: oklch(0.82 0.12 210 / 0.5); }
 .tape pre:nth-child(2) { opacity: .55; }
 .tape .k { color: oklch(0.80 0.05 230); } .tape .s { color: var(--on-night); } .tape .n { color: var(--num); }
@@ -315,6 +317,8 @@ form .button[disabled] { opacity: .6; cursor: default; }
 @media (max-width: 1100px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); }
   .tape-wrap { grid-column: 2; }
+  /* Narrower column: a long line wraps at its spaces instead of running past the card's edge. */
+  .tape pre { white-space: pre-wrap; }
 }
 @media (max-width: 860px) {
   .hero { display: flex; flex-direction: column; min-height: 0; padding: 0; }
@@ -343,6 +347,19 @@ form .button[disabled] { opacity: .6; cursor: default; }
   .stations td[data-label]::before { content: attr(data-label); font-family: var(--body); color: var(--quiet); }
   .compare th[scope="row"] { width: auto; }
   .diff { font-size: 12px; }
+  /* The comparison stacks on a phone: each row's name, then AISStream and AISWire on their own labelled lines. */
+  .compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .compare tr { display: grid; grid-template-columns: 6.5em 1fr; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .compare th, .compare td { padding: 0; border: 0; }
+  .compare th[scope="row"] { grid-column: 1 / -1; }
+  .compare td { display: contents; }
+  .compare td::before { color: var(--quiet); font-weight: 400; }
+  .compare td:nth-child(2)::before { content: "AISStream"; }
+  .compare td:nth-child(3)::before { content: "AISWire"; }
+}
+@media (max-width: 370px) {
+  .hide-xs { display: none; }
+  nav { gap: var(--s3); }
 }
 
 /* The hero's live line: real numbers from the public station list, shown only while a station is online */
