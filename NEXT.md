@@ -13,7 +13,7 @@ Recorded Dec 21, 2026, from Luis's second review pass. Not built before Dec 23; 
 - **Coverage table headers** wrapping to two lines.
 - **www.aiswire.com and aiswire.com both serve every page.** The pages now name aiswire.com as their canonical
   address. Redirecting www to aiswire.com is a domain setting in Vercel (Luis's dashboard).
-- **Search Console:** add aiswire.com and submit https://aiswire.com/sitemap.xml (Luis's Google account).
+- **Search Console:** aiswire.com added and verified Dec 21, 2026; the sitemap is submitted in the Dec 23 runbook's step 5. Later: watch Indexing → Pages for the six URLs.
 - **Done Dec 21, 2026: main is protected on GitHub.** Force pushes and deletion are blocked; nothing else is on (see
   the Dec 23 runbook in BUILD.md for why). Still open: make CI's checks ("tests" and "gitleaks", workflow "CI",
   .github/workflows/ci.yml) required before a change lands on main. That needs a way to land the change that a

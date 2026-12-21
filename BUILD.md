@@ -670,17 +670,34 @@ automatic:
 - Personal sessions are not timed out (Luis left that out; it would bother honest users too).
 
 **Sending as support@aiswire.com (Luis, Dec 21, 2026: the Dec 23 emails come from support@, not a gmail.com
-address).** Namecheap only forwards mail to aiswire.com, so sending goes through Gmail. Done by Dec 22, not on the
-day:
-1. Luis creates a Google app password (2-Step Verification on) and adds "Send mail as" support@aiswire.com in Gmail:
-   smtp.gmail.com, port 587, TLS, his Gmail username and the app password. Gmail's verification email to support@
-   arrives through the forwarding.
+address).** Namecheap only forwards mail *to* aiswire.com, into luis.lozoya.tech@gmail.com; it sends nothing. Mail
+*from* support@ is written in that Gmail and leaves through Resend, which signs it as aiswire.com. Set up Dec 21:
+1. Gmail "Send mail as" `AISWire <support@aiswire.com>`, confirmed through the forwarding; replies go from the address
+   a message was sent to. It first used smtp.gmail.com with a Google app password (Luis's): the test arrived with
+   SPF pass for gmail.com but DMARC fail and "via gmail.com", because the envelope was the gmail.com address.
 2. Done Dec 21, 2026 (Luis: "yes"): aiswire.com's SPF is now
    `v=spf1 include:spf.efwd.registrar-servers.com include:_spf.google.com ~all`. The forwarding's own SPF record is
    locked under Mail Settings; a TXT record at @ in Host Records replaces it rather than sitting beside it (checked
    on dns1 and dns2.registrar-servers.com: one v=spf1 record; MX unchanged).
-3. Test: send from support@ to Luis's personal address and check "Show original" for SPF and DKIM pass, and the inbox
-   rather than spam.
+3. Resend (Luis: "Yes, set it up now" and "New free account as support@"): a free account of its own, signed up as
+   support@aiswire.com, nothing shared with Standshot's. Domain aiswire.com, region us-east-1, sending only
+   (receiving off, so the forwarding's MX stays), click and open tracking off (the site promises no trackers).
+   Records added at Namecheap Host Records: CNAME `send` → send.forge.rmta.net (return path), CNAME `rsend` →
+   rsend.forge.rmta.net, TXT `resend._domainkey` (DKIM, a 1024-bit key), TXT `_dmarc` `v=DMARC1; p=none;` (report
+   nothing, enforce nothing: a first DMARC record). Verified by Resend 3:23 PM; @'s MX and SPF unchanged.
+4. Luis made the API key (Sending access, aiswire.com only; it is in Gmail and nowhere else) and switched the Send-as
+   SMTP to smtp.resend.com, port 587, TLS, username `resend`.
+5. Gmail's signature "AISWire" is the default for support@ only, new mail and replies (Luis: "Polish, same words",
+   then "more professional like Standshot", then "Upload it into Gmail now" for the logo): the logo, a cyan rule,
+   Luis Lozoya, AISWire, "Live AIS from real harbor stations, over one websocket", aiswire.com · support@ · GitHub,
+   IberiaTech Solutions LLC, Charleston, SC. The personal address keeps its own signature.
+6. Test: send from support@ to Luis's personal address and check "Show original" for SPF, DKIM and DMARC pass, signed
+   by aiswire.com, no "via gmail.com", in the inbox.
+
+**Search Console (Luis, Dec 21, 2026: "do indexing for ais").** Domain property aiswire.com in Luis's Search Console
+account (his personal Google account, with his other sites), verified by a `google-site-verification` TXT record at @ beside
+the SPF record; keep it, or the property stops being verified. The sitemap and robots.txt are in `charging` and 404
+until the push, so the sitemap is submitted in step 5 of the Dec 23 runbook, not before.
 
 **Readable in bright light (Luis, Dec 21, 2026: "Light/dark switch" and "More contrast in dark", live with the Dec 23
 deploy).** The site followed the system setting only, so on a Mac in dark mode the reading sections were dark. Now:
@@ -808,6 +825,8 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
    February 1, 2027", $0.00 due today), Start trial, the /key#subscribed confirmation, Link's trial-start email and
    receipt (check where they point for cancelling), the portal's emailed login link, then cancel in the portal so
    nothing is ever charged.
+5. Search Console, property aiswire.com: once https://aiswire.com/sitemap.xml and /robots.txt answer 200, submit the
+   sitemap (Indexing → Sitemaps) and request indexing of https://aiswire.com/ in URL inspection.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
