@@ -104,6 +104,34 @@ class Contract:
         self.assertEqual((listed[kid].use_kind, listed[kid].country, listed[kid].sub_status),
                          ("commercial", "US", "active"))
 
+    async def test_key_status(self):
+        t = datetime.now(timezone.utc).replace(microsecond=0)
+        _, nk = new("Private label", email="ops@shipco.example", name="Ana Example", use_kind="commercial",
+                    free_until=t + timedelta(days=30), country="US", screened_at=t, terms_version="2",
+                    per_ip_connections=1)
+        kid = await self.db.key_issue(nk)
+        h = hour_now()
+        await self.db.key_usage_add([(kid, h, 2, 40), (kid, h - timedelta(hours=1), 1, 10),
+                                     (kid, h - timedelta(hours=48), 5, 99)])
+        st = await self.db.key_status(kid)
+        self.assertEqual((st.id, st.revoked, st.use_kind, st.free_until, st.terms_version, st.max_connections,
+                          st.per_ip_connections, st.plan, st.sub_plan, st.sub_status, st.sub_period_end),
+                         (kid, False, "commercial", t + timedelta(days=30), "2", 2, 1, None, None, None, None))
+        self.assertEqual((st.connections_24h, st.messages_24h, st.active_hours_7d), (3, 50, 3),
+                         "the last 24 hours, and hours with data in the last 7 days")
+        self.assertFalse(any(hasattr(st, f) for f in ("label", "email", "name")), "never who holds it")
+        end = t + timedelta(days=41)
+        self.assertEqual(await self.db.subscription_link("sub_S1", "cus_S1", "ops@shipco.example", kid), kid)
+        await self.db.subscription_status("sub_S1", "cus_S1", "port", "trialing", end, t)
+        st = await self.db.key_status(kid)
+        self.assertEqual((st.plan, st.sub_plan, st.sub_status, st.sub_period_end), ("port", "port", "trialing", end))
+        await self.db.subscription_status("sub_S1", "cus_S1", "port", "canceled", end, t + timedelta(seconds=5))
+        st = await self.db.key_status(kid)
+        self.assertEqual((st.plan, st.sub_status), (None, "canceled"), "the latest subscription, even when over")
+        self.assertTrue(await self.db.key_revoke(kid))
+        self.assertTrue((await self.db.key_status(kid)).revoked)
+        self.assertIsNone(await self.db.key_status("00000000-0000-4000-8000-000000000000"))
+
     async def test_key_usage_adds_up(self):
         _, nk = new()
         kid = await self.db.key_issue(nk)

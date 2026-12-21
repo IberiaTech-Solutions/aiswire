@@ -11,8 +11,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (Acceptance, DuplicateName, KeyCheckout, KeyListing, KeyRow, NewKey, PublicStation,
-                        StationListing, StationRow, Subscription, WaitlistRow, utc)
+from aiswire.db import (Acceptance, DuplicateName, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey,
+                        PublicStation, StationListing, StationRow, Subscription, WaitlistRow, utc)
 from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
 
@@ -245,6 +245,27 @@ class MemoryDatabase:
                                   active_hours_7d=sum(1 for (kid, h), (_c, m) in self.usage.items()
                                                       if kid == k.id and h >= since7 and m > 0)))
         return out
+
+    async def key_status(self, key_id: str) -> KeyStatus | None:
+        self._call("key_status", key_id)
+        k = self.keys.get(key_id)
+        if k is None:
+            return None
+        since = now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=23)
+        since7 = since - timedelta(hours=144)
+        cells = [v for (kid, h), v in self.usage.items() if kid == k.id and h >= since]
+        latest = next((x for x in sorted(self.subs.values(), key=lambda x: x["updated_at"], reverse=True)
+                       if x["key_id"] == k.id), None) or {}
+        n = k.new
+        return KeyStatus(id=k.id, created_at=k.created_at, revoked=k.revoked_at is not None, use_kind=n.use_kind,
+                         free_until=n.free_until, terms_version=n.terms_version, max_connections=n.max_connections,
+                         per_ip_connections=n.per_ip_connections, max_session_seconds=n.max_session_seconds,
+                         connects_per_ip_per_hour=n.connects_per_ip_per_hour, plan=self._paid_plan(k.id),
+                         sub_plan=latest.get("plan"), sub_status=latest.get("status"),
+                         sub_period_end=latest.get("period_end"),
+                         connections_24h=sum(c for c, _ in cells), messages_24h=sum(m for _, m in cells),
+                         active_hours_7d=sum(1 for (kid, h), (_c, m) in self.usage.items()
+                                             if kid == k.id and h >= since7 and m > 0))
 
     # -- Stripe --------------------------------------------------------------------------------------------------------
     def _sub(self, sub_id: str) -> dict:

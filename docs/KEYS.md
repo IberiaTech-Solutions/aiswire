@@ -62,6 +62,47 @@ Set per key; blank means none, except connections (2 by default).
 The exact error texts are in [PROTOCOL.md](PROTOCOL.md). Every key is read only: a key can subscribe and nothing more,
 and the rules ([SUPPRESSION.md](SUPPRESSION.md)) are the same for every key.
 
+## Your key's status
+
+A key's holder can see their own key: on the page at [aiswire.com/key-status](https://aiswire.com/key-status), or from
+code at `GET /v1/key` with the key in the Authorization header
+([aiswire/key_status.py](../aiswire/key_status.py)). There are no accounts: the key is the login. Billing stays in
+Stripe's customer portal.
+
+```
+curl -H "Authorization: Bearer $AISWIRE_KEY" https://stream.aiswire.com/v1/key
+```
+
+```json
+{
+  "state": "active",
+  "use": "commercial",
+  "issued": "2026-12-21T21:00:00Z",
+  "terms_version": "2",
+  "free_until": "2027-02-01T12:00:00Z",
+  "plan": {"name": "port", "status": "trialing", "in_force": true, "period_end": "2027-02-01T12:00:00Z"},
+  "connections": {"allowed": 2, "open_now": 1, "per_address": null, "new_per_address_per_hour": null,
+                  "longest_session_seconds": null},
+  "usage": {"connections_24h": 3, "messages_24h": 41812, "hours_with_data_7d": 19},
+  "links": {"manage": "https://billing.stripe.com/p/login/..."},
+  "checked_at": "2026-12-21T22:05:31Z"
+}
+```
+
+- `state` is `active`, or `lapsed` for a commercial key past its free period with no plan in force (the stream refuses
+  it; this answer still comes, with the links to subscribe).
+- `plan` is the key's latest subscription as Stripe last reported it, in force or not, or `null`. A plan cancelled in
+  the portal keeps its status (`trialing` or `active`) until its period ends, then shows `canceled`.
+- `connections.allowed` is the key's own limit or its plan's, whichever is larger. `open_now` counts this server's
+  open sockets for the key. `usage` counts whole UTC hours: the last 24, and the hours with data in the last 168.
+- `links.subscribe` (a commercial key with no plan in force) holds each plan's checkout link, which names the key's id,
+  never the key. `links.manage` (once there is a subscription) is the customer portal.
+- The key is read only from the `Authorization: Bearer` header, never from the URL. A key unknown or revoked gets
+  `401` with the stream's own error (`Api Key Is Not Valid`), and `503` if the database can't answer. Each client
+  address may ask 30 times a minute (`429` after that, with `Retry-After: 60`).
+- The answer never names who holds the key (label, name or email), and the log records only the key's id, as for
+  the stream. Browsers may read it only from aiswire.com's pages (CORS).
+
 ## The demo key
 
 One public demo key, read only, tightly limited, revocable like any other. Tick **The public demo key** when issuing

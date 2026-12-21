@@ -27,7 +27,9 @@ change the address and the key, and that's the switch. One field is added:
   commercial key is free for 30 days, and nobody pays before February 1,
   2027; then it's Port at $19 a month (2 connections) or Coast at $49 (10).
   Every key is still issued by hand: ask at aiswire.com/key and tell me which
-  port you need.
+  port you need. Check a key's plan, free period, connections and use at
+  aiswire.com/key-status, or from code at `GET /v1/key`
+  ([docs/KEYS.md](docs/KEYS.md#your-keys-status)).
 - **Dates:** December 21, 2026 is the open day, two days before the 23rd I
   had planned. I had said pricing would be decided on January 31, 2027. It
   came early, on the open day. The promise that mattered holds: nobody is

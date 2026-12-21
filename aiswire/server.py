@@ -14,6 +14,7 @@ One listener, PORT (8080), behind the host's TLS proxy:
 - /admin: keys, stations and the waitlist (aiswire/admin.py), only when ADMIN_PASSWORD_HASH is set.
 - POST /v1/stripe: Stripe's webhook (aiswire/billing.py), only when STRIPE_WEBHOOK_SECRET is set.
 - GET /v1/subscribe/<plan>?key=<id>: a key's checkout link (aiswire/billing.py), only when STRIPE_API_KEY is set.
+- GET /v1/key: the status of the key in the Authorization header, for its holder (aiswire/key_status.py).
 
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
 ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP, STRIPE_WEBHOOK_SECRET, STRIPE_API_KEY, and
@@ -37,6 +38,7 @@ from typing import Awaitable, Callable
 
 from aiohttp import WSMsgType, web
 
+from . import key_status as ks
 from .admin import ENV_PASSWORD_HASH, ENV_SESSION_SECRET, Admin, AdminHooks, Signer, parse_password_hash
 from .billing import (ENV_API_KEY, ENV_WEBHOOK_SECRET, MAX_BODY as STRIPE_MAX_BODY, PATH as STRIPE_PATH,
                       SUBSCRIBE_PATH, Checkout, Links, StripeCall, Webhook, stripe_api)
@@ -44,7 +46,8 @@ from .db import Database, PgDatabase
 from .decoder import NmeaDecoder
 from .intake import FLUSH_S, MAX_BODY, PATH as STATION_PATH, RELOAD_S, Intake
 from .keys import REVALIDATE_S, KeyRecord, Keys, key_hash
-from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_KEY_LAPSED, ERR_TIMEOUT, ERR_TOO_MANY, ERR_TOO_MANY_CONNECTS,
+from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_KEY_LAPSED, ERR_KEY_UNVERIFIED, ERR_TIMEOUT, ERR_TOO_MANY,
+                       ERR_TOO_MANY_CONNECTS,
                        ERR_TOO_MANY_IP, MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
                        err_session, parse_subscription)
 from .rules import Cleaner
@@ -303,6 +306,7 @@ class StreamServer:
         self._pages: dict[str, tuple[float, bytes]] = {}   # slug -> a station page's cached body
         self.intake = Intake(self._stations_source, self.enqueue, clock=clock, log=log)
         self.connects = ConnectLimiter()
+        self.status_checks = ConnectLimiter(window_s=60.0)   # GET /v1/key, per client address
         self.usage = Usage()
         self.admin = None
         if admin is not None:
@@ -725,6 +729,35 @@ class StreamServer:
         return web.Response(text="\n".join(lines) + "\n")
 
     # -- start and stop --------------------------------------------------------------------------------------------
+    async def handle_key_status(self, request: web.Request) -> web.Response:
+        """GET /v1/key: the status of the key in the Authorization header, for its holder (aiswire/key_status.py)."""
+        origin = request.headers.get("Origin")
+        if request.method == "OPTIONS":
+            return web.Response(status=204, headers=ks.cors(origin, preflight=True))
+        headers = ks.cors(origin)
+        if not self.status_checks.allow("key-status", self.client_address(request), ks.PER_MINUTE, self.clock()):
+            return web.json_response({"error": ks.ERR_TOO_OFTEN}, status=429, headers={**headers, "Retry-After": "60"})
+        key = ks.bearer(request.headers.get("Authorization"))
+        if key is None:
+            return web.json_response({"error": ks.ERR_NO_KEY}, status=401,
+                                     headers={**headers, "WWW-Authenticate": "Bearer"})
+        rec, known = await self.keys.fetch(key_hash(key))
+        if not known:
+            return web.json_response({"error": ERR_KEY_UNVERIFIED}, status=503, headers=headers)
+        if rec is None or rec.revoked:
+            return web.json_response({"error": ERR_KEY}, status=401, headers={**headers, "WWW-Authenticate": "Bearer"})
+        try:
+            st = await self.db.key_status(rec.id)
+        except Exception as exc:
+            log("db_failed", step="key_status", error=type(exc).__name__)
+            return web.json_response({"error": ERR_KEY_UNVERIFIED}, status=503, headers=headers)
+        if st is None or st.revoked:   # revoked within the key cache's minute: the database has the last word
+            return web.json_response({"error": ERR_KEY}, status=401, headers={**headers, "WWW-Authenticate": "Bearer"})
+        log("key_status", key=rec.id)
+        answer = ks.view(st, in_use=len(self.hub.by_key.get(rec.id, ())),
+                         now=datetime.fromtimestamp(self.clock(), timezone.utc), links=self.links)
+        return web.json_response(answer, headers=headers)
+
     def app(self) -> web.Application:
         # client_max_size bounds a request body (the intake's posts); a websocket message has its own limit.
         a = web.Application(client_max_size=MAX_BODY)
@@ -734,6 +767,8 @@ class StreamServer:
         a.router.add_get("/stations.json", self.handle_stations_json)
         a.router.add_get("/stations/{file}", self.handle_station_page)
         a.router.add_get("/health", self.handle_health)
+        a.router.add_get(ks.KEY_STATUS_PATH, self.handle_key_status)
+        a.router.add_route("OPTIONS", ks.KEY_STATUS_PATH, self.handle_key_status)
         if self.webhook is not None:
             a.router.add_post(STRIPE_PATH, self.handle_stripe)
         if self.checkout is not None:

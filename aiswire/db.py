@@ -50,6 +50,28 @@ class KeyCheckout:
 
 
 @dataclass(frozen=True)
+class KeyStatus:
+    """What a key's holder may see about it (GET /v1/key, aiswire/key_status.py): never its label, email or name."""
+    id: str
+    created_at: datetime
+    revoked: bool
+    use_kind: str | None
+    free_until: datetime | None
+    terms_version: str | None
+    max_connections: int
+    per_ip_connections: int | None
+    max_session_seconds: int | None
+    connects_per_ip_per_hour: int | None
+    plan: str | None                 # the paid plan in force, if any
+    sub_plan: str | None             # its latest subscription, in force or not
+    sub_status: str | None
+    sub_period_end: datetime | None
+    connections_24h: int
+    messages_24h: int
+    active_hours_7d: int
+
+
+@dataclass(frozen=True)
 class StationRow:
     id: str
     name: str
@@ -183,6 +205,7 @@ class Database(Protocol):
     async def key_seen(self, key_id: str) -> None: ...
     async def key_checkout(self, key_id: str) -> KeyCheckout | None: ...   # a key's checkout link (aiswire/billing.py)
     async def key_usage_add(self, rows: list[tuple[str, datetime, int, int]]) -> None: ...   # key, hour, conns, msgs
+    async def key_status(self, key_id: str) -> KeyStatus | None: ...   # what its holder may see (GET /v1/key)
     # The intake: stations.
     async def stations(self) -> list[StationRow]: ...
     async def station_minutes_add(self, rows: list[tuple[str, datetime, int]],
@@ -333,6 +356,30 @@ class PgDatabase:
             "on conflict (key_id, hour) do update set connections = u.connections + excluded.connections, "
             "messages = u.messages + excluded.messages",
             [(k, utc(h), c, m) for k, h, c, m in rows])
+
+    async def key_status(self, key_id: str) -> KeyStatus | None:
+        r = await self._p().fetchrow(
+            "select k.id, k.created_at, k.revoked_at is not null as revoked, k.use_kind, k.free_until, k.terms_version, "
+            "k.max_connections, k.per_ip_connections, k.max_session_seconds, k.connects_per_ip_per_hour, "
+            f"{_paid_plan(2, 3)} as plan, s.plan as sub_plan, s.status as sub_status, s.period_end as sub_period_end, "
+            "(select coalesce(sum(u.connections), 0) from public.key_usage u where u.key_id = k.id "
+            "and u.hour >= date_trunc('hour', now()) - interval '23 hours')::bigint as c24, "
+            "(select coalesce(sum(u.messages), 0) from public.key_usage u where u.key_id = k.id "
+            "and u.hour >= date_trunc('hour', now()) - interval '23 hours')::bigint as m24, "
+            "(select count(*) from public.key_usage u7 where u7.key_id = k.id and u7.messages > 0 "
+            "and u7.hour >= date_trunc('hour', now()) - interval '167 hours')::int as h7 "
+            "from public.stream_keys k left join lateral (select plan, status, period_end "
+            "from public.stripe_subscriptions where key_id = k.id order by updated_at desc limit 1) s on true "
+            "where k.id = $1::uuid", key_id, list(PAID_STATUSES), PAID_GRACE_S)
+        if r is None:
+            return None
+        return KeyStatus(id=str(r["id"]), created_at=r["created_at"], revoked=r["revoked"], use_kind=r["use_kind"],
+                         free_until=r["free_until"], terms_version=r["terms_version"],
+                         max_connections=r["max_connections"], per_ip_connections=r["per_ip_connections"],
+                         max_session_seconds=r["max_session_seconds"],
+                         connects_per_ip_per_hour=r["connects_per_ip_per_hour"], plan=r["plan"],
+                         sub_plan=r["sub_plan"], sub_status=r["sub_status"], sub_period_end=r["sub_period_end"],
+                         connections_24h=int(r["c24"]), messages_24h=int(r["m24"]), active_hours_7d=r["h7"])
 
     # -- stations ------------------------------------------------------------------------------------------------------
     async def stations(self) -> list[StationRow]:
