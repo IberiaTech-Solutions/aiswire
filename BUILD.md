@@ -691,8 +691,10 @@ address).** Namecheap only forwards mail *to* aiswire.com, into luis.lozoya.tech
    then "more professional like Standshot", then "Upload it into Gmail now" for the logo): the logo, a cyan rule,
    Luis Lozoya, AISWire, "Live AIS from real harbor stations, over one websocket", aiswire.com · support@ · GitHub,
    IberiaTech Solutions LLC, Charleston, SC. The personal address keeps its own signature.
-6. Test: send from support@ to Luis's personal address and check "Show original" for SPF, DKIM and DMARC pass, signed
-   by aiswire.com, no "via gmail.com", in the inbox.
+6. Tested Dec 21, 2026, 3:44 PM, support@ to Luis's personal address: Inbox, no "via gmail.com", delivered in a
+   second over TLS 1.3; SPF pass (return path rsend.aiswire.com), DKIM pass for aiswire.com, DMARC pass. The logo is
+   a Drive upload (the signature dialog takes only a link or Drive), shown 48 px; site/apple-touch-icon.png is the
+   same tile.
 
 **Search Console (Luis, Dec 21, 2026: "do indexing for ais").** Domain property aiswire.com in Luis's Search Console
 account (his personal Google account, with his other sites), verified by a `google-site-verification` TXT record at @ beside
