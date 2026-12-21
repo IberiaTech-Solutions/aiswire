@@ -106,7 +106,7 @@ operator decides, and the disagreement is listed under "Open conflicts" below.
 **What AISWire is.** A live AIS stream in AISStream's exact protocol, fully separate from Five Blasts: its own repo,
 Supabase project, intake and Fly app. The server is open source under AGPL-3.0; the site is aiswire.com. The stream
 address is fixed and never changes: `wss://stream.aiswire.com/v0/stream`. The brand is the signal mast mark in cyan.
-Amber belongs to Five Blasts and Standshot and is not used here.
+Amber belongs to the operator's other brands and is not used here.
 
 **State on Dec 20, 2026.** The home page is live at aiswire.com. The server is deployed. **Charleston 1 has posted
 to AISWire since 8:21 PM ET Dec 20, 2026**: its AIS-catcher took the AISWire output beside AISHub and the Five Blasts
@@ -435,8 +435,8 @@ checkout. Asked and answered:
   /admin shows each key's state. A subscription stays paid while Stripe calls it active, trialing or past_due, up to
   two days past its period.
 - **Stripe account:** a new, separate account named **AISWire** (acct_1Up7ZU…), with its sandbox (acct_1Up6Nh…).
-  It isn't inside Standshot or any other business's account, and it isn't in an organization, so Standshot was left
-  untouched. Going live needs Luis's verification of IberiaTech in Stripe.
+  It isn't inside any other business's account, and it isn't in an organization, so no other account was
+  touched. Going live needs Luis's verification of IberiaTech in Stripe.
 - **Managed Payments:** Stripe as merchant of record for an extra 3.5% (about $0.67 on Port, $1.72 on Coast). Stripe
   registers, collects and files sales tax and VAT, and handles fraud and disputes. Stripe's docs name Link, Stripe's
   checkout service, as the merchant of record the buyer sees: at checkout, on receipts and emails, in support, and on
@@ -475,6 +475,30 @@ https://buy.stripe.com/test_aFa4gygFDa9h4WF1od1Fe01) are superseded by the per-k
 mode makes none. Customer portal bpc_1Up83KBfB5dKtawp0G3YsALt:
 cancel at period end, no proration, card update, invoice history; login
 https://billing.stripe.com/p/login/test_6oU6oGfBzdltdtb1od1Fe00. Live mode needs all of these made again.
+
+**Live mode, set up (Dec 21, 2026, AISWire live acct_1Up7ZUBZFry9o2Gx, in the Dashboard with Luis; nothing charged).**
+Luis activated the account himself (IberiaTech Solutions LLC, Software as a service, the product description with the
+disclosure above, statement descriptor AISWIRE) and clicked its agreement. Managed Payments: set up, status "Ready to
+use", category Electronically Delivered Information Services - Business Use (txcd_10701410), shown "Eligible";
+checkout: prebuilt (Checkout Sessions), no payment links; prices exclude tax ($19 + tax); refund requests "Email me
+for approval" (Luis: the terms give no refund for part of a month; Link still refunds where the law requires one).
+- Products AISWire Port ($19.00/month, lookup key aiswire_port_monthly) and AISWire Coast ($49.00/month,
+  aiswire_coast_monthly), both txcd_10701410, both "Eligible" for Managed Payments.
+- Customer portal bpc_1Up8qiBZFry9o2GxaYKHVfjI: cancel at the end of the billing period, cancellation survey, no plan
+  switching or quantity changes; login https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00 (the /key page links
+  it).
+- Webhook we_1Up8sOBZFry9o2GxsxToYfl6 "aiswire-stream" to https://stream.aiswire.com/v1/stripe, active, the four events
+  (checkout.session.completed, customer.subscription.created/updated/deleted), snapshot payloads at API version
+  2025-08-27.basil: the Dashboard offers no 2025-03-31.basil (the server's own calls); later basil releases only add
+  fields, and the handler reads none that basil changed. Its signing secret was not shown to Claude.
+- Still Luis's: the restricted key (Checkout Sessions write, Prices read) and the two secrets on Fly
+  (`STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET`; `AISWIRE_BILLING_PORTAL` is the login above). Until the charging code
+  deploys, stream.aiswire.com has no /v1/stripe, so an event before then fails and Stripe retries it for 3 days.
+- Public details (Luis, "Fill all four"): support email support@aiswire.com (Namecheap forwarding: MX
+  eforward1-5.registrar-servers.com; support@ and a catch-all forward to the operator's Gmail, Dec 21), support URL https://aiswire.com/key, privacy https://aiswire.com/privacy, terms
+  https://aiswire.com/terms; branding left at Stripe's defaults. Nothing of the operator's other businesses is on the
+  account.
+- ~/.aiswire/ops/stripe-live.sh is superseded: the products, portal and webhook exist.
 
 The first test run (fixed payment link), through the real server code on 127.0.0.1 with the memory database and
 `stripe listen`:
@@ -550,7 +574,7 @@ waits on /admin, and the next key issued to the same email takes it; one that ca
 - **The /key page:** approved, minus the Subscribe buttons ("Approve, minus the buttons"). A plan is bought only
   through the per-key links in the key email, after the screen, so no stranger pays before being screened. The page
   keeps the plans table, the 30 free days, the renewal, cancel and statement lines, and a "Manage or cancel a plan"
-  link to Stripe's portal (the sandbox's until live).
+  link to Stripe's live portal.
 - **Terms v2 and the key email:** approved on Dec 21, 2026 ("Approve both"), after Luis's two edits to terms v2
   (renewal on the day the free period ended; "IberiaTech Solutions LLC is not liable") and the Link wording. Not
   published: terms v2 goes to aiswire.com/terms, and the email replaces the Dec 20 one, when paid plans open.
