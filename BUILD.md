@@ -837,6 +837,20 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
 5. Search Console, property aiswire.com: once https://aiswire.com/sitemap.xml and /robots.txt answer 200, submit the
    sitemap (Indexing → Sitemaps) and request indexing of https://aiswire.com/ in URL inspection.
 
+**Run on Dec 21, 2026 (Luis: "Yes, go live now"):**
+- Step 1 had nobody to write to: /admin showed 0 on the waitlist and 0 live keys (only the operator's own Dec 20 test
+  key, revoked), so no email was owed, and the README no longer says one was sent (Luis: "Cut the clause").
+- Migration 20261221060000_project.sql applied with the Supabase CLI (the only one missing; checked with a dry run).
+- `git push origin main`: 17fa844..d9cf975, a fast-forward; gitleaks clean, 116 tests, no personal address and no
+  Claude credit in the range. Vercel published the site at once.
+- `fly deploy`: release v12, healthy. Checked live: /health ok; /status with the labelled lines; /, /key, /terms,
+  /terms/v1, /privacy, /stations/charleston-1, /robots.txt, /sitemap.xml and /apple-touch-icon.png all 200; /terms
+  says "Version 2, published December 21, 2026" and "January 20, 2027"; /admin issues keys under version 2 of
+  December 21 with the plans and the sanctions check.
+- GitHub's About line gained "Free for personal use; paid plans from $19."
+- Search Console: sitemap submitted, "Success", 6 pages; indexing requested for https://aiswire.com/.
+- Still Luis's: the live client test with his own card (step 4), then cancel it in the portal.
+
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
 The repo stays public, but the deploy and backup runbooks moved to the operator's Mac (`~/.aiswire/ops/DEPLOY.md`,
