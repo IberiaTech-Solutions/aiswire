@@ -813,7 +813,11 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 >
 > So in step 2 the push is the moment the site goes public. The migration goes in first; `fly deploy` follows at
 > once, because the new site links checkout and shows the new /status, which only the new server provides.
-> `main` was merged locally on Dec 21, 2026 (b08b66a, 116 tests on it, gitleaks clean), and is not pushed.
+> `main` was merged locally on Dec 21, 2026 (312c715, 116 tests on it, gitleaks clean), and is not pushed. The same
+> day, before any push (Luis: "yes"), the unpushed commits after 17fa844 were rewritten so Luis's personal email
+> address appears nowhere in the history (it was in BUILD.md); the files at the tip are unchanged, the merge was
+> b08b66a before. Backups: tags `backup/main-before-address-strip` and `backup/charging-before-address-strip`, local
+> only and never to be pushed (they still hold the address).
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
    version 2 notice to every holder of a key issued before Dec 23. Both go out before step 2, because the README says
    the list was emailed the prices before the page changed. If the texts aren't approved, steps 2 to 4 wait.
