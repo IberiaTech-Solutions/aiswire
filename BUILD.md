@@ -848,7 +848,9 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
   says "Version 2, published December 21, 2026" and "January 20, 2027"; /admin issues keys under version 2 of
   December 21 with the plans and the sanctions check.
 - GitHub's About line gained "Free for personal use; paid plans from $19."
-- Search Console: sitemap submitted, "Success", 6 pages; indexing requested for https://aiswire.com/.
+- Search Console: sitemap submitted, "Success", 6 pages. The homepage is already on Google (the old version);
+  "Request indexing" hit the account's daily quota ("try again tomorrow"): ask again on Dec 22. The sitemap's
+  lastmod brings the recrawl anyway.
 - Still Luis's: the live client test with his own card (step 4), then cancel it in the portal.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
