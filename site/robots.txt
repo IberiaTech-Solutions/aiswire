@@ -1,0 +1,5 @@
+# aiswire.com: every page may be indexed. The key form's endpoint is not a page.
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://aiswire.com/sitemap.xml

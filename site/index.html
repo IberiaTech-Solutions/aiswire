@@ -4,18 +4,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://aiswire.com/">
 <title>AISWire: live AIS from real stations, over one websocket</title>
-<meta name="description" content="Live AIS from real US harbor stations, over one websocket. Works with your AISStream code: change the URL and the key. Open source.">
+<meta name="description" content="Live AIS from real harbor stations, over one websocket, starting in Charleston, SC. Works with your AISStream code: change the URL and the key. Open source.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0d1420">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="AISWire">
 <meta property="og:url" content="https://aiswire.com/">
 <meta property="og:title" content="AISWire: live AIS from real stations, over one websocket">
 <meta property="og:description" content="Works with your AISStream code: change the URL and the key. Starting in Charleston, SC. Open source.">
 <meta property="og:image" content="https://aiswire.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="AISWire. Live AIS from real stations, over one websocket. Works with your AISStream code: change the URL and the key.">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AISWire: live AIS from real stations, over one websocket">
+<meta name="twitter:description" content="Works with your AISStream code: change the URL and the key. Starting in Charleston, SC. Open source.">
+<meta name="twitter:image" content="https://aiswire.com/og.png">
+<meta name="twitter:image:alt" content="AISWire. Live AIS from real stations, over one websocket. Works with your AISStream code: change the URL and the key.">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/style.css">
@@ -50,6 +59,7 @@
         <a class="button" href="/key">Get a free key</a>
         <a class="quiet-link" href="#code">See the code</a>
       </div>
+      <p class="price-line">Personal use free. Port $19 a month, after 30 days free. AISStream closes December 31.</p>
       <p class="live-line" id="live-line" hidden></p>
     </div>
     <aside class="tape-wrap" aria-label="Messages as a client receives them">
@@ -149,9 +159,10 @@ func main() {
     "latitude": 32.78,
     "longitude": -79.92,
     "time_utc": "2026-12-20 15:00:00 +0000 UTC",
-<mark>    "Station": "Charleston 1"</mark>
-  },
-  "Message": { "PositionReport": { "Sog": 11.8, "Cog": 312.0, ... } }
+<mark>    "Station": "Charleston 1"</mark>  },
+  "Message": {
+    "PositionReport": { "Sog": 11.8, "Cog": 312.0, ... }
+  }
 }</code></pre>
       <dl class="notes">
         <div><dt>The envelope is AISStream's</dt>
@@ -225,8 +236,8 @@ func main() {
   <section id="pricing" class="sheet tint" aria-labelledby="h-price">
     <div class="sheet-inner">
       <h2 id="h-price">Plans</h2>
-      <p class="sub">Every plan carries the same stream. A commercial key is free for 30 days from the day it's issued,
-        and nobody pays anything before February 1, 2027.</p>
+      <p class="sub">Every plan carries the same stream. AISStream closes on December 31; a commercial key is free for 30
+        days from the day it's issued, and nobody pays anything before February 1, 2027.</p>
       <div class="price-grid">
         <div class="price">
           <h3>Personal</h3>
@@ -334,7 +345,7 @@ func main() {
       document.querySelector(".stations").classList.remove("stale");
       document.getElementById("stations-defs").textContent = `Ships, last hour: different vessels heard in the last 60 minutes, `
         + `as of ${clockAt(d.as_of)}` + (d.ships_counted_since ? `, counted since the server restarted at ${clockAt(d.ships_counted_since)}` : "")
-        + `. Read once a minute; the hero's live line and each station's page show the same count. Uptime: the share of minutes `
+        + `. Read once a minute. Uptime: the share of minutes `
         + `in the last 7 days with at least one good message.`;
       try { localStorage.setItem(LAST, JSON.stringify({ at: Date.now(), stations: d.stations })); } catch {}
       const n = d.hosts_offered;

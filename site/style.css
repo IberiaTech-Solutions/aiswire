@@ -128,12 +128,13 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .diff button:hover { border-color: var(--on-night); }
 .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
 .ctas .quiet-link { color: var(--on-night); }
+.price-line { margin: var(--s4) 0 0; font-size: 14px; color: var(--on-night-quiet); }
 
 .tape-wrap { position: relative; z-index: 2; grid-column: 3; grid-row: 1; align-self: start; }
 .tape-head { margin: 0 0 var(--s2); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-night-quiet); }
 .tape { display: grid; gap: var(--s2); min-height: 360px; align-content: start; }
 .tape pre { margin: 0; padding: 12px 14px; background: oklch(0.14 0.025 250 / 0.86); border: 1px solid oklch(1 0 0 / 0.08);
-            font-size: 10.5px; font-stretch: 75%; line-height: 1.6; color: var(--on-night-quiet); white-space: pre; overflow: hidden; border-radius: 4px; }
+            font-size: 10.5px; font-stretch: 75%; line-height: 1.6; color: var(--on-night-quiet); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; }   /* a long line wraps, never cut */
 .tape pre:first-child { border-color: oklch(0.82 0.12 210 / 0.5); }
 .tape pre:nth-child(2) { opacity: .55; }
 .tape .k { color: oklch(0.80 0.05 230); } .tape .s { color: var(--on-night); } .tape .n { color: var(--num); }
@@ -204,7 +205,8 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .anatomy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5) var(--s8); }
 .anatomy h2 { grid-column: 1 / -1; }
 /* The sample message sits in its own box in both themes (Luis's Dec 23 list, item 10). */
-.message { margin: 0; font-size: 13.5px; font-stretch: 87.5%; line-height: 1.75; padding: var(--s5); color: var(--ink); overflow-x: auto; align-self: start;
+.message { margin: 0; font-size: 13.5px; font-stretch: 87.5%; line-height: 1.75; padding: var(--s5); color: var(--ink); align-self: start;
+           white-space: pre-wrap; overflow-wrap: anywhere;   /* never cut off: a narrow screen wraps a line */
            background: var(--band); border: 1px solid color-mix(in oklch, var(--ink) 18%, transparent); border-radius: 6px; }
 .message mark { display: block; background: oklch(0.80 0.13 210 / 0.18); color: inherit; margin: 0 calc(-1 * var(--s5)); padding: 0 var(--s5); }
 .notes { margin: 0; display: grid; }

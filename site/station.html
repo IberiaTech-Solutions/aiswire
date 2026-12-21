@@ -108,6 +108,10 @@
 <script>
 (() => {
   const slug = (location.pathname.split("/").filter(Boolean)[1] || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+  if (slug) {   // one address per station page, whichever host or casing it was reached by
+    const c = document.createElement("link"); c.rel = "canonical"; c.href = `https://aiswire.com/stations/${slug}`;
+    document.head.appendChild(c);
+  }
   const api = `/stations/${slug}.json`;
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -278,7 +282,7 @@
     const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
     $("st-defs").textContent = `Ships, last hour: different vessels this station heard in the last 60 minutes, as of ${clock(d.as_of)}`
       + (d.ships_counted_since ? `, counted since the server restarted at ${clock(d.ships_counted_since)}` : "")
-      + ". The home page shows the same count. The charts below count by clock hour and by day.";
+      + ". The charts below count by clock hour and by day.";
     checks(d);
 
     $("st-24-note").textContent = `Messages and ships per hour, in the station's time (${zoneName}). The last bar is the hour under way.`;
