@@ -59,6 +59,15 @@ class HubTests(unittest.IsolatedAsyncioTestCase):
         hub.remove(s2)
         self.assertFalse(hub.by_key or hub.by_key_ip or hub.subscribers, "nothing left behind")
 
+    def test_no_client_address_in_the_logs(self):
+        """The privacy page: a connection's address is held in memory only, never written to the logs."""
+        import inspect, re
+        src = inspect.getsource(srv)
+        calls = re.findall(r"\blog\((?:[^()]|\([^()]*\))*\)", src)
+        self.assertTrue(any('"connected"' in c for c in calls), "the scan sees the stream's log lines")
+        clients = [c for c in calls if not c.startswith('log("listening"')]   # that one is the server's own address
+        self.assertEqual([c for c in clients if re.search(r"\b(peer|ip|addr|remote)\w*=", c)], [])
+
     async def test_slow_subscriber(self):
         hub = srv.Hub()
         key = KeyRecord("k", 5)
