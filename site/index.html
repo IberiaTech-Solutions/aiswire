@@ -4,16 +4,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AISWire: the drop-in replacement for AISStream's websocket</title>
-<meta name="description" content="AISStream closes on December 31, 2026. AISWire speaks its protocol: change one URL. AIS from US harbor stations, open source.">
+<title>AISWire: live AIS from real stations, over one websocket</title>
+<meta name="description" content="Live AIS from real US harbor stations, over one websocket. Works with your AISStream code: change the URL and the key. Open source.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0d1420">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://aiswire.com/">
-<meta property="og:title" content="AISWire: the drop-in replacement for AISStream's websocket">
-<meta property="og:description" content="Change one URL. AIS from US harbor stations, open source.">
+<meta property="og:title" content="AISWire: live AIS from real stations, over one websocket">
+<meta property="og:description" content="Works with your AISStream code: change the URL and the key. Starting in Charleston, SC. Open source.">
 <meta property="og:image" content="https://aiswire.com/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -37,8 +37,8 @@
     <canvas id="harbor" aria-label="Charleston Harbor: ships moving on a chart, replayed from NOAA's AIS record of October 12, 2024" role="img"></canvas>
     <div class="hero-words">
       <p class="deadline" id="countdown">AISStream closes on December 31, 2026.</p>
-      <h1 id="h-hero">The drop-in replacement for AISStream's websocket.</h1>
-      <p class="lede">Same subscription, same messages, same errors. Change the URL and the key, and your client keeps running.</p>
+      <h1 id="h-hero">Live AIS from real stations, over one websocket.</h1>
+      <p class="lede">It speaks AISStream's protocol: same subscription, same messages, same errors. Change the URL and the key, and your client keeps running.</p>
       <div class="diff" role="group" aria-label="The one change">
         <div class="del"><span aria-hidden="true">−</span> wss://stream.aisstream.io/v0/stream</div>
         <div class="add"><span aria-hidden="true">+</span> <span id="new-url">wss://stream.aiswire.com/v0/stream</span>

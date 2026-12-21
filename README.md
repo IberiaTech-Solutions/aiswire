@@ -1,6 +1,6 @@
 # AISWire
 
-**The drop-in replacement for AISStream's websocket. Change one URL.**
+**Live AIS from real stations, over one websocket. Works with your AISStream code: change the URL and the key.**
 
 AISStream closes on December 31, 2026, after four years as a free global AIS
 websocket. AISWire speaks its protocol: the same subscription message, the
