@@ -68,7 +68,7 @@ written by someone who had to answer the same question. I run Five Blasts, a
 harbor app that logs ship movements in nine harbors, and it ran on AISStream
 too.
 
-Prices and terms below are as of December 19, 2026. Check each service's own
+Prices and terms below are as of December 19, 2026 (Kystverket and AIS Fleet, December 20). Check each service's own
 page before you count on any of it.
 
 ### Services in the same format
@@ -102,6 +102,13 @@ use and are priced at checkout. Its terms bar passing the raw data on to
 anyone. Its sources page names government feeds in Finland and Norway, plus
 community stations without saying where they are.
 
+**Kystverket.** Norway's coastal administration streams raw AIS for Norwegian
+waters over a plain TCP socket, free and with no signup. It is raw NMEA, not
+JSON, so you parse the sentences yourself, and it covers Norway only. Fishing
+boats under 15 metres and leisure boats under 45 metres are left out. The data
+is under Norway's open government licence (NLOD) and must be credited to
+Kystverket. BarentsWatch offers the same data through an API.
+
 **VT Explorer.** Raw NMEA feeds over TCP or UDP and a live API, by
 subscription, priced on request by area and traffic. Its terms grant the right
 to view the data; copies, distribution and use in online services need a
@@ -116,6 +123,14 @@ redistribution and bar building a competing service on its data.
 facing app, so it fits internal tools better than products.
 
 **Data Docked.** 80 to 400 euros a month for terrestrial data.
+
+**AIS Fleet.** A map and apps for following vessels, from Saillogger LLC: free
+for five boats, 1.99 dollars a month for Plus and 4.99 for Pro, with an MCP
+server for AI assistants on the paid plans. For data, it sells single
+positions, tracks and port calls per request, paid over machine payment
+protocols, and a partner API by email. No live stream. Its sources page names
+its members' receivers, AISHub contributors and the Finnish and Norwegian
+government feeds.
 
 **Kpler, which owns MarineTraffic.** No public price. Everything by contract.
 Real coverage, real money.
@@ -148,6 +163,8 @@ request to remove your details goes by email (aiswire.com/privacy).
 - AISHub: https://www.aishub.net/terms
 - aprs.fi: https://aprs.fi/page/api
 - Pelyr: https://pelyr.com/pricing/, https://pelyr.com/pelyr-data-license and https://pelyr.com/sources
+- Kystverket: https://www.kystverket.no/sjotransport-og-havn/ais/tilgang-pa-ais-data/
+- AIS Fleet: https://aisfleet.com/docs/plans-and-billing/, https://aisfleet.com/docs/how-ais-works/ and https://aisfleet.com/llms.txt
 - VT Explorer: https://vtexplorer.com/ais-data-en and https://vtexplorer.com/terms-of-use-en
 - VesselFinder: https://www.vesselfinder.com/vessel-positions-api and https://www.vesselfinder.com/terms
 - Datalastic: https://datalastic.com/pricing/ and https://datalastic.com/terms-of-services/

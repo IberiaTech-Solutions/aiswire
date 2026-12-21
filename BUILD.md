@@ -137,7 +137,7 @@ landed in AISWire's table and was deleted; Five Blasts' own stream table holds n
 signup count, never the answers). The operator approves each request in one look and issues the key on the admin
 page: hashed, shown once, with the standard limits (connections, connections per address, longest session). Every key
 is tied to a name, an email and a port, so the January conversion is a list. Support goes to GitHub issues, not
-email. No key email is sent until the operator approves its text.
+email. The operator approved the key email's text on Dec 20, 2026 ("Approve as written"); it is kept privately with the posts, and he sends it from his own email. The first Bluesky thread went out from @aiswire.com the same night, with his yes.
 
 **Gates that do not move.**
 
@@ -148,6 +148,8 @@ email. No key email is sent until the operator approves its text.
 - Gijón's data stays out of the stream until counsel clears the extended licence and the host accepts it. Whether
   Gijón ever accepted the current host terms is unconfirmed: check the application record before any ask.
 - Nobody contacts a host without the operator's word.
+- AISWire joins openwatersio/awesome-ais-aggregators only once hosts can feed it: that list takes networks that
+  accept receivers' feeds. Draft the entry then and open the pull request with the operator's yes (Dec 20, 2026).
 - Copy is direct about the protocol and honest about coverage. If a number is not real, it is not on the page.
 
 ### Open conflicts (Dec 20, 2026, waiting on the operator)
