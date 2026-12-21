@@ -110,7 +110,7 @@ class RuleTests(unittest.TestCase):
         self.assertIsNotNone(c.take("A", position(366012345), self.now))
         self.assertIsNone(c.reason)
         self.assertEqual(c.counts["bad_mmsi"], 1)
-        self.assertEqual(c.by_station["A"], {"in": 2, "out": 1, "duplicate": 0, "excluded": 0, "bad_mmsi": 1, "jump": 0})
+        self.assertEqual(c.counts, {"in": 2, "out": 1, "duplicate": 0, "excluded": 0, "bad_mmsi": 1, "jump": 0})
 
     def test_impossible_jump_left_out(self):
         c = rules.Cleaner()
@@ -118,10 +118,10 @@ class RuleTests(unittest.TestCase):
         self.assertIsNotNone(c.take("A", position(366000020, 32.78, -79.92), t0, at=t0))
         # 0.5 km in a second: under JUMP_MIN_KM, never a jump (receive times shift with batching).
         self.assertIsNotNone(c.take("B", position(366000020, 32.7845, -79.92, sog=5.1), t0 + 1, at=t0 + 1))
-        # 15 km in 10 s: thousands of knots. Left out, and counted for the station that sent it.
+        # 15 km in 10 s: thousands of knots. Left out, and counted.
         self.assertIsNone(c.take("B", position(366000020, 32.92, -79.92, sog=5.2), t0 + 11, at=t0 + 11))
         self.assertEqual(c.reason, "jump")
-        self.assertEqual(c.by_station["B"]["jump"], 1)
+        self.assertEqual(c.counts["jump"], 1)
         # 20 knots for five minutes (about 3 km) from her last believed position is fine.
         self.assertIsNotNone(c.take("A", position(366000020, 32.812, -79.92, sog=20.0), t0 + 301, at=t0 + 301))
         # A late copy of an older report doesn't move her back in time, and isn't a jump.

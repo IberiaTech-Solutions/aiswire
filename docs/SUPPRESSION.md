@@ -81,6 +81,11 @@ two ships sharing one MMSI, or a GPS that slipped. Two checks leave them out.
    Only her own position reports are checked: a static message's position is the last one heard, never a new fix.
    Positions marked "not available" (91, 181) and 0, 0 are never checked.
 
+A line left out by either check is never counted as a ship heard and never used for range. Each station's page
+(aiswire.com/stations/`<slug>`, [STATIONS.md](STATIONS.md)) shows how many of its messages were checked over the last
+30 days and how many each check left out, so its host can see how clean its feed is. Government and Navy vessels'
+messages are not among those counted there.
+
 ## One transmission, sent once
 
 Two stations near each other often hear the same transmission. The stream sends it once.

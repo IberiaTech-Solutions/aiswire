@@ -120,8 +120,9 @@ class Contract:
         m = h.replace(minute=5)
         await self.db.station_minutes_add([(sid, m, 7), (sid, m + timedelta(minutes=1), 3)], {sid: m})
         today = datetime.now(timezone.utc).date()
-        await self.db.station_counts_add([(sid, h, 4, 2, [0.0] * 15 + [9.5], [3.25, 9.5])], [(sid, today, 6)])
-        await self.db.station_counts_add([(sid, h, 2, 1, [0.0] * 16, [1.0])], [(sid, today, 3)])   # after a restart
+        await self.db.station_counts_add([(sid, h, 4, 2, [0.0] * 15 + [9.5], [3.25, 9.5], 50, 2, 1)], [(sid, today, 6)])
+        # After a restart: fewer ships but (oddly) more checked. Each part keeps its own larger count, whole.
+        await self.db.station_counts_add([(sid, h, 2, 1, [0.0] * 16, [1.0], 80, 0, 3)], [(sid, today, 3)])
         page = await self.db.station_page("Page Station")
         self.assertEqual((page.lat, page.minutes_all), (32.7765, 2))
         self.assertEqual(page.first_minute, m)
@@ -130,6 +131,9 @@ class Contract:
         self.assertEqual((hour, ships, placed, sectors[15], dists), (h, 4, 2, 9.5, [3.25, 9.5]),
                          "a smaller count never replaces a larger one")
         self.assertEqual(page.ship_days, [(today, 6)])
+        self.assertEqual(page.check_hours, [(h, 80, 0, 3)])
+        with self.assertRaises(Exception):   # more left out than checked can't be stored
+            await self.db.station_counts_add([(sid, h - timedelta(hours=1), 1, 0, [], [], 1, 1, 1)], [])
         self.assertTrue(await self.db.station_point(sid, None, None))
         self.assertIsNone((await self.db.station_page("Page Station")).lat)
         await accept(self.db, sid, stream_use=False)

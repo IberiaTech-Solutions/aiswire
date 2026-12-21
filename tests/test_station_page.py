@@ -5,6 +5,7 @@ the in-process database. The station's point must never appear in what the page 
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -49,9 +50,13 @@ class Pure(unittest.TestCase):
         w.add("s1", "America/New_York", 2, t, 40.0, -79.9, point=POINT)                      # 800 km: a bad report
         w.add("s1", "America/New_York", 3, t, None, None, point=POINT)                       # no position
         w.add("s2", "America/New_York", 4, t, *north, point=None)                            # no point: no range
+        for reason in (None, None, "duplicate", "bad_mmsi", "jump", "excluded"):
+            w.check("s1", t, reason)
         hours, days = w.rows()
         by = {r[0]: r for r in hours}
-        _, hour, ships, placed, sectors, dists = by["s1"]
+        _, hour, ships, placed, sectors, dists, checked, bad, jumps = by["s1"]
+        self.assertEqual((checked, bad, jumps), (5, 1, 1), "a government vessel's message is not among those checked")
+        self.assertEqual(by["s2"][6:], (0, 0, 0))
         self.assertEqual((ships, placed, len(dists)), (3, 1, 1))
         self.assertAlmostEqual(dists[0], 10.0, delta=0.1)
         self.assertAlmostEqual(sectors[0], 10.0, delta=0.1)
@@ -85,8 +90,15 @@ class Page(unittest.TestCase):
                                created_at=first, last_post_at=datetime.fromtimestamp(now - 30, timezone.utc),
                                lat=POINT[0], lon=POINT[1], first_minute=first,
                                minutes_all=sum(m for _, m, _ in hourly), hourly=hourly, ship_hours=ship_hours,
-                               ship_days=[(datetime(2026, 12, 20).date(), 40)])
+                               ship_days=[(datetime(2026, 12, 20).date(), 40)],
+                               check_hours=[(this_hour - timedelta(days=40), 900, 9, 0),     # before the 30 days
+                                            (this_hour - timedelta(hours=1), 1000, 3, 2), (this_hour, 0, 0, 0),
+                                            (this_hour, 600, 1, 4)])
         got = sp.page(d, now, "online", 9, 2)
+        self.assertEqual(got["checks"], {"since": None, "checked": 1600, "bad_mmsi": 4, "jump": 6, "kept_pct": 99.4},
+                         "the last 30 days only; counting began before them")
+        recent = sp.page(dataclasses.replace(d, check_hours=d.check_hours[1:]), now, "online", 9, 2)["checks"]
+        self.assertEqual(recent["since"], (this_hour - timedelta(hours=1)).isoformat(), "when counting began")
         self.assertEqual([x["day"] for x in got["days"]], ["2026-12-18", "2026-12-19", "2026-12-20"],
                          "days from the first one only")
         self.assertEqual([x["uptime"] for x in got["days"]], [100.0, 50.0, 100.0])
@@ -112,6 +124,7 @@ class Page(unittest.TestCase):
                                hourly=[], ship_hours=[], ship_days=[])
         got = sp.page(d, now, "not_connected", 0, 0)
         self.assertIsNone(got["range"])
+        self.assertIsNone(got["checks"], "nothing checked yet: no figures, never zeros")
         self.assertEqual((got["days"], got["last_24h"], got["uptime_30d"], got["streak_days"]), ([], [], None, 0))
 
 
@@ -141,17 +154,22 @@ class Endpoint(unittest.TestCase):
             s.take("Charleston 1", line, None, t[0])
         [line] = sentences(class_a(366900001, 32.75, -79.86, 54, 1720, 170, 0))   # US federal block: never counted
         s.take("Charleston 1", line, None, t[0])
+        [line] = sentences(class_a(123456789, 32.75, -79.86, 54, 1720, 170, 0))   # no such MMSI: left out, checked
+        s.take("Charleston 1", line, None, t[0])
         minute = datetime.fromtimestamp(t[0] // 60 * 60, timezone.utc)
         asyncio.run(db.station_minutes_add([(sid, minute, 3)], {}))
         asyncio.run(s.flush())
-        [(_, hour), (ships, placed, sectors, dists)] = [k for k in db.ship_hours.items()][0]
+        [(_, hour), (ships, placed, sectors, dists, checked, bad, jumps)] = [k for k in db.ship_hours.items()][0]
         self.assertEqual((ships, placed), (2, 2), "a government vessel is never counted")
+        self.assertEqual((checked, bad, jumps), (3, 1, 0), "the impossible MMSI checked and left out; not the government one")
 
         resp = asyncio.run(s.handle_station_page(FakeRequest("charleston-1.json")))
         self.assertEqual(resp.status, 200)
         got = json.loads(resp.body)
         self.assertEqual((got["name"], got["state"], got["ships_last_hour"]), ("Charleston 1", "online", 2))
         self.assertEqual(got["range"]["placed"], 2)
+        self.assertEqual(got["checks"], {"since": hour.isoformat(), "checked": 3, "bad_mmsi": 1, "jump": 0,
+                                         "kept_pct": 66.7})
         self.assertNotIn("32.7765", resp.body.decode())
         self.assertNotIn("-79.9311", resp.body.decode())
         self.assertEqual(resp.headers["Access-Control-Allow-Origin"], "*")

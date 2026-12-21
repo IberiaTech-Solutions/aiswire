@@ -71,7 +71,8 @@ class MemoryDatabase:
         self.keys: dict[str, _Key] = {}
         self.stations_: dict[str, _Station] = {}
         self.minutes: dict[tuple[str, datetime], int] = {}
-        self.ship_hours: dict[tuple[str, datetime], tuple] = {}   # (station, hour) -> (ships, placed, sectors, dists)
+        # (station, hour) -> (ships, placed, sectors, dists, checked, bad_mmsi, jumps)
+        self.ship_hours: dict[tuple[str, datetime], tuple] = {}
         self.ship_days: dict[tuple[str, object], int] = {}
         self.usage: dict[tuple[str, datetime], list[int]] = {}
         self.waitlist_: list[WaitlistRow] = []
@@ -135,14 +136,18 @@ class MemoryDatabase:
 
     async def station_counts_add(self, hours, days) -> None:
         self._call("station_counts_add", hours, days)
-        for sid, hour, ships, placed, sectors, dists in hours:
+        for sid, hour, ships, placed, sectors, dists, checked, bad, jumps in hours:
             if sid not in self.stations_:
                 raise ValueError("foreign key: no such station")
             if utc(hour).timestamp() % 3600:
                 raise ValueError("hour not on the hour")
-            old = self.ship_hours.get((sid, utc(hour)))
-            if old is None or ships >= old[0]:
-                self.ship_hours[(sid, utc(hour))] = (ships, placed, list(sectors), list(dists))
+            if min(checked, bad, jumps) < 0 or bad + jumps > checked:
+                raise ValueError("check: station_hours_checks_within")
+            old =self.ship_hours.get((sid, utc(hour)))
+            new = (ships, placed, list(sectors), list(dists), checked, bad, jumps)
+            if old is not None:
+                new = (new[:4] if ships >= old[0] else old[:4]) + (new[4:] if checked >= old[4] else old[4:])
+            self.ship_hours[(sid, utc(hour))] = new
         for sid, day, ships in days:
             if sid not in self.stations_:
                 raise ValueError("foreign key: no such station")
@@ -170,7 +175,8 @@ class MemoryDatabase:
                                lon=s.lon if s.range_shown else None,
                                first_minute=good[0] if good else None, minutes_all=len(good),
                                hourly=[(h, c[0], c[1]) for h, c in sorted(hourly.items())],
-                               ship_hours=ships, ship_days=days)
+                               ship_hours=[r[:5] for r in ships], ship_days=days,
+                               check_hours=[(r[0], *r[5:]) for r in ships])
 
     # -- /admin --------------------------------------------------------------------------------------------------------
     async def key_issue(self, new: NewKey) -> str:

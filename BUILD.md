@@ -341,7 +341,7 @@ agreement before that host's station's data is used. The carve-out is the operat
   the key holder paid in the 12 months before the claim and 100 US dollars.
 - Section 8, notice before ending early access or changing what is offered: 30 days, by the email on the key.
 - Section 9, governing law: South Carolina, United States, with the state or federal courts in Charleston County. It
-  assumes IberiaTech Solutions LLC is a South Carolina company; check that against its formation papers.
+  rests on IberiaTech Solutions LLC being a South Carolina company, which the operator confirmed on Dec 21, 2026.
 - Section 3's definition of what may be shared: kept exactly as drafted, its counsel question removed.
 
 **How acceptance is recorded and enforced.**
@@ -379,8 +379,8 @@ mismatch flagged with the published texts was fixed in the code or the page, nev
    hand issue stops keeping up.
 6. **The privacy page's address** is AISWire's own: support@aiswire.com, a Namecheap forward set on December 20, 2026.
 
-Still open: the governing-law clause assumes a South Carolina company. The operator is checking the LLC's state of
-formation against its papers, and the clause stays unchanged until then.
+Settled Dec 21, 2026 (Luis: "the LLC was formed in South Carolina"): IberiaTech Solutions LLC is a South Carolina
+company, so section 9's governing law (South Carolina, the courts in Charleston County) stands as published.
 
 ## Lines that can't be right (Dec 21, 2026, Luis: "start building the data-quality rules")
 
@@ -388,8 +388,15 @@ The first of the four ideas from AIS Commons' docs (Luis, Dec 20, 2026: all four
 The stream's rules (`aiswire/rules.py`, docs/SUPPRESSION.md) now also leave out an MMSI no ITU-R M.585 format allows
 (0, too long, an unused prefix, a country code outside 201 to 775), and a ship's own position report that jumps more
 than 1 km faster than 100 knots from her last believed position (by receive time; forgotten after 10 minutes; the
-third jump in a row is believed). Ships heard and range never count either. Each station's counts per rule are kept
-(`Cleaner.by_station`) for the host's page, the next idea. Next: the check counts on the station page, the quick
+third jump in a row is believed). Ships heard and range never count either.
+
+**The checks on each station's page (Dec 21, 2026, Luis: "yes").** The page has a section, "Lines that can't be
+right": over the last 30 days, the station's messages checked, those left out as no such MMSI and as an impossible
+jump, and the share that passed (`checks` in /stations/<slug>.json). The server counts them per UTC hour beside the
+ships (`Watch.check`) and writes them to `station_hours` once a minute (migration 20261221040000: `checked`,
+`bad_mmsi`, `jumps`, never more left out than checked). After a restart each part of an hour keeps its larger count,
+whole. Government and Navy vessels' messages are not among those checked, so no figure moves with them. The in-memory
+`Cleaner.by_station` from that morning is gone: a restart lost it, and the stored hours replace it. Next: the quick
 start and the try-it key box.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)

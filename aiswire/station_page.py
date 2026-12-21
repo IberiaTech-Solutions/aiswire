@@ -6,11 +6,14 @@ Everything on it is measured by this server, never typed in:
 - uptime, hours on watch, messages and the busiest hours come from station_minutes (good sentences per minute);
 - ships per hour and per day, and how far they were, come from Watch below: the server counts every ship it hears,
   per station, and writes the counts once a minute (station_hours, station_days);
+- the checks: how many of the station's messages the rules looked at each hour, and how many they left out as lines
+  that can't be right (an impossible MMSI, a position that jumped), counted by Watch too and written with the ships;
 - range needs the station's point, which only the operator sets on /admin. The point never leaves the server: the
   page gets a neighborhood, the centre of a 2 km grid cell (the station lies within about 1.4 km of it), and
   distances.
 
-A ship the rules leave out (docs/SUPPRESSION.md) is never counted, as on the public list. A restart loses the counts
+A ship the rules leave out as government or Navy (docs/SUPPRESSION.md) is never counted, as on the public list, and
+her messages are not among those checked either, so nothing on the page moves with them. A restart loses the counts
 held in memory for the hour and day under way; the page then shows the larger of the two.
 """
 from __future__ import annotations
@@ -87,19 +90,37 @@ class _Hour:
     ships: set = field(default_factory=set)
     far: dict = field(default_factory=dict)                     # MMSI -> farthest km this hour
     sectors: list = field(default_factory=lambda: [0.0] * SECTORS)
+    checked: int = 0                                           # messages the rules looked at (government ones aside)
+    bad_mmsi: int = 0                                          # of those, left out for an MMSI no format allows
+    jumps: int = 0                                             # of those, left out for a position that jumped
 
 
 class Watch:
-    """Ships heard per station: per UTC hour (with how far) and per local day. Held until written; a cell whose hour
-    or day is over is dropped once it has been written."""
+    """Ships heard per station: per UTC hour (with how far and the checks) and per local day. Held until written; a
+    cell whose hour or day is over is dropped once it has been written."""
 
     def __init__(self):
         self.hours: dict[tuple[str, int], _Hour] = {}
         self.days: dict[tuple[str, date], set] = {}
 
+    def _hour(self, station_id: str, now: float) -> _Hour:
+        return self.hours.setdefault((station_id, int(now // 3600) * 3600), _Hour())
+
+    def check(self, station_id: str, now: float, reason: str | None) -> None:
+        """One message the rules looked at, with why it was left out (aiswire.rules.Cleaner.reason), if it was.
+        A government or Navy vessel's message is not counted at all."""
+        if reason == "excluded":
+            return
+        h = self._hour(station_id, now)
+        h.checked += 1
+        if reason == "bad_mmsi":
+            h.bad_mmsi += 1
+        elif reason == "jump":
+            h.jumps += 1
+
     def add(self, station_id: str, tz: str, mmsi: int, now: float, lat=None, lon=None,
             point: tuple[float, float] | None = None) -> None:
-        h = self.hours.setdefault((station_id, int(now // 3600) * 3600), _Hour())
+        h = self._hour(station_id, now)
         h.ships.add(mmsi)
         self.days.setdefault((station_id, datetime.fromtimestamp(now, zone(tz)).date()), set()).add(mmsi)
         if point is None or not usable(lat, lon):
@@ -114,9 +135,11 @@ class Watch:
             h.sectors[s] = km
 
     def rows(self) -> tuple[list[tuple], list[tuple]]:
-        """(hours, days) to write: (station_id, hour, ships, placed, sectors, distances) and (station_id, day, ships)."""
+        """(hours, days) to write: (station_id, hour, ships, placed, sectors, distances, checked, bad_mmsi, jumps) and
+        (station_id, day, ships)."""
         hours = [(sid, datetime.fromtimestamp(t, timezone.utc), len(c.ships), len(c.far),
-                  [round(k, 2) for k in c.sectors], sorted(round(k, 2) for k in c.far.values()))
+                  [round(k, 2) for k in c.sectors], sorted(round(k, 2) for k in c.far.values()),
+                  c.checked, c.bad_mmsi, c.jumps)
                  for (sid, t), c in self.hours.items()]
         days = [(sid, d, len(s)) for (sid, d), s in self.days.items()]
         return hours, days
@@ -147,6 +170,7 @@ class StationPageData:
     hourly: list                           # (UTC hour, minutes with a sentence, messages), the last 31 days
     ship_hours: list                       # (UTC hour, ships, placed, sectors, distances), the last 31 days
     ship_days: list                        # (local day, ships), the last 31 days
+    check_hours: list = field(default_factory=list)   # (UTC hour, checked, bad_mmsi, jumps), the last 31 days
 
 
 def _pct(part: float, whole: float) -> float | None:
@@ -239,12 +263,25 @@ def page(d: StationPageData, now: float, state: str, ships_last_hour: int, only_
             rng.update({"typical_km": round(median(distances), 1), "p90_km": round(_percentile(distances, 0.9), 1),
                         "farthest_km": round(sectors[far], 1), "farthest_toward": COMPASS[far]})
 
+    # The checks over the last 30 days: lines that can't be right, left out (docs/SUPPRESSION.md, rule 2).
+    checks = None
+    counted = [r for r in d.check_hours if r[1] > 0]
+    if counted:
+        recent = [r for r in counted if r[0] >= window_start.replace(minute=0, second=0, microsecond=0)]
+        began = min(r[0] for r in counted)
+        checked = sum(r[1] for r in recent)
+        bad, jumps = sum(r[2] for r in recent), sum(r[3] for r in recent)
+        # since: when the checks began counting, while that is inside the 30 days; null once they cover all 30.
+        checks = {"since": began.astimezone(timezone.utc).isoformat() if began > window_start else None,
+                  "checked": checked, "bad_mmsi": bad, "jump": jumps,
+                  "kept_pct": _pct(checked - bad - jumps, checked)}
+
     return {
         "name": d.name, "slug": slug(d.name), "area": d.area, "tz": d.tz, "state": state,
         "last_heard": d.last_post_at.astimezone(timezone.utc).isoformat() if d.last_post_at else None,
         "on_stream_since": first.astimezone(timezone.utc).isoformat() if first else None,
         "uptime_30d": uptime_30d, "hours_on_watch": d.minutes_all // 60, "streak_days": streak,
         "ships_last_hour": ships_last_hour, "only_here_last_hour": only_here_last_hour,
-        "days": days, "busiest_hours": by_hour, "last_24h": last_24h, "range": rng,
+        "days": days, "busiest_hours": by_hour, "last_24h": last_24h, "range": rng, "checks": checks,
         "as_of": now_dt.isoformat(timespec="seconds"),
     }

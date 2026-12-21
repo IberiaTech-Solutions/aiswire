@@ -65,6 +65,16 @@
       </div>
     </section>
 
+    <section class="st-sec st-rules" aria-labelledby="h-rules">
+      <h2 id="h-rules">Lines that can't be right</h2>
+      <p class="caption" id="st-rules-note">Every message this station sends is checked before it reaches the stream. A
+        message from an MMSI no ITU format allows, or a position a ship couldn't have reached from her last one, is left
+        out: not sent, not counted as a ship, not used for range (<a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SUPPRESSION.md">the
+        published rule</a>). Most come from the ships' own transponders (a number never set, a GPS fault, two ships
+        sharing one), not from the station.</p>
+      <div id="st-rules"></div>
+    </section>
+
     <section class="st-sec" aria-labelledby="h-days">
       <h2 id="h-days">Day by day</h2>
       <p class="caption">Ship counts began on December 20, 2026, 10:04 PM ET; days and hours before that show uptime and
@@ -285,6 +295,18 @@
       const lab = d.busiest_hours.map((_, h) => (h % 3 === 0 ? (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`) : ""));
       bars($("ch-busy"), d.busiest_hours, lab, { label: "Messages by hour of the day", w: 1040, h: 160 });
     } else empty($("ch-busy"), "Not enough yet.");
+
+    const c = d.checks;
+    if (c) {
+      const over = c.since ? `Since ${sinceFmt.format(new Date(c.since))}` : "Last 30 days";
+      $("st-rules").innerHTML = '<dl class="st-facts">' +
+        `<div><dt>Messages checked <span class="quiet">${esc(over)}</span></dt><dd>${fmt(c.checked)}</dd></div>` +
+        `<div><dt>Left out: no such MMSI</dt><dd>${fmt(c.bad_mmsi)}</dd></div>` +
+        `<div><dt>Left out: impossible jump</dt><dd>${fmt(c.jump)}</dd></div>` +
+        `<div><dt>Passed</dt><dd>${c.kept_pct === null ? "–" : `${c.kept_pct}%`}</dd></div></dl>`;
+    } else {
+      $("st-rules").innerHTML = '<p class="st-empty">Nothing checked yet. The counts start with the next minute\'s write.</p>';
+    }
 
     const r = d.range;
     if (r && r.placed > 0) {

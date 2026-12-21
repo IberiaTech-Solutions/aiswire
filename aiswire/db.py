@@ -290,17 +290,26 @@ class PgDatabase:
                         "where id = $1", [(s, utc(t)) for s, t in last_posts.items()])
 
     async def station_counts_add(self, hours: list[tuple], days: list[tuple]) -> None:
-        """An hour or a day is written whole; a smaller count (a restart part way through) never replaces a larger."""
+        """An hour or a day is written whole; a smaller count (a restart part way through) never replaces a larger.
+        In an hour the ships (with how far) and the checks are each kept whole: the larger ship count's, the larger
+        checked count's."""
         import json
         async with self._p().acquire() as con:
             async with con.transaction():
                 if hours:
                     await con.executemany(
-                        "insert into public.station_hours as h (station_id, hour, ships, placed, sectors, distances) "
-                        "values ($1, $2, $3, $4, $5::jsonb, $6::jsonb) on conflict (station_id, hour) do update set "
-                        "ships = excluded.ships, placed = excluded.placed, sectors = excluded.sectors, "
-                        "distances = excluded.distances where excluded.ships >= h.ships",
-                        [(s, utc(t), n, p, json.dumps(sec), json.dumps(dist)) for s, t, n, p, sec, dist in hours])
+                        "insert into public.station_hours as h (station_id, hour, ships, placed, sectors, distances, "
+                        "checked, bad_mmsi, jumps) values ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9) "
+                        "on conflict (station_id, hour) do update set "
+                        "ships = greatest(h.ships, excluded.ships), "
+                        "placed = case when excluded.ships >= h.ships then excluded.placed else h.placed end, "
+                        "sectors = case when excluded.ships >= h.ships then excluded.sectors else h.sectors end, "
+                        "distances = case when excluded.ships >= h.ships then excluded.distances else h.distances end, "
+                        "checked = greatest(h.checked, excluded.checked), "
+                        "bad_mmsi = case when excluded.checked >= h.checked then excluded.bad_mmsi else h.bad_mmsi end, "
+                        "jumps = case when excluded.checked >= h.checked then excluded.jumps else h.jumps end",
+                        [(s, utc(t), n, p, json.dumps(sec), json.dumps(dist), c, b, j)
+                         for s, t, n, p, sec, dist, c, b, j in hours])
                 if days:
                     await con.executemany(
                         "insert into public.station_days as d (station_id, day, ships) values ($1, $2, $3) "
@@ -324,7 +333,7 @@ class PgDatabase:
             "coalesce(sum(messages), 0)::bigint as m from public.station_minutes "
             "where station_id = $1 and minute >= now() - interval '31 days' group by 1 order by 1", st["id"])
         ships = await p.fetch(
-            "select hour, ships, placed, sectors, distances from public.station_hours "
+            "select hour, ships, placed, sectors, distances, checked, bad_mmsi, jumps from public.station_hours "
             "where station_id = $1 and hour >= now() - interval '31 days' order by hour", st["id"])
         days = await p.fetch(
             "select day, ships from public.station_days where station_id = $1 "
@@ -339,7 +348,8 @@ class PgDatabase:
             hourly=[(utc(r["h"]), int(r["n"]), int(r["m"])) for r in hourly],
             ship_hours=[(utc(r["hour"]), r["ships"], r["placed"], arr(r["sectors"]), arr(r["distances"]))
                         for r in ships],
-            ship_days=[(r["day"], r["ships"]) for r in days])
+            ship_days=[(r["day"], r["ships"]) for r in days],
+            check_hours=[(utc(r["hour"]), r["checked"], r["bad_mmsi"], r["jumps"]) for r in ships])
 
     # -- /admin --------------------------------------------------------------------------------------------------------
     async def key_issue(self, new: NewKey) -> str:

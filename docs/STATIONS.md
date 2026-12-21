@@ -106,6 +106,12 @@ by the server (`aiswire/station_page.py`); none is typed in.
   it), a 2 km radius, the farthest ship heard in each of 16 directions over 30 days (`sectors_km`), the median and
   90th-percentile distance, and how many positions were placed. A position more than 150 km from the station is taken
   as a bad report and left out.
+- **Lines that can't be right (`checks`):** over the last 30 days, `checked` (the station's messages the rules looked
+  at), `bad_mmsi` and `jump` (those left out as an MMSI no format allows or a position that jumped,
+  [SUPPRESSION.md](SUPPRESSION.md)), and `kept_pct` (the share that passed). Counted per UTC hour in `station_hours`
+  with the ships, written once a minute; a restart keeps the larger count of the hour, as for ships. `since` is when
+  counting began while that is inside the 30 days, then null. Null altogether until anything has been checked.
+  Government and Navy vessels' messages are not counted here, so nothing on the page moves with them.
 - **What to check:** the page reads the state and today's uptime and says what a host should look at (power, network,
   AIS-catcher, the antenna). There is no host sign-in yet: the page is public, like the list.
 

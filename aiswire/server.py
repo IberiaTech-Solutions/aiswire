@@ -474,6 +474,9 @@ class StreamServer:
             return
         out = self.cleaner.take(station, envelope, now, at=self._decode_time)
         mmsi = envelope["MetaData"].get("MMSI")
+        place = self.places.get(station)
+        if place is not None:
+            self.watch.check(place.id, now, self.cleaner.reason)   # the station page's checks
         # Ships heard count every vessel the rules allow, duplicates included; never an impossible MMSI, a government
         # vessel, or (for range) a position that jumped.
         if mmsi is not None and self.cleaner.reason not in ("excluded", "bad_mmsi"):
@@ -482,7 +485,6 @@ class StreamServer:
             ships.move_to_end(mmsi)
             while len(ships) > SHIPS_MAX:
                 ships.popitem(last=False)
-            place = self.places.get(station)
             if place is not None:
                 meta = envelope["MetaData"]
                 point = (place.lat, place.lon) if place.lat is not None and place.lon is not None else None

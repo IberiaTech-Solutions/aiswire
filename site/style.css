@@ -340,5 +340,7 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .st-facts dt { color: var(--quiet); }
 .st-facts dd { margin: 0; font-family: var(--mono); font-size: 15px; text-align: right; min-width: 0; }
 .st-facts dd .quiet { display: block; font-family: var(--body); font-size: 14px; }
+.st-rules .st-facts { max-width: 34em; }
+.st-facts dt .quiet { display: block; font-size: 13px; }
 .st-foot { margin-top: var(--s7); }
 @media (max-width: 760px) { .st-two, .st-range { grid-template-columns: minmax(0, 1fr); } }

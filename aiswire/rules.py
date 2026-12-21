@@ -135,7 +135,6 @@ class Cleaner:
         self._tracks: OrderedDict[int, list] = OrderedDict()     # mmsi -> [lat, lon, at, jumps in a row]
         self._pruned_at = 0.0
         self.counts = {"in": 0, "out": 0, **{r: 0 for r in REASONS}}
-        self.by_station: dict[str, dict[str, int]] = {}         # each station's own counts, for its host
         self.reason: str | None = None                           # why the last message was left out, if it was
 
     @staticmethod
@@ -157,27 +156,20 @@ class Cleaner:
             return float(lat), float(lon)
         return self._positions.get(meta.get("MMSI"), (None, None))
 
-    def _count(self, station: str, key: str) -> None:
-        self.counts[key] += 1
-        mine = self.by_station.get(station)
-        if mine is None:
-            mine = self.by_station[station] = {"in": 0, "out": 0, **{r: 0 for r in REASONS}}
-        mine[key] += 1
-
-    def _drop(self, station: str, reason: str) -> None:
+    def _drop(self, reason: str) -> None:
         self.reason = reason
-        self._count(station, reason)
+        self.counts[reason] += 1
 
     def take(self, station: str, envelope: dict, now: float, at: float | None = None) -> dict | None:
         """The envelope to send, with MetaData.Station; None when a rule leaves it out (self.reason says which).
         `at` is the receive time, for the jump check; `now` the server's clock. Never changes its input."""
         self.reason = None
-        self._count(station, "in")
+        self.counts["in"] += 1
         meta = envelope["MetaData"]
         mmsi = meta["MMSI"]
         mtype = envelope["MessageType"]
         if not valid_mmsi(mmsi):
-            self._drop(station, "bad_mmsi")
+            self._drop("bad_mmsi")
             return None
         # Learned before any rule, from every station, so a ship declared military by one station is left out of
         # every station's copies.
@@ -185,21 +177,21 @@ class Cleaner:
         if st is not None:
             self._remember(self._statics, mmsi, st, STATIC_MAX)
         if excluded_mmsi(mmsi) or self._statics.get(mmsi) in EXCLUDED_SHIP_TYPES:
-            self._drop(station, "excluded")
+            self._drop("excluded")
             return None
         if mtype in OWN_POSITION_TYPES:
             body = (envelope.get("Message") or {}).get(mtype) or {}
             blat, blon = body.get("Latitude"), body.get("Longitude")
             if _usable(blat, blon) and self._jumped(mmsi, float(blat), float(blon), now if at is None else at):
-                self._drop(station, "jump")
+                self._drop("jump")
                 return None
         lat, lon = meta.get("latitude"), meta.get("longitude")
         if _number(lat) and _number(lon):
             self._remember(self._positions, mmsi, (float(lat), float(lon)), POSITION_MAX)
         if not self._first_copy((mmsi, mtype, json.dumps(envelope["Message"], sort_keys=True)), station, now):
-            self._drop(station, "duplicate")
+            self._drop("duplicate")
             return None
-        self._count(station, "out")
+        self.counts["out"] += 1
         out = dict(envelope)
         out_meta = dict(meta)
         # AISStream's MetaData carries MMSI_String (a number, as AISStream sends it); the decoder doesn't make it.
