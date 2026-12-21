@@ -778,9 +778,10 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 >   nothing.
 > - **Fly does not deploy on a push.** Releases v1 to v11 were each a `fly deploy` from this Mac; the push of 17fa844
 >   made no release. The stream server changes only with step 2's `fly deploy`.
-> - **Supabase does not apply migrations from the repo**: they go in by hand with the Supabase CLI. Nothing here can
->   see whether a GitHub integration was ever switched on in the Supabase dashboard; Project Settings, Integrations
->   says (Luis).
+> - **Supabase does not apply migrations from the repo**: they go in by hand with the Supabase CLI. Checked in the
+>   dashboard on Dec 21, 2026: the aiswire project has no GitHub and no Vercel integration, and no connections.
+> - **Checked on GitHub the same day:** Vercel is the only app on the repo and the organization; no webhooks, deploy
+>   keys, environments or Actions secrets; no rules on main.
 >
 > So in step 2 the push is the moment the site goes public. The migration goes in first; `fly deploy` follows at
 > once, because the new site links checkout and shows the new /status, which only the new server provides.
