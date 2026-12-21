@@ -303,6 +303,10 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .result:empty { display: none; }
 .result.bad { color: var(--alarm); }
 .fine { font-size: 15px; color: var(--quiet); margin: 0; }
+.stations-note { margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border-left: 3px solid var(--alarm); background: var(--paper);
+                 font-size: 15px; color: var(--ink); }
+.stations-note[hidden] { display: none; }
+.stations.stale .state, .stations.stale .num { opacity: .7; }
 .manage { margin: var(--s4) 0 0; }
 .subscribed { display: none; scroll-margin-top: 240px; margin: 0 0 var(--s4); padding: var(--s4); border: 1px solid var(--online); font-weight: 600; }
 .subscribed:target { display: block; }
@@ -365,6 +369,7 @@ form .button[disabled] { opacity: .6; cursor: default; }
 /* The hero's live line: real numbers from the public station list, shown only while a station is online */
 .live-line { display: flex; align-items: center; gap: 10px; margin: var(--s5) 0 0; font-size: 14px; color: var(--on-night-quiet); }
 .live-line strong { color: var(--on-night); font-weight: 600; font-variant-numeric: tabular-nums; }
+.live-line[hidden] { display: none; }   /* without this, display: flex kept a stale "Live now" line showing */
 .live-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .live-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid var(--accent); opacity: 0;
                    animation: live-ring 2.8s ease-out infinite; }
