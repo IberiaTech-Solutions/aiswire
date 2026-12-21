@@ -10,7 +10,7 @@ import unittest
 from tests import pg
 
 TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist",
-          "public.station_hours", "public.station_days", "public.station_acceptances"}
+          "public.station_hours", "public.station_days", "public.station_acceptances", "public.stripe_subscriptions"}
 ANON_COLUMNS = {"email", "port", "plan", "can_host", "name"}
 
 
@@ -99,7 +99,8 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({(t, p) for g, t, p in table_level if g == "aiswire_server"},
                          {("stations", "SELECT"), ("station_minutes", "SELECT"), ("stream_keys", "SELECT"),
                           ("key_usage", "SELECT"), ("waitlist", "SELECT"), ("station_hours", "SELECT"),
-                          ("station_days", "SELECT"), ("station_acceptances", "SELECT")})
+                          ("station_days", "SELECT"), ("station_acceptances", "SELECT"),
+                          ("stripe_subscriptions", "SELECT")})
         cols = await self.con.fetch(
             "select grantee, table_name, column_name, privilege_type from information_schema.column_privileges "
             "where table_schema = 'public' and grantee in ('anon', 'authenticated', 'aiswire_server') "
@@ -112,7 +113,12 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("stream_keys", "revoked_at", "UPDATE"), server)
         self.assertNotIn(("stream_keys", "key_hash", "UPDATE"), server, "a key's hash never changes")
         self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage",
-                                                     "station_hours", "station_days", "station_acceptances"})
+                                                     "station_hours", "station_days", "station_acceptances",
+                                                     "stripe_subscriptions"})
+        self.assertNotIn(("stripe_subscriptions", "id", "UPDATE"), server, "a subscription's id never changes")
+        for c in ("use_kind", "free_until", "country", "screened_at"):
+            self.assertIn(("stream_keys", c, "INSERT"), server)
+            self.assertNotIn(("stream_keys", c, "UPDATE"), server, f"a key's {c} is set at issue only")
         self.assertIn(("stations", "lat", "UPDATE"), server)
         self.assertFalse({c for tb, c, pv in server if tb == "station_acceptances" and pv == "UPDATE"},
                          "an acceptance is never changed")

@@ -30,15 +30,17 @@ import time
 import uuid
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Awaitable, Callable
 from urllib.parse import urlsplit
 
 from aiohttp import web
 
+from .billing import Links
 from .db import Database, DuplicateName, NewKey
 from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
+from .plans import (FREE_DAYS, OFAC_SEARCH, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
 from .terms import HOST_LICENCE_VERSION, INTERIM_NOTICE, TERMS_VERSION
 
 ENV_PASSWORD_HASH = "ADMIN_PASSWORD_HASH"
@@ -302,6 +304,7 @@ class AdminHooks:
     client_address: Callable[[web.Request], str]
     key_revoked: Callable[[str], Awaitable[None]]
     stations_changed: Callable[[], Awaitable[None]]
+    key_changed: Callable[[str], None] = lambda key_id: None   # a key's paid state changed: drop its cached answer
 
 
 class FormError(ValueError):
@@ -310,9 +313,11 @@ class FormError(ValueError):
 
 class Admin:
     def __init__(self, db: Database, password_hash: str, session_secret: str, hooks: AdminHooks, *,
-                 clock: Callable[[], float] = time.time, log: Callable[..., None] = lambda event, **fields: None):
+                 clock: Callable[[], float] = time.time, log: Callable[..., None] = lambda event, **fields: None,
+                 links: Links = Links()):
         parse_password_hash(password_hash)   # refuse a malformed hash at start
         self.db = db
+        self.links = links
         self._password_hash = password_hash
         self.signer = Signer(session_secret)
         self.hooks = hooks
@@ -478,7 +483,14 @@ class Admin:
             f'<td>{when(k.created_at)}</td><td>{when(k.last_seen_at)}</td>'
             f'<td>{k.connections_24h} connections, {k.messages_24h} messages</td>'
             f'<td>{f"version {esc(k.terms_version)}" if k.terms_version else "none recorded"}</td>'
+            f'<td>{esc(k.use_kind or "")}{f" ({esc(k.country)})" if k.country else ""}</td>'
+            f'<td>{self._paid_cell(k)}</td>'
             f'<td>{self._revoke_cell(k)}</td></tr>' for k in keys)
+        waiting = await self.db.subscriptions_unlinked()
+        waiting_rows = "".join(
+            f'<tr><td>{esc(s.email or "")}</td><td>{esc(PLANS[s.plan].name if s.plan in PLANS else "")}</td>'
+            f'<td>{esc(s.status or "")}</td><td>{when(s.period_end)}</td><td><code>{esc(s.id)}</code></td></tr>'
+            for s in waiting)
         demo = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in DEMO_LIMITS.items())
         live = sum(1 for k in keys if not k.revoked_at)
         body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
@@ -490,6 +502,11 @@ class Admin:
                 f'<label>Email <input type="email" name="email" maxlength="254"></label>'
                 f'<label>Port <input type="text" name="port" maxlength="{MAX_PERSON}" '
                 f'placeholder="Charleston Harbor"></label>'
+                f'<label>Use <select name="use_kind"><option value="">(the demo key only)</option>'
+                + "".join(f'<option value="{u}">{u}</option>' for u in USES) +
+                f'</select></label>'
+                f'<label>Country (2 letters) <input type="text" name="country" maxlength="2" pattern="[A-Za-z]{{2}}" '
+                f'placeholder="US"></label>'
                 f'<label>Connections <input type="number" name="max_connections" min="1" max="100" '
                 f'placeholder="{DEFAULT_MAX_CONNECTIONS}"></label>'
                 f'<label>Per address <input type="number" name="per_ip_connections" min="1" max="100"></label>'
@@ -497,7 +514,17 @@ class Admin:
                 f'<label>New connections per address per hour <input type="number" name="connects_per_ip_per_hour" '
                 f'min="1" max="3600"></label></div>'
                 f'<label class="check"><input type="checkbox" name="demo" value="1"> The public demo key (blank limits '
-                f'become: {esc(demo)})</label><button>Issue the key</button>'
+                f'become: {esc(demo)})</label>'
+                f'<label class="check"><input type="checkbox" name="screened" value="1"> I searched the name and the '
+                f'company on <a href="{OFAC_SEARCH}" target="_blank" rel="noopener">OFAC\'s Sanctions List Search</a>: '
+                f'no match. Refused countries: {esc(", ".join(REFUSED_COUNTRIES.values()))}. '
+                f'{esc(REFUSED_REGIONS_NOTE)}</label>'
+                f'<button>Issue the key</button>'
+                f'<p class="note">Personal keys are free with {USE_CONNECTIONS["personal"]} connection, never for '
+                f'commercial use; host keys are free while the host\'s station is on watch. A commercial key is free '
+                f'for {FREE_DAYS} days from today, then needs a plan ('
+                + ", ".join(f"{p.name} ${p.usd_month}/month, {p.max_connections} connections" for p in PLANS.values())
+                + f') or it lapses. The next page gives its checkout links.</p>'
                 f'<p class="note">The key is shown once, on the next page. Only its SHA-256 is stored. A key for a '
                 f'person carries their name, email and port (from the waitlist); the demo key carries none.</p>'
                 f'<p class="note">Every key is issued under the terms, version {esc(TERMS_VERSION)}, and its record '
@@ -507,8 +534,30 @@ class Admin:
                 f'Blank limits mean none (connections: {DEFAULT_MAX_CONNECTIONS}).</p>'
                 + table('<th>Label</th><th>Name</th><th>Email</th><th>Port</th><th>Connections</th><th>Per address</th>'
                         '<th>Session seconds</th><th>New per address per hour</th><th>Issued</th><th>Last seen</th>'
-                        '<th>Last 24 h</th><th>Terms</th><th></th>', rows, "No keys yet. Issue the first above."))
+                        '<th>Last 24 h</th><th>Terms</th><th>Use</th><th>Paid</th><th></th>', rows,
+                        "No keys yet. Issue the first above.")
+                + '<h2>Subscriptions waiting for a key</h2><p class="note">Bought on aiswire.com/key before a key '
+                  'existed. The next key issued to the same email takes it; if you refuse the request, refund it in '
+                  'Stripe.</p>'
+                + table('<th>Email</th><th>Plan</th><th>Status</th><th>Paid to</th><th>Subscription</th>',
+                        waiting_rows, "None."))
         return self._page("Keys", body, nonce, status)
+
+    def _paid_cell(self, k) -> str:
+        if k.use_kind != "commercial":
+            return "free" if k.use_kind else ""
+        if k.plan in PLANS:
+            return f"{esc(PLANS[k.plan].name)} ({esc(k.sub_status or '')})"
+        until = k.free_until.timestamp() if k.free_until else 0
+        state = "free until" if until > self.clock() else "lapsed"
+        cell = f"{state} {when(k.free_until)}{f' ({esc(k.sub_status)})' if k.sub_status else ''}"
+        # Its checkout links again, for a key issued before they were set or whose email went astray.
+        links = self.links.for_key(k.id) if not k.revoked_at else {}
+        if links:
+            cell += ('<details><summary>Checkout links</summary>'
+                     + "".join(f'<p>{esc(PLANS[s].name)}: <code>{esc(u)}</code></p>' for s, u in links.items())
+                     + '</details>')
+        return cell
 
     @staticmethod
     def _revoke_cell(k) -> str:
@@ -543,13 +592,38 @@ class Admin:
         limits = {name: self._int(form, name) for name in LIMIT_RANGES}
         if demo:
             limits = {k: (v if v is not None else DEMO_LIMITS[k]) for k, v in limits.items()}
+        # The use and the screen (aiswire/plans.py): every key but the demo key has both.
+        use = str(form.get("use_kind", "")).strip().lower() or None
+        country = str(form.get("country", "")).strip().upper() or None
+        now = datetime.fromtimestamp(self.clock(), timezone.utc)
+        free_until = screened_at = None
+        if demo:
+            if use is not None:
+                raise FormError("The demo key has no use: leave Use blank")
+            country = None
+        else:
+            if use not in USES:
+                raise FormError("Use: personal, host or commercial")
+            if country is None or not re.fullmatch(r"[A-Z]{2}", country):
+                raise FormError("Country: the holder's two-letter country code")
+            if country in REFUSED_COUNTRIES:
+                self.log("key_refused", reason="country")
+                raise FormError(f"Refused: no key goes to {REFUSED_COUNTRIES[country]} (terms, the sanctions line)")
+            if str(form.get("screened", "")) != "1":
+                raise FormError("Search the name and company on OFAC's Sanctions List Search first, then tick the box")
+            screened_at = now
+            if limits["max_connections"] is None:
+                limits["max_connections"] = USE_CONNECTIONS[use]
+            if use == "commercial":
+                free_until = now + timedelta(days=FREE_DAYS)
         key = new_key()
         return key, NewKey(key_hash=key_hash(key), label=label, email=email, name=name, port=port,
                            max_connections=limits["max_connections"] or DEFAULT_MAX_CONNECTIONS,
                            per_ip_connections=limits["per_ip_connections"],
                            max_session_seconds=limits["max_session_seconds"],
                            connects_per_ip_per_hour=limits["connects_per_ip_per_hour"], demo=demo,
-                           terms_version=TERMS_VERSION)
+                           terms_version=TERMS_VERSION, use_kind=use, free_until=free_until, country=country,
+                           screened_at=screened_at)
 
     async def key_issue(self, request: web.Request) -> web.Response:
         nonce, form = await self._guard(request, post=True)
@@ -558,7 +632,22 @@ class Admin:
         except FormError as exc:
             return await self._keys(nonce, str(exc), status=400)
         key_id = await self.db.key_issue(new)
-        self.log("key_issued", key=key_id, demo=new.demo)
+        self.log("key_issued", key=key_id, demo=new.demo, use=new.use_kind)
+        paid = ""
+        if new.use_kind == "commercial":
+            took = await self.db.subscriptions_link_email(key_id, new.email) if new.email else 0
+            if took:
+                self.hooks.key_changed(key_id)
+            links = self.links.for_key(key_id)
+            paid = (f'<p>Commercial: free until <strong>{when(new.free_until)}</strong> ({FREE_DAYS} days), then a '
+                    f'plan or it lapses.'
+                    + (f' It took {took} subscription(s) already bought with {esc(new.email)}: it is paid now.' if took
+                       else '') + '</p>'
+                    + ("<ul>" + "".join(f'<li>{esc(PLANS[s].name)} (${PLANS[s].usd_month}/month): '
+                                        f'<code>{esc(u)}</code></li>' for s, u in links.items()) + "</ul>"
+                       if links else '<p class="err">No checkout links yet (STRIPE_API_KEY unset): the keys list '
+                                     'shows them once it is set.</p>')
+                    + (f'<p>Manage or cancel: <code>{esc(self.links.portal)}</code></p>' if self.links.portal else ''))
         body = (f'<p>Key for <strong>{esc(new.label)}</strong>{" (the demo key)" if new.demo else ""}. '
                 f'Copy it now: it is shown this once and cannot be shown again. Only its SHA-256 is stored.</p>'
                 f'<code class="once">{esc(key)}</code>'
@@ -567,7 +656,7 @@ class Admin:
                 f'{limit(new.connects_per_ip_per_hour)}.</p>'
                 f'<p>It connects to <code>wss://{esc(request.host)}/v0/stream</code> exactly as an AISStream key '
                 f'does.</p><p>Issued under the terms, version {esc(TERMS_VERSION)}, recorded with the key. Send this '
-                f'notice with it:</p><p class="notice">{esc(INTERIM_NOTICE)}</p>'
+                f'notice with it:</p><p class="notice">{esc(INTERIM_NOTICE)}</p>{paid}'
                 f'<p><a href="/admin/keys">Back to keys</a></p>')
         return self._page("Key issued", body, nonce)
 

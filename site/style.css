@@ -253,6 +253,8 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .result:empty { display: none; }
 .result.bad { color: var(--alarm); }
 .fine { font-size: 15px; color: var(--quiet); margin: 0; }
+.plans { margin: 0 0 var(--s7); }
+.plans .fine { margin: var(--s3) 0; }
 .prose h2 { margin: var(--s7) 0 var(--s3); font-size: 22px; font-stretch: 105%; }
 .prose p, .prose li { color: var(--ink); }
 .prose ul { padding-left: 20px; margin: 0 0 var(--s4); }

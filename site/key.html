@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Get a key · AISWire</title>
-<meta name="description" content="Request a free AISWire key during early access.">
+<meta name="description" content="AISWire keys: free for personal use and for hosts; Port and Coast plans for commercial use, with 30 free days.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -25,8 +25,37 @@
 
 <main class="wrap">
   <div class="page col">
+    <!-- DRAFT (charging branch, Dec 21, 2026): plans and checkout, for Luis's approval before the open day.
+         The checkout links are Stripe TEST links until Luis switches Stripe to live. -->
     <h1>Get a key</h1>
-    <p class="lede">Keys are free during early access. Each one is issued by hand, so tell us what you need.</p>
+    <p class="lede">Personal use is free, and so is hosting a station. Commercial keys are free for 30 days, then Port or
+      Coast. Every key is issued by hand, so tell us what you need.</p>
+
+    <section class="plans" aria-labelledby="h-plans">
+      <h2 id="h-plans">Plans</h2>
+      <table class="compare">
+        <thead><tr><th scope="col">Plan</th><th scope="col">Price</th><th scope="col">Connections</th><th scope="col">For</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Personal</th><td>Free</td><td>1</td><td>Your own projects, learning, research. Not for a business.</td></tr>
+          <tr><th scope="row">Host</th><td>Free</td><td>2</td><td>While your station is on watch.</td></tr>
+          <tr><th scope="row">Port</th><td>$19 a month</td><td>2</td><td>Commercial use.</td></tr>
+          <tr><th scope="row">Coast</th><td>$49 a month</td><td>10</td><td>Commercial use at more scale.</td></tr>
+          <tr><th scope="row">Business</th><td>From $499 a month</td><td>By agreement</td><td><a href="mailto:support@aiswire.com?subject=AISWire%20Business">Talk to us</a>.</td></tr>
+        </tbody>
+      </table>
+      <p class="fine">Every plan carries the same stream. Prices are in US dollars, before any tax added at checkout.</p>
+      <p>A commercial key is free for 30 days from the day we issue it. Then you subscribe with the link in your key
+        email, or the key stops working. We never hold a card for you, so nothing is charged unless you subscribe.</p>
+      <p class="fine">A plan renews every month at the same price until you cancel. Cancel in one click in Stripe's
+        customer portal, linked from every receipt: it stops the next renewal, and your key works to the end of the month
+        you paid for. Link, Stripe's checkout, sells the subscription as merchant of record and adds any sales tax or
+        VAT; your card statement shows it as "LINK.COM*" followed by AISWire. The links to
+        subscribe come in your key email, so the plan attaches to your key.
+        <a href="https://billing.stripe.com/p/login/test_6oU6oGfBzdltdtb1od1Fe00" id="billing-portal">Manage or cancel a plan</a>.
+        <a href="/terms">Terms</a>.</p>
+    </section>
+
+    <h2>Request a key</h2>
 
     <form id="key-form" novalidate>
       <div>

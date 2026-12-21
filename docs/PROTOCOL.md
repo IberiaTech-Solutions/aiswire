@@ -76,6 +76,7 @@ Anything refused is answered with one message, `{"error": "<text>"}`, and the so
 |---|---|
 | The key is unknown or revoked (AISStream's own wording) | `Api Key Is Not Valid` |
 | The key database could not be reached and this key has not been seen recently | `Api Key could not be verified right now, try again shortly` |
+| A commercial key past its 30 free days with no paid plan (draft: charging branch) | `Api Key's free period has ended: subscribe at aiswire.com/key to keep using it` |
 | No subscription within 3 seconds | `Subscription message not received within 3 seconds of connecting` |
 | The key already has its maximum number of open connections | `Too many connections for this Api Key` |
 | The key already has its maximum from this client address | `Too many connections for this Api Key from this address` |

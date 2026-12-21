@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from .plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from .station_page import StationPageData
 
 DB_TIMEOUT_S = 10.0
@@ -32,6 +33,20 @@ class KeyRow:
     connects_per_ip_per_hour: int | None
     demo: bool
     revoked: bool
+    use_kind: str | None = None          # personal, host or commercial; none for keys issued before plans
+    free_until: datetime | None = None   # a commercial key's free period's end
+    plan: str | None = None              # the paid plan in force (port or coast), from its Stripe subscription
+
+
+@dataclass(frozen=True)
+class KeyCheckout:
+    """What a key's checkout link needs: whose it is, its use, its free period's end and any plan in force."""
+    id: str
+    email: str | None
+    use_kind: str | None
+    free_until: datetime | None
+    revoked: bool
+    plan: str | None
 
 
 @dataclass(frozen=True)
@@ -65,6 +80,12 @@ class KeyListing:
     connections_24h: int
     messages_24h: int
     terms_version: str | None = None     # the AISWire terms version it was issued under; none before Dec 20, 2026
+    use_kind: str | None = None
+    free_until: datetime | None = None
+    country: str | None = None
+    screened_at: datetime | None = None
+    plan: str | None = None              # the paid plan in force, if any
+    sub_status: str | None = None        # its latest Stripe subscription's status, if it has one
 
 
 @dataclass(frozen=True)
@@ -133,6 +154,21 @@ class NewKey:
     name: str | None = None      # the key holder's name; none for the demo key
     port: str | None = None      # the port or area the key is for
     terms_version: str | None = None   # the AISWire terms version shown at issue (aiswire/terms.py)
+    use_kind: str | None = None        # personal, host or commercial (aiswire/plans.py); none for the demo key
+    free_until: datetime | None = None # commercial only: issue + plans.FREE_DAYS
+    country: str | None = None         # the holder's country (ISO 3166-1 alpha-2), screened at issue
+    screened_at: datetime | None = None   # when the operator searched OFAC's list for the name and company
+
+
+@dataclass(frozen=True)
+class Subscription:
+    """A Stripe subscription as the webhook last recorded it (public.stripe_subscriptions)."""
+    id: str
+    email: str | None
+    key_id: str | None
+    plan: str | None
+    status: str | None
+    period_end: datetime | None
 
 
 class Database(Protocol):
@@ -141,6 +177,7 @@ class Database(Protocol):
     # The stream: keys.
     async def key_lookup(self, key_hash: str) -> KeyRow | None: ...
     async def key_seen(self, key_id: str) -> None: ...
+    async def key_checkout(self, key_id: str) -> KeyCheckout | None: ...   # a key's checkout link (aiswire/billing.py)
     async def key_usage_add(self, rows: list[tuple[str, datetime, int, int]]) -> None: ...   # key, hour, conns, msgs
     # The intake: stations.
     async def stations(self) -> list[StationRow]: ...
@@ -153,6 +190,13 @@ class Database(Protocol):
     async def key_issue(self, new: NewKey) -> str: ...
     async def key_revoke(self, key_id: str) -> bool: ...
     async def keys_list(self) -> list[KeyListing]: ...
+    # Stripe (the webhook, and /admin linking a subscription bought before its key by the same email).
+    async def subscription_link(self, sub_id: str, customer: str | None, email: str | None,
+                                key_id: str | None) -> str | None: ...
+    async def subscription_status(self, sub_id: str, customer: str | None, plan: str | None, status: str,
+                                  period_end: datetime | None, at: datetime) -> str | None: ...
+    async def subscriptions_link_email(self, key_id: str, email: str) -> int: ...
+    async def subscriptions_unlinked(self) -> list[Subscription]: ...
     async def station_add(self, name: str, area: str, token_hash: str) -> str: ...
     async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool: ...
     async def station_point(self, station_id: str, lat: float | None, lon: float | None) -> bool: ...
@@ -216,6 +260,16 @@ RANGE = ("coalesce((select a.range_shown from public.station_acceptances a where
 _KEY_COLS = "id, max_connections, per_ip_connections, max_session_seconds, connects_per_ip_per_hour, demo"
 
 
+def _paid_plan(statuses: int, grace: int) -> str:
+    """The paid plan in force for key k: its subscription that Stripe calls active, trialing or past_due, up to its
+    period's end plus the grace (parameters $statuses: the statuses, $grace: the grace in seconds; aiswire/plans.py).
+    With two in force, the bigger plan (more connections) counts."""
+    rank = " ".join(f"when '{p.slug}' then {p.max_connections}" for p in PLANS.values())
+    return ("(select s.plan from public.stripe_subscriptions s where s.key_id = k.id and s.plan is not null "
+            f"and s.status = any(${statuses}::text[]) and s.period_end > now() - make_interval(secs => ${grace}) "
+            f"order by case s.plan {rank} else 0 end desc, s.period_end desc limit 1)")
+
+
 class PgDatabase:
     """asyncpg against AISWire's Postgres. No prepared-statement cache, so either Supabase's direct connection or its
     pooler (session or transaction mode) works."""
@@ -244,13 +298,23 @@ class PgDatabase:
     # -- keys ----------------------------------------------------------------------------------------------------------
     async def key_lookup(self, key_hash: str) -> KeyRow | None:
         r = await self._p().fetchrow(
-            f"select {_KEY_COLS}, revoked_at is not null as revoked from public.stream_keys where key_hash = $1",
-            key_hash)
+            f"select {_KEY_COLS}, revoked_at is not null as revoked, use_kind, free_until, {_paid_plan(2, 3)} as plan "
+            "from public.stream_keys k where key_hash = $1", key_hash, list(PAID_STATUSES), PAID_GRACE_S)
         if r is None:
             return None
         return KeyRow(id=str(r["id"]), max_connections=r["max_connections"],
                       per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
-                      connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"], revoked=r["revoked"])
+                      connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"], revoked=r["revoked"],
+                      use_kind=r["use_kind"], free_until=r["free_until"], plan=r["plan"])
+
+    async def key_checkout(self, key_id: str) -> KeyCheckout | None:
+        r = await self._p().fetchrow(
+            f"select id, email, use_kind, free_until, revoked_at is not null as revoked, {_paid_plan(2, 3)} as plan "
+            "from public.stream_keys k where id = $1::uuid", key_id, list(PAID_STATUSES), PAID_GRACE_S)
+        if r is None:
+            return None
+        return KeyCheckout(id=str(r["id"]), email=r["email"], use_kind=r["use_kind"], free_until=r["free_until"],
+                           revoked=r["revoked"], plan=r["plan"])
 
     async def key_seen(self, key_id: str) -> None:
         await self._p().execute(
@@ -355,11 +419,13 @@ class PgDatabase:
     async def key_issue(self, new: NewKey) -> str:
         r = await self._p().fetchval(
             "insert into public.stream_keys (key_hash, label, email, name, port, max_connections, per_ip_connections, "
-            "max_session_seconds, connects_per_ip_per_hour, demo, terms_version, terms_accepted_at) "
-            "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $11::text is null then null else now() end) "
-            "returning id",
+            "max_session_seconds, connects_per_ip_per_hour, demo, terms_version, terms_accepted_at, use_kind, "
+            "free_until, country, screened_at) "
+            "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, case when $11::text is null then null else now() end, "
+            "$12, $13, $14, $15) returning id",
             new.key_hash, new.label, new.email, new.name, new.port, new.max_connections, new.per_ip_connections,
-            new.max_session_seconds, new.connects_per_ip_per_hour, new.demo, new.terms_version)
+            new.max_session_seconds, new.connects_per_ip_per_hour, new.demo, new.terms_version, new.use_kind,
+            new.free_until, new.country, new.screened_at)
         return str(r)
 
     async def key_revoke(self, key_id: str) -> bool:
@@ -371,17 +437,64 @@ class PgDatabase:
         rows = await self._p().fetch(
             "select k.id, k.label, k.email, k.name, k.port, k.max_connections, k.per_ip_connections, k.max_session_seconds, "
             "k.connects_per_ip_per_hour, k.demo, k.created_at, k.revoked_at, k.last_seen_at, k.terms_version, "
+            "k.use_kind, k.free_until, k.country, k.screened_at, "
+            f"{_paid_plan(1, 2)} as plan, (select s.status from public.stripe_subscriptions s where s.key_id = k.id "
+            "order by s.updated_at desc limit 1) as sub_status, "
             "coalesce(sum(u.connections), 0)::bigint as c24, coalesce(sum(u.messages), 0)::bigint as m24 "
             "from public.stream_keys k left join public.key_usage u "
             "on u.key_id = k.id and u.hour >= date_trunc('hour', now()) - interval '23 hours' "
-            "group by k.id order by k.revoked_at is not null, k.created_at desc")
+            "group by k.id order by k.revoked_at is not null, k.created_at desc", list(PAID_STATUSES), PAID_GRACE_S)
         return [KeyListing(id=str(r["id"]), label=r["label"], email=r["email"], name=r["name"], port=r["port"],
                            max_connections=r["max_connections"],
                            per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
                            connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"],
                            created_at=r["created_at"], revoked_at=r["revoked_at"], last_seen_at=r["last_seen_at"],
                            connections_24h=int(r["c24"]), messages_24h=int(r["m24"]),
-                           terms_version=r["terms_version"]) for r in rows]
+                           terms_version=r["terms_version"], use_kind=r["use_kind"], free_until=r["free_until"],
+                           country=r["country"], screened_at=r["screened_at"], plan=r["plan"],
+                           sub_status=r["sub_status"]) for r in rows]
+
+    # -- Stripe --------------------------------------------------------------------------------------------------------
+    async def subscription_link(self, sub_id: str, customer: str | None, email: str | None,
+                                key_id: str | None) -> str | None:
+        """A checkout finished: the subscription, who bought it and (from the checkout's client_reference_id) the key
+        it pays for, when that names a key. A key once linked is never moved. Returns the linked key, if any."""
+        r = await self._p().fetchval(
+            "insert into public.stripe_subscriptions as s (id, customer, email, key_id) values ($1, $2, $3, "
+            "(select k.id from public.stream_keys k where k.id::text = $4)) on conflict (id) do update set "
+            "customer = coalesce(excluded.customer, s.customer), email = coalesce(excluded.email, s.email), "
+            "key_id = coalesce(s.key_id, excluded.key_id), updated_at = now() returning key_id",
+            sub_id, customer, email, key_id)
+        return str(r) if r is not None else None
+
+    async def subscription_status(self, sub_id: str, customer: str | None, plan: str | None, status: str,
+                                  period_end: datetime | None, at: datetime) -> str | None:
+        """A subscription's plan, status and paid period, from a Stripe event created at `at`; an older event than
+        the one already recorded changes nothing. Returns the key it pays for, if linked."""
+        r = await self._p().fetchrow(
+            "insert into public.stripe_subscriptions as s (id, customer, plan, status, period_end, status_at) "
+            "values ($1, $2, $3, $4, $5, $6) on conflict (id) do update set "
+            "customer = coalesce(excluded.customer, s.customer), plan = excluded.plan, status = excluded.status, "
+            "period_end = excluded.period_end, status_at = excluded.status_at, updated_at = now() "
+            "where s.status_at is null or excluded.status_at >= s.status_at returning key_id",
+            sub_id, customer, plan, status, period_end, at)
+        if r is None:
+            r = await self._p().fetchrow("select key_id from public.stripe_subscriptions where id = $1", sub_id)
+        return str(r["key_id"]) if r is not None and r["key_id"] is not None else None
+
+    async def subscriptions_link_email(self, key_id: str, email: str) -> int:
+        """A key just issued takes any subscription bought with the same email that no key has yet."""
+        rows = await self._p().fetch(
+            "update public.stripe_subscriptions set key_id = $1, updated_at = now() "
+            "where key_id is null and email = $2 returning id", key_id, email.lower())
+        return len(rows)
+
+    async def subscriptions_unlinked(self) -> list[Subscription]:
+        rows = await self._p().fetch(
+            "select id, email, key_id, plan, status, period_end from public.stripe_subscriptions "
+            "where key_id is null order by created_at desc")
+        return [Subscription(id=r["id"], email=r["email"], key_id=None, plan=r["plan"], status=r["status"],
+                             period_end=r["period_end"]) for r in rows]
 
     async def station_add(self, name: str, area: str, token_hash: str) -> str:
         import asyncpg

@@ -37,6 +37,7 @@ AISSTREAM_TYPES = frozenset({
 # The errors, sent as {"error": ...}. The invalid key's wording is AISStream's own; the rest are this server's.
 ERR_KEY = "Api Key Is Not Valid"
 ERR_KEY_UNVERIFIED = "Api Key could not be verified right now, try again shortly"
+ERR_KEY_LAPSED = "Api Key's free period has ended: subscribe at aiswire.com/key to keep using it"
 ERR_TIMEOUT = "Subscription message not received within 3 seconds of connecting"
 ERR_TOO_MANY = "Too many connections for this Api Key"
 ERR_TOO_MANY_IP = "Too many connections for this Api Key from this address"

@@ -66,6 +66,11 @@ services IberiaTech Solutions runs. What it grants AISWire, in short:
 
 ## For counsel
 
+> **Current as of Dec 21, 2026.** Still open for the January review: sanctions and export (especially for the Business
+> tier), the three EU questions (GDPR Article 3(2)(b), Article 27, Spain's Ley 11/2022), and the licence transfer
+> wording below. Settled by Luis without counsel: the governing law (South Carolina, confirmed), our EU database
+> right (not asserted), and charging (terms version 2, [TERMS-V2-DRAFT.md](TERMS-V2-DRAFT.md), with its own list).
+
 - **First: the one licence with two ticked uses** (H2). No network in the research does this, so it has no model.
   Does one licence for two services of one company, with each use ticked and switchable, hold? How does a host stop
   one use and keep the other? Can a host's earlier acceptance of the app use alone (one host so far, in Spain) stay

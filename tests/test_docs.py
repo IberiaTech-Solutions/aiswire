@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-from aiswire import admin, intake, protocol, rules, server
+from aiswire import admin, billing, intake, protocol, rules, server
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 
@@ -48,7 +48,7 @@ class DocsTests(unittest.TestCase):
 
     def test_protocol_doc_matches_code(self):
         text = (DOCS / "PROTOCOL.md").read_text("utf-8")
-        for err in (protocol.ERR_KEY, protocol.ERR_KEY_UNVERIFIED, protocol.ERR_TIMEOUT, protocol.ERR_TOO_MANY,
+        for err in (protocol.ERR_KEY, protocol.ERR_KEY_UNVERIFIED, protocol.ERR_KEY_LAPSED, protocol.ERR_TIMEOUT, protocol.ERR_TOO_MANY,
                     protocol.ERR_TOO_MANY_IP, protocol.ERR_KEY_CHANGED, protocol.ERR_TOO_MANY_CONNECTS,
                     protocol.err_session("<n>")):
             self.assertIn(f"`{err}`", text)
@@ -76,7 +76,8 @@ class DocsTests(unittest.TestCase):
         # every variable it reads.
         text = server.__doc__ or ""
         for name in (server.ENV_DATABASE_URL, admin.ENV_PASSWORD_HASH, admin.ENV_SESSION_SECRET, server.ENV_PORT,
-                     server.ENV_TRUST_CLIENT_IP):
+                     server.ENV_TRUST_CLIENT_IP, billing.ENV_WEBHOOK_SECRET, billing.ENV_API_KEY,
+                     billing.ENV_PUBLIC_URL, billing.ENV_BILLING_PORTAL):
             self.assertIn(name, text)
 
 

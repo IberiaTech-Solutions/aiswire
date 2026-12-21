@@ -118,7 +118,7 @@ by the server (`aiswire/station_page.py`); none is typed in.
 ## The host standard
 
 What a station should reach before its stream is turned on, measured on the public list over 7 days. These are the
-bar for a host's free access, not a promise the service makes; the host agreement (waiting on counsel) is the binding
+bar for a host's free access, not a promise the service makes; the host licence (fiveblasts.com/stations/terms) is the binding
 text.
 
 | Measure | Minimum |

@@ -181,7 +181,8 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         _, page, _ = await b.get("/admin/keys")
         status, page, _ = await b.post("/admin/keys", {"csrf": b.csrf(page), "label": "Ana's app",
                                                        "email": "Ana@Example.org", "name": "  Ana   Example ",
-                                                       "port": "Charleston Harbor", "max_connections": "1"})
+                                                       "port": "Charleston Harbor", "max_connections": "1",
+                                                       "use_kind": "personal", "country": "us", "screened": "1"})
         self.assertEqual(status, 200)
         keys = re.findall(r"aw_[A-Za-z0-9_-]{43}", page)
         self.assertEqual(len(set(keys)), 1, "the key is on the page that made it")
@@ -193,6 +194,8 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((stored.new.label, stored.new.email, stored.new.max_connections), ("Ana's app",
                                                                                              "ana@example.org", 1))
         self.assertEqual((stored.new.name, stored.new.port), ("Ana Example", "Charleston Harbor"))
+        self.assertEqual((stored.new.use_kind, stored.new.country, stored.new.free_until), ("personal", "US", None))
+        self.assertIsNotNone(stored.new.screened_at, "the OFAC search is recorded with the key")
         _, listing, _ = await b.get("/admin/keys")
         self.assertNotIn(key, listing, "never shown again")
         self.assertIn("Ana&#x27;s app", listing, "escaped")

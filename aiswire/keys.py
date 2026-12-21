@@ -2,7 +2,8 @@
 """API keys, checked (docs/KEYS.md).
 
 A key is issued on the server's own /admin page (aiswire/admin.py) and shown once; the database holds only its
-SHA-256 (public.stream_keys). Here a presented key is hashed and looked up through the Database interface
+SHA-256 (public.stream_keys). A commercial key lapses at the end of its free period unless a paid plan is in force (aiswire/plans.py); a paid plan
+raises its connections to the plan's. Here a presented key is hashed and looked up through the Database interface
 (aiswire/db.py). Answers are cached KEY_CACHE_S; during a database outage a key already known keeps its last answer
 and an unknown key is asked to retry.
 """
@@ -15,7 +16,8 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
-from .protocol import ERR_KEY, ERR_KEY_UNVERIFIED
+from .plans import PLANS
+from .protocol import ERR_KEY, ERR_KEY_LAPSED, ERR_KEY_UNVERIFIED
 
 KEY_PREFIX = "aw_"
 KEY_CACHE_S = 60.0             # a key's answer, re-asked at most once a minute per key
@@ -45,6 +47,11 @@ class KeyRecord:
     revoked: bool = False
     connects_per_ip_per_hour: int | None = None   # new connections per client address in any hour; None = no limit
     demo: bool = False
+    lapses_at: float | None = None                # a commercial key with no paid plan: its free period's end (epoch)
+    plan: str | None = None                       # the paid plan in force, if any
+
+    def lapsed(self, now: float) -> bool:
+        return self.lapses_at is not None and now >= self.lapses_at
 
 
 class KeyStore(Protocol):
@@ -58,13 +65,19 @@ def _positive_int(v) -> int | None:
 
 def record_from_row(row) -> KeyRecord:
     """A KeyRecord from the database's row (aiswire.db.KeyRow, or any object with the same attributes)."""
+    plan = PLANS.get(getattr(row, "plan", None) or "")
+    conns = _positive_int(row.max_connections) or DEFAULT_MAX_CONNECTIONS
+    lapses_at = None
+    if getattr(row, "use_kind", None) == "commercial" and plan is None:
+        free_until = getattr(row, "free_until", None)
+        lapses_at = free_until.timestamp() if free_until is not None else 0.0   # no period recorded: lapsed
     return KeyRecord(id=str(row.id),
-                     max_connections=_positive_int(row.max_connections) or DEFAULT_MAX_CONNECTIONS,
+                     max_connections=max(conns, plan.max_connections) if plan else conns,
                      per_ip_connections=_positive_int(row.per_ip_connections),
                      max_session_seconds=_positive_int(row.max_session_seconds),
                      revoked=bool(row.revoked),
                      connects_per_ip_per_hour=_positive_int(row.connects_per_ip_per_hour),
-                     demo=bool(row.demo))
+                     demo=bool(row.demo), lapses_at=lapses_at, plan=plan.slug if plan else None)
 
 
 class Keys:
@@ -72,9 +85,10 @@ class Keys:
     a live stream never drops its subscribers for a hiccup; an unknown key during one is asked to retry."""
 
     def __init__(self, store: KeyStore, clock: Callable[[], float] = time.monotonic,
-                 log: Callable[..., None] = lambda event, **fields: None):
+                 log: Callable[..., None] = lambda event, **fields: None, wall: Callable[[], float] = time.time):
         self.store = store
         self.clock = clock
+        self.wall = wall          # the calendar time, for a free period's end (clock is for the cache only)
         self.log = log
         self._cache: dict[str, tuple[KeyRecord | None, float]] = {}
         self._touched: dict[str, float] = {}
@@ -111,6 +125,8 @@ class Keys:
             return None, ERR_KEY_UNVERIFIED
         if rec is None or rec.revoked:
             return None, ERR_KEY
+        if rec.lapsed(self.wall()):
+            return None, ERR_KEY_LAPSED
         return rec, None
 
     def forget(self, key_id: str) -> None:

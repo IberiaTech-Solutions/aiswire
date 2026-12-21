@@ -11,9 +11,13 @@ One listener, PORT (8080), behind the host's TLS proxy:
 - GET /status (one public line: stations connected, messages per hour, subscribers connected) and GET /health.
 - GET /stations.json (the public list) and GET /stations/<slug>.json (one station's page; aiswire/station_page.py).
 - /admin: keys, stations and the waitlist (aiswire/admin.py), only when ADMIN_PASSWORD_HASH is set.
+- POST /v1/stripe: Stripe's webhook (aiswire/billing.py), only when STRIPE_WEBHOOK_SECRET is set.
+- GET /v1/subscribe/<plan>?key=<id>: a key's checkout link (aiswire/billing.py), only when STRIPE_API_KEY is set.
 
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
-ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP.
+ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP, STRIPE_WEBHOOK_SECRET, STRIPE_API_KEY, and
+the links /admin hands out: AISWIRE_PUBLIC_URL (where checkout links point) and AISWIRE_BILLING_PORTAL (https:// URLs,
+or unset).
 
 A slow subscriber loses messages rather than holding back anyone else, and one that stays behind is closed.
 """
@@ -33,12 +37,14 @@ from typing import Awaitable, Callable
 from aiohttp import WSMsgType, web
 
 from .admin import ENV_PASSWORD_HASH, ENV_SESSION_SECRET, Admin, AdminHooks, Signer, parse_password_hash
+from .billing import (ENV_API_KEY, ENV_WEBHOOK_SECRET, MAX_BODY as STRIPE_MAX_BODY, PATH as STRIPE_PATH,
+                      SUBSCRIBE_PATH, Checkout, Links, StripeCall, Webhook, stripe_api)
 from .db import Database, PgDatabase
 from .decoder import NmeaDecoder
 from .intake import FLUSH_S, MAX_BODY, PATH as STATION_PATH, RELOAD_S, Intake
 from .keys import REVALIDATE_S, KeyRecord, Keys, key_hash
-from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_TIMEOUT, ERR_TOO_MANY, ERR_TOO_MANY_CONNECTS, ERR_TOO_MANY_IP,
-                       MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
+from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_KEY_LAPSED, ERR_TIMEOUT, ERR_TOO_MANY, ERR_TOO_MANY_CONNECTS,
+                       ERR_TOO_MANY_IP, MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
                        err_session, parse_subscription)
 from .rules import Cleaner
 from .station_page import Watch, page as station_page_json, slug
@@ -275,9 +281,14 @@ class StreamServer:
     """The listener, the intake, the feed's queue, the decoders, the rules, the admin page and the chores."""
 
     def __init__(self, db: Database, *, admin: AdminConfig | None = None, clock: Callable[[], float] = time.time,
-                 keys_clock: Callable[[], float] = time.monotonic, trust_client_ip_header: bool = False):
+                 keys_clock: Callable[[], float] = time.monotonic, trust_client_ip_header: bool = False,
+                 stripe_secret: str | None = None, stripe: StripeCall | None = None, links: Links = Links()):
         self.db = db
-        self.keys = Keys(db, clock=keys_clock, log=log)
+        self.keys = Keys(db, clock=keys_clock, log=log, wall=clock)
+        self.links = links
+        self.webhook = (Webhook(db, stripe_secret, key_changed=self.keys.forget, clock=clock, log=log)
+                        if stripe_secret else None)
+        self.checkout = Checkout(db, stripe, links, clock=clock, log=log) if stripe is not None else None
         self.clock = clock
         self.trust_client_ip_header = trust_client_ip_header
         self.hub = Hub()
@@ -295,9 +306,10 @@ class StreamServer:
         if admin is not None:
             self.admin = Admin(db, admin.password_hash, admin.session_secret,
                                AdminHooks(client_address=self.client_address, key_revoked=self.key_revoked,
-                                          stations_changed=self.stations_changed), clock=clock, log=log)
+                                          stations_changed=self.stations_changed, key_changed=self.keys.forget),
+                               clock=clock, log=log, links=links)
         self.counts = {"feed_dropped": 0, "undecoded": 0, "connections": 0, "refused": 0, "slow_closed": 0,
-                       "revoked_closed": 0, "session_closed": 0}
+                       "revoked_closed": 0, "lapsed_closed": 0, "session_closed": 0}
         self.stations: dict[str, float] = {}       # public name -> last sentence into the stream
         self.heard: dict[str, OrderedDict[int, float]] = {}   # public name -> MMSI -> last heard (the last hour)
         self._public: tuple[float, bytes] | None = None       # /stations.json's cached body
@@ -430,6 +442,21 @@ class StreamServer:
             log("revoked_closed", key=key_id, peer=s.peer)
             await self.close(s, ERR_KEY)
 
+    async def handle_stripe(self, request: web.Request) -> web.Response:
+        """POST /v1/stripe: one Stripe event (aiswire/billing.py)."""
+        body = await request.content.read(STRIPE_MAX_BODY + 1)
+        if len(body) > STRIPE_MAX_BODY:
+            return web.json_response({"error": "too large"}, status=413)
+        status, answer = await self.webhook.handle(body, request.headers.get("Stripe-Signature", ""))
+        return web.json_response(answer, status=status)
+
+    async def handle_subscribe(self, request: web.Request) -> web.Response:
+        """GET /v1/subscribe/<plan>?key=<id>: off to Stripe's checkout for that key, or a sentence why not."""
+        status, answer = await self.checkout.handle(request.match_info["plan"], request.query.get("key", ""))
+        if status == 303:
+            raise web.HTTPSeeOther(answer, headers={"Cache-Control": "no-store"})
+        return web.Response(text=answer + "\n", status=status, headers={"Cache-Control": "no-store"})
+
     async def stations_changed(self) -> None:
         # A recorded acceptance or switch takes effect at once: the cached pages (range, the public list) are dropped.
         self._pages.clear()
@@ -513,17 +540,19 @@ class StreamServer:
 
     # -- chores ----------------------------------------------------------------------------------------------------
     async def revalidate(self) -> None:
-        """Every live key re-asked: a revoked or deleted key's sockets closed; last_seen_at at most once a minute."""
+        """Every live key re-asked: a revoked or deleted key's sockets closed, and a lapsed one's (a commercial key
+        past its free period with no paid plan); last_seen_at at most once a minute."""
         for kid, live in list(self.hub.by_key.items()):
             if not live:
                 continue
             h = next(iter(live)).key_hash
             rec, known = await self.keys.fetch(h, fresh=True)
-            if known and (rec is None or rec.revoked):
+            lapsed = known and rec is not None and not rec.revoked and rec.lapsed(self.clock())
+            if known and (rec is None or rec.revoked or lapsed):
                 for s in list(live):
-                    self.counts["revoked_closed"] += 1
-                    log("revoked_closed", key=kid, peer=s.peer)
-                    await self.close(s, ERR_KEY)
+                    self.counts["lapsed_closed" if lapsed else "revoked_closed"] += 1
+                    log("lapsed_closed" if lapsed else "revoked_closed", key=kid, peer=s.peer)
+                    await self.close(s, ERR_KEY_LAPSED if lapsed else ERR_KEY)
                 continue
             if self.keys.touch_due(kid):
                 await self.keys.touch(kid)
@@ -680,6 +709,10 @@ class StreamServer:
         a.router.add_get("/stations.json", self.handle_stations_json)
         a.router.add_get("/stations/{file}", self.handle_station_page)
         a.router.add_get("/health", self.handle_health)
+        if self.webhook is not None:
+            a.router.add_post(STRIPE_PATH, self.handle_stripe)
+        if self.checkout is not None:
+            a.router.add_get(SUBSCRIBE_PATH, self.handle_subscribe)
         if self.admin is not None:
             a.add_routes(self.admin.routes())
         return a
@@ -743,9 +776,11 @@ def admin_from_env() -> AdminConfig | None:
     return AdminConfig(password_hash=pw, session_secret=secret)
 
 
-async def _run(url: str, admin: AdminConfig | None, trust: bool, host: str, port: int) -> None:
+async def _run(url: str, admin: AdminConfig | None, trust: bool, host: str, port: int, stripe_secret: str | None,
+               stripe_key: str | None, links: Links) -> None:
     db = await PgDatabase(url).connect()
-    await serve_forever(StreamServer(db, admin=admin, trust_client_ip_header=trust), host, port)
+    await serve_forever(StreamServer(db, admin=admin, trust_client_ip_header=trust, stripe_secret=stripe_secret,
+                                     stripe=stripe_api(stripe_key) if stripe_key else None, links=links), host, port)
 
 
 def main() -> int:
@@ -757,6 +792,13 @@ def main() -> int:
     try:
         PgDatabase(url)   # checks the URL's shape and TLS mode; connects nothing
         admin = admin_from_env()
+        links = Links.from_env(os.environ)
+        stripe_secret = os.environ.get(ENV_WEBHOOK_SECRET, "").strip() or None
+        if stripe_secret is not None and not stripe_secret.startswith("whsec_"):
+            raise ValueError(f"{ENV_WEBHOOK_SECRET} must be the endpoint's signing secret (whsec_...)")
+        stripe_key = os.environ.get(ENV_API_KEY, "").strip() or None
+        if stripe_key is not None and not stripe_key.startswith(("rk_", "sk_")):
+            raise ValueError(f"{ENV_API_KEY} must be a Stripe API key (rk_... restricted, best)")
     except ValueError as exc:
         print(f"aiswire: {exc}", file=sys.stderr)
         return 2
@@ -765,7 +807,7 @@ def main() -> int:
     trust = os.environ.get(ENV_TRUST_CLIENT_IP, "1" if os.environ.get("FLY_APP_NAME") else "0").strip() == "1"
     try:
         asyncio.run(_run(url, admin, trust, os.environ.get(ENV_HOST, "0.0.0.0").strip() or "0.0.0.0",
-                         int(os.environ.get(ENV_PORT, "8080"))))
+                         int(os.environ.get(ENV_PORT, "8080")), stripe_secret, stripe_key, links))
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     except Exception as exc:

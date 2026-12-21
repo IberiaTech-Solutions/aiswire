@@ -54,6 +54,56 @@ class Contract:
         self.assertIsNotNone(listed[kid].revoked_at)
         self.assertEqual(listed[kid].email, "a@example.org")
 
+    async def test_plans_and_subscriptions(self):
+        t = datetime.now(timezone.utc).replace(microsecond=0)
+        key, nk = new("Shipco", email="ops@shipco.example", use_kind="commercial", free_until=t + timedelta(days=30),
+                      country="US", screened_at=t)
+        kid = await self.db.key_issue(nk)
+        row = await self.db.key_lookup(key_hash(key))
+        self.assertEqual((row.use_kind, row.free_until, row.plan), ("commercial", t + timedelta(days=30), None))
+        c = await self.db.key_checkout(kid)
+        self.assertEqual((c.id, c.email, c.use_kind, c.free_until, c.revoked, c.plan),
+                         (kid, "ops@shipco.example", "commercial", t + timedelta(days=30), False, None))
+        self.assertIsNone(await self.db.key_checkout("00000000-0000-4000-8000-000000000000"))
+        for bad in (dict(use_kind="commercial", country="US", screened_at=t),                 # no free period
+                    dict(use_kind="personal", free_until=t, country="US", screened_at=t),     # a free period, not commercial
+                    dict(use_kind="personal", country="US"),                                  # not screened
+                    dict(use_kind="nobody", country="US", screened_at=t)):
+            with self.assertRaises(Exception, msg=str(bad)):
+                await self.db.key_issue(new("Bad", **bad)[1])
+        # A checkout bought before the key, by email; the status arrives; the key takes it at issue.
+        self.assertIsNone(await self.db.subscription_link("sub_E1", "cus_E1", "ops@shipco.example", None))
+        end = t + timedelta(days=30)
+        self.assertIsNone(await self.db.subscription_status("sub_E1", "cus_E1", "port", "active", end, t))
+        [waiting] = await self.db.subscriptions_unlinked()
+        self.assertEqual((waiting.id, waiting.plan, waiting.status), ("sub_E1", "port", "active"))
+        self.assertEqual(await self.db.subscriptions_link_email(kid, "ops@shipco.example"), 1)
+        self.assertEqual((await self.db.key_lookup(key_hash(key))).plan, "port")
+        self.assertEqual((await self.db.key_checkout(kid)).plan, "port")
+        # A checkout naming the key directly; an older event changes nothing; a later cancel ends the plan.
+        self.assertEqual(await self.db.subscription_link("sub_E2", None, None, kid), kid)
+        self.assertEqual(await self.db.subscription_status("sub_E2", None, "coast", "active", end, t), kid)
+        self.assertEqual((await self.db.key_lookup(key_hash(key))).plan, "coast")
+        await self.db.subscription_status("sub_E2", None, "coast", "canceled", end, t - timedelta(seconds=5))
+        self.assertEqual((await self.db.key_lookup(key_hash(key))).plan, "coast", "an older event is ignored")
+        for sub in ("sub_E1", "sub_E2"):
+            await self.db.subscription_status(sub, None, None, "canceled", end, t + timedelta(seconds=5))
+        self.assertIsNone((await self.db.key_lookup(key_hash(key))).plan)
+        # A link never moves a subscription to another key, and a key id that names no key links nothing.
+        _, other = new("Other", use_kind="personal", country="US", screened_at=t)
+        other_id = await self.db.key_issue(other)
+        self.assertEqual(await self.db.subscription_link("sub_E2", None, None, other_id), kid)
+        self.assertIsNone(await self.db.subscription_link("sub_E3", None, None, "00000000-0000-4000-8000-000000000000"))
+        # Past due within its period still counts; a period long over does not.
+        await self.db.subscription_status("sub_E2", None, "port", "past_due", end, t + timedelta(seconds=10))
+        self.assertEqual((await self.db.key_lookup(key_hash(key))).plan, "port")
+        await self.db.subscription_status("sub_E2", None, "port", "active", t - timedelta(days=3),
+                                          t + timedelta(seconds=20))
+        self.assertIsNone((await self.db.key_lookup(key_hash(key))).plan, "two days of grace, not three")
+        listed = {k.id: k for k in await self.db.keys_list()}
+        self.assertEqual((listed[kid].use_kind, listed[kid].country, listed[kid].sub_status),
+                         ("commercial", "US", "active"))
+
     async def test_key_usage_adds_up(self):
         _, nk = new()
         kid = await self.db.key_issue(nk)

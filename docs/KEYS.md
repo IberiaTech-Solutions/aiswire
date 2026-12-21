@@ -17,6 +17,37 @@ some other way (directly in the database) is caught by the re-check below, withi
 
 The Keys page lists every key with its limits, when it was last seen, and its use over the last 24 hours.
 
+## Uses, the screen, and the free period (DRAFT: charging branch, until terms version 2)
+
+Every key but the demo key is issued for one use (`use_kind`), recorded with the holder's country and the time of the
+screen ([aiswire/plans.py](../aiswire/plans.py)):
+
+| Use | Connections at issue | Ends |
+|---|---|---|
+| `personal` | 1 | Never. Never for commercial use. |
+| `host` | 2 | Never, while the host's station is on watch. |
+| `commercial` | 2 | 30 days after issue (`free_until`), unless a paid plan is in force. |
+
+**The screen.** /admin refuses to issue the key until the operator ticks that they searched the name and the company
+on OFAC's Sanctions List Search with no match. It also refuses any key to a holder in China (with Hong Kong and
+Macau), Cuba, Iran, North Korea, Russia, Syria or Venezuela. For Ukraine, the operator refuses Crimea, Donetsk and
+Luhansk by region.
+
+**Paid plans.** Port gives 2 connections and Coast 10; a key's own `max_connections` counts if it is higher. A plan
+is in force while its Stripe subscription is active, trialing or past_due, up to two days past its paid period
+(`public.stripe_subscriptions`, written only by the Stripe webhook, `POST /v1/stripe`: [aiswire/billing.py](../aiswire/billing.py)).
+/admin's "Key issued" page gives each commercial key's checkout links, and the keys list keeps them while the key is
+unpaid. A link is the server's own, `GET /v1/subscribe/<plan>?key=<id>` (the key's `id`, never the key): each visit
+makes a Stripe Checkout Session whose trial ends on the key's `free_until`, so subscribing early never charges early.
+The first charge falls on the day the free period ends (or 48 hours out, if less is left; at checkout, once it has
+lapsed). A key already on a plan is sent to Stripe's customer portal. The route needs `STRIPE_API_KEY`, a restricted
+key that may write Checkout Sessions and read Prices.
+
+**Lapsing.** A commercial key past `free_until` with no plan in force is refused with
+`Api Key's free period has ended: subscribe at aiswire.com/key to keep using it`. Its open connections close at the
+next re-check, within about a minute. Subscribing brings it back within a minute: the webhook drops its cached answer
+at once. Keys issued before uses existed have none, and never lapse.
+
 ## Limits
 
 Set per key; blank means none, except connections (2 by default).

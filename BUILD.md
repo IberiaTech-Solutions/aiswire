@@ -121,8 +121,8 @@ in the last hour, from `stations.json`, hidden when no station is online). Still
 operator's: the admin password (no /admin until it is set) and the backup passphrase.
 
 **Who pays.** During early access nobody pays: IberiaTech Solutions carries the running cost. Keys are free, issued
-by hand from the admin page, and the demo key carries casual testers. Customers pay only after two gates that do not
-move: the January 31, 2027 commercial decision, and counsel's answers. Counsel also gates the first message to a host.
+by hand from the admin page, and the demo key carries casual testers. (Superseded Dec 21, 2026: the January 31 gate
+and the counsel gates on charging and on US hosts are dropped; see "Charging, drafted".)
 When charging starts (Stripe), personal use stays free, hosts stay free (the stream, plus Five Blasts Pro, in exchange
 for their data), and commercial use pays, at the friendly end of the market on purpose. The running cost, the price
 sketch and the market check are kept in the operator's private notes, not in this public repo (Dec 20, 2026: "Move
@@ -145,7 +145,8 @@ email. The operator approved the key email's text on Dec 20, 2026 ("Approve as w
 - Government and Navy vessels are suppressed, per `docs/SUPPRESSION.md`, with its test.
 - Hosts sign up once, at fiveblasts.com/stations, under one licence with two uses (Dec 20, 2026: "One licence at
   /stations"; the licence waits on counsel).
-- Gijón's data stays out of the stream until counsel clears the extended licence and the host accepts it. Whether
+- Gijón's data stays out of the stream until counsel answers the EU questions and the host accepts the stream use
+  (Dec 21, 2026: EU stations stay out until then). Whether
   Gijón ever accepted the current host terms is unconfirmed: check the application record before any ask.
 - Nobody contacts a host without the operator's word.
 - AISWire joins openwatersio/awesome-ais-aggregators only once hosts can feed it: that list takes networks that
@@ -399,6 +400,170 @@ whole. Government and Navy vessels' messages are not among those checked, so no 
 `Cleaner.by_station` from that morning is gone: a restart lost it, and the stored hours replace it. Next: the quick
 start and the try-it key box.
 
+## Charging, drafted (Dec 21, 2026, Luis's decisions; nothing live)
+
+**DRAFT.** Built on the local `charging` branch, not pushed. Nothing goes live, no live charge is made, and nothing is
+published, committed or pushed without Luis's word. Luis approves the terms and the page wording before December 23.
+
+**The legal round, asked and answered the same afternoon:**
+
+- **US hosts:** the counsel gate is dropped. US hosts join on their recorded acceptance of host licence v2, and Luis
+  may write to them. (In the US our own reception needs no licence: Feist, no database right, 18 USC 2511(2)(g)(ii).)
+- **Charging:** on Luis's own terms, without counsel review first ("Charge on your own terms").
+- **EU stations:** kept out of the stream until counsel answers the GDPR Article 3(2)(b) and 27 questions and Spain's
+  Ley 11/2022. The Gijón host is not asked about the stream use.
+- **Counsel:** one limited-scope review in January: the sanctions and export clause, the EU questions.
+- **Who gets a key:** every key but the demo key is screened. The name and company go through OFAC's Sanctions List
+  Search, and no key goes to China (with Hong Kong and Macau), Cuba, Iran, North Korea, Russia, Syria or Venezuela, or
+  to Crimea, Donetsk or Luhansk. That closes accepted risks 1 (the DOJ Data Security Program) and 4 (sanctions) in
+  practice. Syria is on the list conservatively: OFAC lifted most of that programme in 2025.
+- **Radio law (accepted risk 2):** closed as low risk. 18 USC 2511(2)(g)(ii) allows receiving marine radio, and
+  47 USC 605(a) exempts transmissions for the general public's use.
+- **EU database right:** not asserted and not relied on. With no EU stations, and the EU Data Act's Article 43
+  possibly removing it for connected-product data, claiming it adds nothing.
+
+**The model (Luis's brief):** the January 31 gate is dropped, and paid plans open with the December 23 open day.
+Port $19 a month, Coast $49. Personal use is free, and so is hosting. Business (from $499) is "talk to us", with no
+checkout. Asked and answered:
+
+- **Plans:** Port gets 2 connections, Coast 10, personal 1 (never commercial), and hosts 2. Same data on every plan.
+- **The free period:** commercial keys only. Each runs 30 days from its own issue date, with the plans stated at
+  issue, and that period is the 30 days' notice terms v1 promises. Personal and host keys stay free with no end.
+- **Lapse:** automatic. At the period's end the holder subscribes through Stripe checkout or the key lapses. No card
+  is on file, so nothing is ever charged silently. Stripe's webhook (`POST /v1/stripe`, `aiswire/billing.py`) marks a
+  key paid. The server refuses a lapsed key ("free period has ended") and closes its open sockets within a minute.
+  /admin shows each key's state. A subscription stays paid while Stripe calls it active, trialing or past_due, up to
+  two days past its period.
+- **Stripe account:** a new, separate account named **AISWire** (acct_1Up7ZU…), with its sandbox (acct_1Up6Nh…).
+  It isn't inside Standshot or any other business's account, and it isn't in an organization, so Standshot was left
+  untouched. Going live needs Luis's verification of IberiaTech in Stripe.
+- **Managed Payments:** Stripe as merchant of record for an extra 3.5% (about $0.67 on Port, $1.72 on Coast). Stripe
+  registers, collects and files sales tax and VAT, and handles fraud and disputes. Stripe's docs name Link, Stripe's
+  checkout service, as the merchant of record the buyer sees: at checkout, on receipts and emails, in support, and on
+  the statement (LINK.COM*). Terms v2, the /key page and the key email say Link (Dec 21, 2026).
+- **The tax code: txcd_10701410, "Electronically Delivered Information Services - Business Use"**, for Port and
+  Coast. Checked Dec 21, 2026 against Stripe's Managed Payments eligibility page, where it is on the eligible list,
+  and its tax-code list. Why it fits: the stream is information furnished electronically, over a websocket with no
+  SaaS program in between (txcd_10701400 is the variant that assumes one), to companies building products (the
+  business variant). Its description says it "does not include data brokering", and neither Stripe page defines
+  that. In the usual sense (US state data-broker laws), data brokering means selling personal information about
+  consumers you have no relationship with. AISWire sells ships' own radio broadcasts, builds no profiles of people,
+  and leaves government vessels out. The review is told that plainly.
+  - **The gate is Stripe's eligibility review approving Managed Payments for txcd_10701410, with this disclosure on
+    record in the review** (Luis, Dec 21, 2026; "our own shore stations" widened the same day, so it stays true once
+    hosts join):
+
+    > AISWire sells a live feed of vessel position reports to businesses for use in their own products. The reports
+    > come from AIS radio broadcasts that ships transmit about themselves for navigation safety, received by shore
+    > stations that we operate or that station hosts operate under our host licence. We do not sell consumer
+    > profiles, marketing lists, or information about individuals for advertising or eligibility decisions, and we do
+    > not build profiles of people.
+
+    If the review form has no field for it, the same text goes to Stripe support. Either way, Luis sees it before
+    anything is sent. If Stripe declines the code, AISWire stays the seller and Stripe Tax is the fallback (about
+    0.5%, and IberiaTech registers and files where it owes tax).
+  - txcd_10000000 (general electronically supplied services) was weighed and not chosen: Stripe asks for the most
+    specific code that applies.
+  - Stripe's own restricted-customer countries (China, Cuba, Iran, North Korea, Russia, Syria and others) sit inside
+    AISWire's refused list.
+
+**The sandbox (Dec 21, 2026, AISWire sandbox acct_1Up6NhBfB5dKtawp; nothing in live mode).** Products AISWire Port
+(prod_VqpiB4FNNcK3Au, price_1Up82nBfB5dKtawp5rkPqUqQ, $19/month, aiswire_port_monthly) and AISWire Coast
+(prod_VqpiB8bwkmIRNG, price_1Up836BfB5dKtawp7UY6aguj, $49/month, aiswire_coast_monthly), both txcd_10701410. The two
+fixed payment links made first (Port https://buy.stripe.com/test_6oU6oGfBzdltdtb1od1Fe00, Coast
+https://buy.stripe.com/test_aFa4gygFDa9h4WF1od1Fe01) are superseded by the per-key checkout below and not used; live
+mode makes none. Customer portal bpc_1Up83KBfB5dKtawp0G3YsALt:
+cancel at period end, no proration, card update, invoice history; login
+https://billing.stripe.com/p/login/test_6oU6oGfBzdltdtb1od1Fe00. Live mode needs all of these made again.
+
+The first test run (fixed payment link), through the real server code on 127.0.0.1 with the memory database and
+`stripe listen`:
+- **Proved:**
+  - a commercial key's Port link carries its id to Checkout;
+  - test card 4242 subscribes, **and is charged $20.71 at once, on Dec 21, for a key free until Jan 20**: the fixed
+    link knew nothing of the key's free period, so subscribing early charged early and started the paid month that
+    day. Caught on Luis's review of the key email; fixed by the per-key checkout below;
+  - Managed Payments added South Carolina sales tax at 9% ($19.00 + $1.71 = $20.71) for a Charleston 29401 address,
+    and the invoice was paid;
+  - checkout.session.completed and customer.subscription.created arrived, were verified and answered 200;
+  - the key gained plan port;
+  - with its free period moved into the past it was still accepted;
+  - a portal cancel sent customer.subscription.updated: still active until Jan 21, 2027 (period end, no refund);
+  - ending the subscription sent customer.subscription.deleted, after which the key was refused with the lapsed
+    error.
+- **Not proved:**
+  - live mode, real cards or payouts;
+  - Stripe's eligibility review;
+  - Postgres in that run (the contract tests cover it);
+  - the deployed server on Fly with its secrets;
+  - an open websocket being closed by revalidation (unit-tested only);
+  - Coast checkout;
+  - a renewal, a failed payment or past_due;
+  - a buyer outside the US;
+  - a subscription that arrives before its key (unit-tested only).
+- **Seen:** the card statement reads "LINK.COM* AISWire…" and the page says "Sold through Link": under Managed Payments the
+  buyer's statement shows Link, not AISWire alone. Terms v2 and the key email should say so.
+
+**The free period travels with the checkout (Luis, Dec 21, 2026: "The email text is the promise; the plumbing matches
+it").** A key's checkout link is now the server's own `GET /v1/subscribe/<plan>?key=<id>`. Each visit makes a Stripe
+Checkout Session (Managed Payments on) with `subscription_data[trial_end]` = the key's `free_until`, so the first
+charge falls when the free period ends, whenever the holder subscribes. Stripe's Checkout wants a trial to end at
+least 48 hours out, so a key with less left gets 49 hours (more free time, never less); a lapsed key pays at checkout.
+A key already on a plan goes to the portal. Fixed payment links can't do this: their trial is a fixed number of days
+from the day of checkout, not a date per key. The server needs `STRIPE_API_KEY` (a restricted key: Checkout Sessions
+write, Prices read); `AISWIRE_CHECKOUT_PORT` and `AISWIRE_CHECKOUT_COAST` are gone.
+
+The second test run (Dec 21, 2026, sandbox): the real server code on 127.0.0.1, its Stripe calls made through the
+logged-in Stripe CLI, a test key issued with free_until Jan 20, 2027 15:21:56 UTC. Harness-only: the customer was
+made on a Stripe test clock and passed to the session, so the clock could be advanced.
+- **Proved:**
+  - the key's link answered 303 to a Stripe Checkout that read "29 days free. Then $19.00 per month starting January
+    20, 2027. Total due today $0.00" ($20.71 a month with South Carolina's 9%);
+  - Stripe accepted Managed Payments with a trial_end;
+  - test card 4242 started the trial: a $0 invoice, no charge;
+  - the webhook gave the key plan port while trialing;
+  - with the clock at Jan 20 14:21:56, an hour before free_until: still no charge;
+  - **the first charge: the invoice for $20.71 (subscription_cycle) is dated January 20, 2027, 15:21:56 UTC, the
+    key's free_until to the second, and was paid an hour later (Stripe's usual delay before it collects)**;
+  - the next period runs Jan 20 to Feb 20, 2027, so renewals fall on the day the free period ended (as terms v2,
+    section 4, now says).
+- **Not proved:**
+  - the server's own HTTP call to Stripe with a real restricted key (unit-tested with a fake Stripe; the CLI made
+    the same calls in the run);
+  - Stripe's trial-ending reminder email (sandboxes don't send it);
+  - a key with under 48 hours left, or a lapsed key, through Stripe (unit-tested only).
+- **Seen:** Checkout counts "29 days free" because the trial ends at the hour the key was issued, 30 days on. The
+  email's "free until <date>" and Stripe's "starting January 20, 2027" agree.
+
+**Open question for Luis (recorded, not built, Dec 21, 2026):** a free commercial key runs at 2 connections, Port's
+ceiling, so a Coast prospect can't try 10 connections during the free month. One thing already bears on it: a holder
+who subscribes to Coast early is trialing, and a trialing plan is in force, so they get 10 connections from that
+moment at no charge until free_until. No change to limits now.
+
+**What the code does (`aiswire/plans.py`, `aiswire/billing.py`, migration 20261221050000):** each key records its use,
+country, OFAC search time and, if commercial, its free period's end. `stripe_subscriptions` holds what the webhook
+says: the key, plan, status and paid period. Card data never reaches AISWire. Checkout links carry the key's id, never
+the key, and Checkout passes it back as `client_reference_id`. A subscription that arrives with no key (a link passed on without its key id)
+waits on /admin, and the next key issued to the same email takes it; one that can't be screened is refunded in Stripe.
+
+**Luis's answers on the approvals (Dec 21, 2026, evening):**
+- **The /key page:** approved, minus the Subscribe buttons ("Approve, minus the buttons"). A plan is bought only
+  through the per-key links in the key email, after the screen, so no stranger pays before being screened. The page
+  keeps the plans table, the 30 free days, the renewal, cancel and statement lines, and a "Manage or cancel a plan"
+  link to Stripe's portal (the sandbox's until live).
+- **Terms v2 and the key email:** approved on Dec 21, 2026 ("Approve both"), after Luis's two edits to terms v2
+  (renewal on the day the free period ended; "IberiaTech Solutions LLC is not liable") and the Link wording. Not
+  published: terms v2 goes to aiswire.com/terms, and the email replaces the Dec 20 one, when paid plans open.
+- **The Coast question ("No change for now"):** free commercial keys keep 2 connections. A Coast prospect gets 10 by
+  subscribing to Coast early, with no charge before the free period ends.
+- **Production (Dec 21, 2026):** both migrations (20261221040000 checks, 20261221050000 plans) go to the production
+  database, then main deploys to Fly. The charging code stays off production until Luis says.
+- **Git:** the charging work is committed on the local `charging` branch, not pushed: the repo is public.
+- **When paid plans open ("Dec 23 free, paid by Jan 22"):** on Dec 23 commercial keys go out with 30 free days. The
+  checkout links go into key emails once Stripe's live account and its Managed Payments review are through. The
+  deadline is the first commercial key's free period, Jan 22, 2027. If the review is late, the free period is
+  extended rather than anyone being charged early.
+
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
 The repo stays public, but the deploy and backup runbooks moved to the operator's Mac (`~/.aiswire/ops/DEPLOY.md`,
@@ -420,10 +585,14 @@ public: subscribers, hosts and the terms rely on them.
   Five Blasts' project ref and token shapes. Clean: every token-shaped string is a scanner pattern or a test value
   built at runtime, and every commit's author is GitHub's no-reply address. The same pass runs again on the 23rd over
   whatever is committed by then.
-- **Jan 31, 2027:** the commercial decision (payments, pricing, outreach).
+- **Jan 31, 2027:** dropped as a gate on Dec 21, 2026 (Luis): paid plans open with the open day, once Luis approves
+  terms version 2 and the page.
+- **January 2027:** one limited counsel review (sanctions and export, the EU questions).
 
 The standing gates:
 
-- No host's data enters the stream until counsel has reviewed the host licence and the host has accepted it.
-- Counsel gates the first charge and the first message to a host.
+- No host's data enters the stream until the host has accepted the host licence with the stream use ticked. A US
+  host needs no counsel review first; an EU host waits for counsel (Dec 21, 2026).
+- No live charge until Luis approves terms version 2, and Stripe's eligibility review approves Managed Payments (or
+  Stripe Tax replaces it).
 - A secret that reaches a commit stops the work. It is not pushed, and the operator is told.
