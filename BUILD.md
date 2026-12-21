@@ -866,6 +866,15 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
   portal link from /key asked for the email and sent a login link; the portal showed the plan trialing to
   Feb 1, 2027. Cancelled there ("Access ends on February 1, 2027"), so it ends with the trial and is never charged;
   the server logged customer.subscription.updated for the key.
+- The old restricted key "aiswire-server" expired in Stripe (Luis: "delete the old key"); only "aiswire stream
+  server" is left. BUILD.md's record pushed as 0044b87.
+- A key's status for its holder (Luis: "Key status, no accounts"; "Server first, then site"): GET /v1/key with the
+  key in the Authorization header, and the page at aiswire.com/key-status (docs/KEYS.md, "Your key's status").
+  `fly deploy`: release v14, healthy; live: no key 401, a wrong key "Api Key Is Not Valid", the preflight from
+  aiswire.com allowed and any other origin not. Then `git push origin main` (0044b87..af08493): the page, the link
+  on /key, connect-src for stream.aiswire.com, and the privacy line "a connection or a key check" (Luis: "Approve
+  the wording"). Checked in Chrome on aiswire.com: a wrong key reads back "That key isn't valid". Hosts' refused
+  uploads and a cancelled plan's end date wait in NEXT.md.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
