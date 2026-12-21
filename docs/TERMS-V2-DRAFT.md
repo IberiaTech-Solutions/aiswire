@@ -36,9 +36,9 @@ checkout.
 | Coast | $49 | 10 | Commercial use at more scale. |
 | Business | From $499 | By agreement | Talk to us. Not sold through checkout. |
 
-**3. Thirty free days, then you choose.** Every commercial key is free for 30 days from the day it is issued. The
+**3. Thirty free days, then you choose.** Every commercial key is free for 30 days from the day it is issued, or until February 1, 2027 if that is later. The
 email with your key gives that date and the plans and prices above: that email is our 30 days' notice before
-anything costs money. At the end of the 30 days you subscribe through the checkout link in that email, or the key
+anything costs money. At the end of the free period you subscribe through the checkout link in that email, or the key
 stops working. We never hold a card for you, so nothing is ever charged unless you subscribe.
 
 **4. Paying, renewing, cancelling.**

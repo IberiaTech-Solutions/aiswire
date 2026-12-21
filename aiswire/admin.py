@@ -40,7 +40,8 @@ from .billing import Links
 from .db import Database, DuplicateName, NewKey
 from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
-from .plans import (FREE_DAYS, OFAC_SEARCH, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
+from .plans import free_until as plans_free_until
+from .plans import (FIRST_CHARGE, FREE_DAYS, OFAC_SEARCH, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
 from .terms import HOST_LICENCE_VERSION, INTERIM_NOTICE, TERMS_VERSION
 
 ENV_PASSWORD_HASH = "ADMIN_PASSWORD_HASH"
@@ -522,7 +523,7 @@ class Admin:
                 f'<button>Issue the key</button>'
                 f'<p class="note">Personal keys are free with {USE_CONNECTIONS["personal"]} connection, never for '
                 f'commercial use; host keys are free while the host\'s station is on watch. A commercial key is free '
-                f'for {FREE_DAYS} days from today, then needs a plan ('
+                f'for {FREE_DAYS} days from today, and never before {when(FIRST_CHARGE)}, then needs a plan ('
                 + ", ".join(f"{p.name} ${p.usd_month}/month, {p.max_connections} connections" for p in PLANS.values())
                 + f') or it lapses. The next page gives its checkout links.</p>'
                 f'<p class="note">The key is shown once, on the next page. Only its SHA-256 is stored. A key for a '
@@ -615,7 +616,7 @@ class Admin:
             if limits["max_connections"] is None:
                 limits["max_connections"] = USE_CONNECTIONS[use]
             if use == "commercial":
-                free_until = now + timedelta(days=FREE_DAYS)
+                free_until = plans_free_until(now)
         key = new_key()
         return key, NewKey(key_hash=key_hash(key), label=label, email=email, name=name, port=port,
                            max_connections=limits["max_connections"] or DEFAULT_MAX_CONNECTIONS,
@@ -639,7 +640,7 @@ class Admin:
             if took:
                 self.hooks.key_changed(key_id)
             links = self.links.for_key(key_id)
-            paid = (f'<p>Commercial: free until <strong>{when(new.free_until)}</strong> ({FREE_DAYS} days), then a '
+            paid = (f'<p>Commercial: free until <strong>{when(new.free_until)}</strong>, then a '
                     f'plan or it lapses.'
                     + (f' It took {took} subscription(s) already bought with {esc(new.email)}: it is paid now.' if took
                        else '') + '</p>'

@@ -92,14 +92,14 @@ class PagesMatchTheRule(unittest.TestCase):
     def test_every_government_sentence_names_the_rule(self):
         import re
         site = DOCS.parent / "site"
-        for page in sorted(site.glob("*.html")):
+        for page in sorted(site.rglob("*.html")):
             raw = page.read_text("utf-8")
             # The terms are a legal text, read paragraph by paragraph: section 6 names the rule once and then says
             # what it covers. Every other page is checked sentence by sentence.
-            units = re.findall(r"<p>.*?</p>|<li>.*?</li>", raw, re.S) if page.name == "terms.html" else [raw]
+            units = re.findall(r"<p>.*?</p>|<li>.*?</li>", raw, re.S) if page.parent.name == "terms" or page.name == "terms.html" else [raw]
             for unit in units:
                 text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", unit))
-                parts = [text] if page.name == "terms.html" else re.split(r"(?<=[.!?])\s", text)
+                parts = [text] if page.parent.name == "terms" or page.name == "terms.html" else re.split(r"(?<=[.!?])\s", text)
                 for sentence in parts:
                     if re.search(r"\b(government|navy)\b", sentence, re.I):
                         self.assertRegex(sentence, r"\brule\b", f"{page.name}: {sentence.strip()[:120]}")

@@ -72,6 +72,12 @@ class Signature(unittest.TestCase):
         with self.assertRaises(ValueError):
             billing.Links.from_env({billing.ENV_API_KEY: "rk_test_x", billing.ENV_PUBLIC_URL: "http://insecure.example"})
 
+    def test_free_until_never_before_february(self):
+        utc = timezone.utc
+        self.assertEqual(plans.free_until(datetime(2026, 12, 23, 15, tzinfo=utc)), plans.FIRST_CHARGE)
+        self.assertEqual(plans.FIRST_CHARGE, datetime(2027, 2, 1, tzinfo=utc))
+        self.assertEqual(plans.free_until(datetime(2027, 1, 10, 9, tzinfo=utc)), datetime(2027, 2, 9, 9, tzinfo=utc))
+
     def test_trial_end(self):
         now = NOW
         at = lambda s: datetime.fromtimestamp(now + s, timezone.utc)
@@ -307,8 +313,8 @@ class Running(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(status, 200)
             [k] = self.db.keys.values()
             self.assertEqual((k.new.use_kind, k.new.country), ("commercial", "US"))
-            days = (k.new.free_until - k.new.screened_at).total_seconds() / 86400
-            self.assertAlmostEqual(days, plans.FREE_DAYS, delta=0.01)
+            self.assertEqual(k.new.free_until, plans.free_until(k.new.screened_at))
+            self.assertGreaterEqual(k.new.free_until, plans.FIRST_CHARGE, "nobody pays before February 1, 2027")
             self.assertIn(f"subscribe/port?key={k.id}", page, "checkout links carry the key's id")
             self.assertIn("billing.stripe.com/p/login/test_portal", page)
             self.assertIn("it is paid now", page)

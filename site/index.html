@@ -207,8 +207,8 @@ func main() {
         <thead><tr><th scope="col"><span class="visually-hidden">What</span></th><th scope="col">AISStream</th><th scope="col">AISWire</th></tr></thead>
         <tbody>
           <tr><th scope="row">Websocket protocol</th><td>Its own</td><td>The same</td></tr>
-          <tr><th scope="row">Service</th><td>Ends December 31, 2026</td><td>Early access now: free keys, issued by hand</td></tr>
-          <tr><th scope="row">Price</th><td>Free</td><td>Free during early access</td></tr>
+          <tr><th scope="row">Service</th><td>Ends December 31, 2026</td><td>Open now: keys issued by hand</td></tr>
+          <tr><th scope="row">Price</th><td>Free</td><td>Personal use free; commercial from $19 a month, after 30 free days</td></tr>
           <tr><th scope="row">Coverage</th><td>Worldwide, from shared stations</td><td>Charleston Harbor today; more US harbors as hosts join</td></tr>
           <tr><th scope="row">Source code</th><td>Not published</td><td>Open, AGPL-3.0</td></tr>
           <tr><th scope="row">Station on each message</th><td>No</td><td><code>MetaData.Station</code></td></tr>
@@ -223,8 +223,8 @@ func main() {
       <h2 id="h-faq">Questions</h2>
       <div class="faq">
         <details><summary>Do I need to change my code?</summary><p>Only the address and the key. The subscription message, the message JSON and the error messages are AISStream's.</p></details>
-        <details><summary>What does it cost?</summary><p>Keys are free during early access. Nothing is for sale.</p></details>
-        <details><summary>Can I use it in a commercial product?</summary><p>Tell us on the key form. During early access keys are free whatever the use.</p></details>
+        <details><summary>What does it cost?</summary><p>Personal keys are free, and so are hosts' keys. A commercial key is free for 30 days, and nobody pays before February 1, 2027; then Port is $19 a month and Coast $49. <a href="/key">The plans</a>.</p></details>
+        <details><summary>Can I use it in a commercial product?</summary><p>Yes: ask for a commercial key on the key form. It's free for 30 days, then a plan. Credit "Data: AISWire hosts" wherever the public sees the data (<a href="/terms">the terms</a>).</p></details>
         <details><summary>Where is there coverage?</summary><p>Charleston Harbor, from our own station in the photos above. Hosts' stations add harbors once their host ticks AISWire's use in the host licence. The key form asks which port you need, so stations go where people need them.</p></details>
         <details><summary>Is the moving chart live?</summary><p>No. It replays NOAA's public AIS record for Charleston Harbor on October 12, 2024, at 90 times speed, drawn as AISWire sends it. The live line above it is real: Charleston 1's ships in the last hour, read from the server.</p></details>
         <details><summary>Can I navigate with it?</summary><p>No. AIS is incomplete and can be late. Never use AISWire for navigation or safety.</p></details>
@@ -240,7 +240,7 @@ func main() {
 </main>
 
 <footer>
-  <span>Early access: free keys, issued by hand. Not for navigation.</span>
+  <span>Personal keys free; plans from $19. Not for navigation.</span>
   <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
   <span class="credits">Chart: US Census Bureau TIGER/Line and Natural Earth. Replay: NOAA Office for Coastal Management, MarineCadastre.gov. All public domain.</span>
 </footer>

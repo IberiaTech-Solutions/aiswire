@@ -588,6 +588,25 @@ waits on /admin, and the next key issued to the same email takes it; one that ca
   deadline is the first commercial key's free period, Jan 22, 2027. If the review is late, the free period is
   extended rather than anyone being charged early.
 
+**Open day, decided (Luis, Dec 21, 2026, late).**
+- **The README's promise.** It said pricing is decided on January 31, 2027, the list hears it first, and nothing is
+  for sale before then. Luis chose: prices announced on Dec 23, the waitlist emailed them before the README and site
+  change, and nobody charged before February 1, 2027. `plans.free_until` makes a commercial key free for FREE_DAYS or
+  until `FIRST_CHARGE` (Feb 1, 2027, 00:00 UTC), whichever is later; terms v2 section 3, the /key page, the home
+  page's FAQ and the key email say so in one clause each. The README says plainly that pricing came early.
+- **Terms v2's effective date.** Version 1 promised 30 days before a change binds existing keys, so v2 applies to
+  keys issued from Dec 23 at once and to earlier keys from Jan 22, 2027. Version 1 stays, word for word, at
+  aiswire.com/terms/v1. `TERMS_VERSION` is "2" of December 23, 2026 on `charging`, so keys issued after the deploy
+  record v2. The notice to existing holders and the waitlist email are drafts in ~/.aiswire/dec23-emails-draft.md,
+  for Luis to send before the push.
+- **Footers** read "Personal keys free; plans from $19. Not for navigation."
+- **GitHub (Dec 21):** Wiki and Projects off; topics ais-data, marine-traffic and nmea added. On Dec 23 the About line
+  gains "Free for personal use; paid plans from $19."
+- **No co-author (Luis, Dec 21: "make sure claude is not in co-author in github ever"):** no commit or PR credits
+  Claude. main's last commit was rewritten without the trailer and force-pushed (3235c62 became ee44caa; same files),
+  and the two local `charging` commits were rewritten the same way. Claude Code's attribution is off, and
+  .git/hooks/commit-msg refuses a message that credits Claude or Anthropic.
+
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
 The repo stays public, but the deploy and backup runbooks moved to the operator's Mac (`~/.aiswire/ops/DEPLOY.md`,

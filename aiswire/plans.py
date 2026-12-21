@@ -4,7 +4,8 @@
 DRAFT until Luis approves terms version 2: nothing here is offered publicly before then.
 
 - A key is issued for one use: personal (free, one connection, never commercial), host (free while the host's station
-  is on watch) or commercial. Only a commercial key has a free period: FREE_DAYS from the day it is issued. After that
+  is on watch) or commercial. Only a commercial key has a free period: FREE_DAYS from the day it is issued, and never
+  ending before FIRST_CHARGE (free_until). After that
   it needs a paid plan, bought through Stripe checkout, or it lapses. No key is ever charged without its holder
   subscribing: there is no card on file to charge.
 - A paid plan sets the key's connections (at least the plan's; /admin can give more).
@@ -14,8 +15,17 @@ DRAFT until Luis approves terms version 2: nothing here is offered publicly befo
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 FREE_DAYS = 30
+# Nobody pays before February 1, 2027 (Luis, Dec 21, 2026): the README promised nothing for sale before January 31.
+FIRST_CHARGE = datetime(2027, 2, 1, tzinfo=timezone.utc)
+
+
+def free_until(issued: datetime) -> datetime:
+    """A commercial key's free period ends FREE_DAYS after issue, or at FIRST_CHARGE if that is later."""
+    return max(issued + timedelta(days=FREE_DAYS), FIRST_CHARGE)
+
 USES = ("personal", "host", "commercial")
 USE_CONNECTIONS = {"personal": 1, "host": 2, "commercial": 2}   # at issue; a paid plan can raise a commercial key's
 

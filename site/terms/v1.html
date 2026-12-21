@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of use, version 1 · AISWire</title>
+<meta name="description" content="AISWire's terms of use, version 1 of December 20, 2026, kept as published.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0d1420">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+  <nav aria-label="Main">
+      <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
+      <a href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <a class="key-link" href="/key">Get a key</a>
+    </nav>
+</header>
+
+<main class="wrap">
+  <div class="page col prose">
+    <h1>Terms of use</h1>
+    <p class="lede">Version 1, effective December 20, 2026. These terms are between you and IberiaTech Solutions LLC,
+      which runs AISWire. Each published version keeps its date, and a change takes effect for existing keys no sooner
+      than 30 days after it is published.</p>
+    <p class="note">Kept as published. <a href="/terms">Version 2</a>, published December 23, 2026, replaces it:
+      for keys issued before that day, this version applies until January 22, 2027.</p>
+
+    <h2>Using the stream</h2>
+    <p><strong>0. What the stream carries.</strong> Only AIS that stations' own receivers hear, each message tagged
+      with its station (<code>MetaData.Station</code>). Never data from AISHub, the Coast Guard's NAIS or aisstream.io
+      (<a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SOURCES.md">the source register</a>).</p>
+    <p><strong>1. Your key.</strong> A key is for the person or company it was issued to. Don't share it, sell it or
+      lend it.</p>
+    <p><strong>2. What you may build.</strong> You may build anything on the stream, free or paid, including
+      commercial products, and share what you build.</p>
+    <p><strong>3. No passing on the raw messages.</strong> Don't pass the messages on as a feed or a file, live or
+      recorded, free or for money, and don't offer an archive of them. You may share what you make from them: maps,
+      alerts, counts, statistics, analysis and anything else from which the messages themselves can't be rebuilt in
+      bulk.</p>
+    <p><strong>4. Credit.</strong> Wherever the public or your customers see data from AISWire, show "Data: AISWire
+      hosts" with a link to https://aiswire.com. Use inside your own organization needs no credit.</p>
+    <p><strong>5. As is, and never for navigation.</strong> AIS is broadcast by ships themselves. It can be wrong,
+      incomplete or late, and a station can go quiet. The stream comes as is, with no warranty of any kind. You carry
+      the risk of relying on it. Never use it for navigation or safety. To the fullest extent the law allows,
+      IberiaTech Solutions is not liable for any indirect, incidental, special or consequential loss, or for lost
+      profits or data, arising from the stream or these terms, and its total liability for anything arising from them
+      is limited to the greater of what you paid for AISWire in the 12 months before the claim and 100 US dollars.</p>
+    <p><strong>6. What the stream leaves out.</strong> Before any subscriber sees a message, AISWire applies one
+      <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SUPPRESSION.md">published rule</a>, the same for every key. It leaves out messages from MMSIs in
+      the blocks used by US federal government vessels and by search and rescue aircraft, from ships declaring a
+      military or law-enforcement type, and from ships on a named list of government vessels. Ships go on that list
+      one by one as they are found. The rule can't recognise a government vessel that broadcasts an ordinary number
+      and an ordinary type until it is added to the list. We publish every change to the rule. (Warships and
+      government vessels need not carry AIS at all, and many don't: this rule covers those that do.)</p>
+    <p><strong>7. If a key breaks these terms.</strong> We tell the key holder and give 7 days to stop, then revoke the
+      key. Abuse that harms the service (overload, a shared key) can be stopped at once.</p>
+    <p><strong>8. Ending.</strong> You can stop using the stream at any time. We can end early access or change what
+      is offered, telling key holders 30 days ahead by the email on their key.</p>
+    <p><strong>9. Governing law.</strong> These terms are governed by the laws of the State of South Carolina, United
+      States, without regard to its conflict-of-law rules. Any dispute goes to the state or federal courts in
+      Charleston County, South Carolina.</p>
+
+    <h2>Hosting a station</h2>
+    <p>The binding text for hosts is the host licence at
+      <a href="https://www.fiveblasts.com/stations/terms">fiveblasts.com/stations/terms</a>. A host signs it once, and
+      it covers both services IberiaTech Solutions runs. What it grants AISWire, in short:</p>
+    <ul>
+      <li><strong>H1. No claim to the messages; a licence by consent.</strong> IberiaTech Solutions doesn't claim to
+        own the AIS messages a station hears. In the US, carrying what a receiver hears needs no licence: the host
+        licence records what the host agrees to and what we promise in return. The host grants a worldwide,
+        non-exclusive, royalty-free, perpetual and irrevocable licence, which can be sublicensed. It can be assigned
+        only to a successor company under the same control as IberiaTech Solutions that continues the same service
+        under the same terms, with notice to hosts; any other transfer, including a sale of the service to anyone
+        else, needs each host's agreement again before their station's data is used. It covers carrying the
+        station's messages in the stream, selling access to them, and letting key holders use them under these terms.
+        The host may feed the same data to any other network.</li>
+      <li><strong>H2. Two uses, each ticked.</strong> The Five Blasts app, and the AISWire stream, each ticked on its own and
+        each switchable per station. A station's messages enter the stream only once its host has ticked the stream
+        use.</li>
+      <li><strong>H3. Stopping.</strong> A host can stop at any time by switching the station or the stream use off.
+        Stopping works from then on: messages already received stay licensed, and the licence for them survives the
+        end of hosting.</li>
+      <li><strong>H4. What a host gets.</strong> Access, never money: an AISWire key and Five Blasts Pro, free
+        while the station is on watch (sending at least 90% of the time over the last 30 days). There's no payment and
+        no revenue share.</li>
+      <li><strong>H5. Real reception only.</strong> The host promises it sends only what its own receiver hears, live:
+        nothing made up, replayed or altered, and nothing relayed from another network or service (AISHub, NAIS,
+        aisstream.io or any other). AISWire can stop taking a station's messages at any time.</li>
+      <li><strong>H6. What is public.</strong> A station is listed by its public name and area, with its health:
+        online or not, uptime, messages and ships heard. A station's data is not confidential. Its station page shows
+        how far it hears, measured from a neighbourhood about 2 km across, only if the host ticks that. The station's
+        precise point is never published, and neither are the host's address, name or contact.</li>
+    </ul>
+
+    <h2>Questions</h2>
+    <p>Ask on <a href="https://github.com/IberiaTech-Solutions/aiswire/issues">GitHub issues</a>. For anything
+      private, write to the address on the <a href="/privacy">Privacy</a> page.</p>
+  </div>
+</main>
+
+<footer>
+  <span>Personal keys free; plans from $19. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · IberiaTech Solutions LLC</span>
+</footer>
+</body>
+</html>
