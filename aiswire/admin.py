@@ -169,18 +169,100 @@ class LoginLimiter:
 
 # -- the page -----------------------------------------------------------------------------------------------------------
 CSS = """
-body{font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0;color:#0f1c2b;background:#f6f7f9}
-header{background:#0f1c2b;color:#fff;padding:12px 24px;display:flex;gap:20px;align-items:center}
-header a{color:#fff}header form{margin-left:auto}main{padding:20px 24px;max-width:1200px}
-table{border-collapse:collapse;width:100%;background:#fff;margin:12px 0 28px}
-th,td{border-bottom:1px solid #dde2e8;padding:6px 8px;text-align:left;vertical-align:top;font-size:14px}
-th{font-weight:600;background:#eef1f4}fieldset{border:1px solid #cfd6de;background:#fff;margin:12px 0;padding:12px}
-label{display:inline-block;margin:4px 14px 4px 0}input[type=text],input[type=email],input[type=number],
-input[type=password]{padding:4px 6px;border:1px solid #9aa6b2;border-radius:3px}
-button{padding:4px 10px;border:1px solid #0f1c2b;background:#fff;border-radius:3px;cursor:pointer}
-code.once{display:block;background:#fff8d6;border:1px solid #d9b500;padding:10px;font-size:15px;word-break:break-all}
-.off{color:#8a94a0}.note{color:#4a5866}.err{color:#a40000}
+:root{--night:oklch(.175 .028 250);--night-2:oklch(.235 .032 250);--on-night:oklch(.96 .012 85);
+--on-night-quiet:oklch(.74 .02 240);--paper:oklch(.972 .008 85);--card:oklch(.993 .004 85);--paper-2:oklch(.945 .012 85);
+--ink:oklch(.22 .025 250);--quiet:oklch(.45 .02 250);--rule:oklch(.22 .025 250/.13);--sig:oklch(.8 .13 210);
+--ok:oklch(.62 .14 155);--bad:oklch(.52 .17 25);--hold:oklch(.97 .05 95);--hold-edge:oklch(.75 .13 85)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);
+background:var(--paper);display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+a{color:inherit}
+aside{background:var(--night);color:var(--on-night);padding:22px 14px;display:flex;flex-direction:column;gap:22px;
+position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;text-decoration:none;font-weight:650;font-size:16px}
+.brand svg{width:28px;height:28px;color:var(--sig);flex:none}.brand small{display:block;font-weight:500;font-size:12px;
+color:var(--on-night-quiet);letter-spacing:.02em}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;justify-content:space-between;padding:9px 12px;border-radius:8px;text-decoration:none;
+color:var(--on-night-quiet);font-weight:500}
+nav a:hover{color:var(--on-night);background:oklch(1 0 0/.05)}
+nav a[aria-current=page]{background:var(--night-2);color:var(--on-night);font-weight:600}
+.foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:0 8px;font-size:13px;color:var(--on-night-quiet)}
+.foot a{text-decoration:none}.foot a:hover{color:var(--on-night)}
+.foot code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+.foot button{background:none;color:var(--on-night);border:1px solid oklch(1 0 0/.22);width:100%}
+.foot button:hover{background:oklch(1 0 0/.06)}
+main{padding:34px clamp(18px,4vw,44px) 64px;max-width:1280px;width:100%}
+h1{font-size:27px;line-height:1.2;font-weight:680;letter-spacing:-.01em;margin:0 0 6px}
+h2{font-size:15px;font-weight:650;margin:0 0 14px}
+main>p,.lede{color:var(--quiet);margin:0 0 18px;max-width:78ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:22px 0 26px;
+border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.figs div{padding:14px 18px 14px 0}.figs dt{font-size:13px;color:var(--quiet)}
+.figs dd{margin:2px 0 0;font:600 26px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+form{margin:0}
+fieldset{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:20px 22px;margin:0 0 26px;min-width:0}
+legend{float:left;width:100%;font-size:15px;font-weight:650;margin:0 0 14px;padding:0}
+.fields{clear:both;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px 16px;margin-bottom:14px}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--quiet)}
+label.check{flex-direction:row;align-items:center;gap:8px;font-weight:500;color:var(--ink);margin:4px 0 14px}
+input[type=text],input[type=email],input[type=number],input[type=password]{font:inherit;font-weight:400;color:var(--ink);
+background:#fff;border:1px solid oklch(.22 .025 250/.25);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--night)}
+button{font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:8px;cursor:pointer;
+background:var(--night);color:var(--on-night);border:1px solid var(--night)}
+button:hover{background:var(--night-2)}
+td button{background:var(--card);color:var(--ink);border-color:oklch(.22 .025 250/.25);padding:5px 10px;font-size:13px}
+td button:hover{background:var(--paper-2)}
+button.danger{background:var(--bad);border-color:var(--bad)}
+.note{font-size:13px;color:var(--quiet);margin:12px 0 0;max-width:80ch}
+.err{background:oklch(.96 .03 25);border:1px solid oklch(.52 .17 25/.35);color:var(--bad);border-radius:10px;
+padding:10px 14px;margin:0 0 18px;font-weight:500}
+.table{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow-x:auto;margin:0 0 22px}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:11px 14px;text-align:left;vertical-align:top;font-size:14px;border-bottom:1px solid var(--rule)}
+tr:last-child td{border-bottom:0}
+th{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--quiet);
+background:var(--paper-2);white-space:nowrap}
+td{font-variant-numeric:tabular-nums;white-space:nowrap}td form{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin-top:6px}
+td input[type=text]{width:7.5em;padding:5px 8px}
+td label{flex-direction:row;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
+tr.off td{color:var(--quiet)}
+.state{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--quiet);opacity:.55}
+.state.on::before{background:var(--ok);opacity:1}
+.empty{padding:22px 14px;color:var(--quiet)}
+code.once{display:block;background:var(--hold);border:1px solid var(--hold-edge);border-radius:10px;padding:14px;
+font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;margin:8px 0 14px}
+body.login{display:grid;grid-template-columns:1fr;place-items:center;background:var(--night)}
+body.login main{max-width:400px;padding:24px}
+body.login .card{background:var(--card);border-radius:16px;padding:30px 28px}
+body.login .brand{color:var(--ink);padding:0;margin-bottom:22px}body.login .brand small{color:var(--quiet)}
+body.login h1{font-size:22px}body.login label{margin:16px 0}body.login button{width:100%;padding:10px}
+@media (max-width:860px){body{grid-template-columns:1fr}
+aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px}
+nav{flex-direction:row;overflow-x:auto}.foot{margin:0 0 0 auto;flex-direction:row;align-items:center;padding:0}
+.foot code{display:none}.foot button{width:auto}}
 """
+
+LOGO = ('<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" '
+        'stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/>'
+        '<path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/>'
+        '<path d="M24 19.5V42M12 42H36"/></svg>')
+NAV = (("Keys", "/admin/keys", {"Keys", "Key issued", "Revoke a key"}),
+       ("Stations", "/admin/stations", {"Stations", "Station added"}),
+       ("Waitlist", "/admin/waitlist", {"Waitlist"}))
+ONLINE_S = 600
+
+
+def figs(items) -> str:
+    """A row of figures: (label, value) pairs."""
+    return '<dl class="figs">' + "".join(f"<div><dt>{esc(k)}</dt><dd>{esc(v)}</dd></div>" for k, v in items) + "</dl>"
+
+
+def table(head: str, rows: str, empty: str) -> str:
+    return f'<div class="table"><table><tr>{head}</tr>{rows}</table>' + ("" if rows else f'<p class="empty">{esc(empty)}</p>') + "</div>"
 
 SECURITY_HEADERS = {
     "Cache-Control": "no-store",
@@ -281,17 +363,21 @@ class Admin:
         return urlsplit(origin).netloc == request.host
 
     def _page(self, title: str, body: str, nonce: str | None = None, status: int = 200) -> web.Response:
-        nav = ""
-        if nonce is not None:
-            nav = (f'<a href="/admin/keys">Keys</a><a href="/admin/stations">Stations</a>'
-                   f'<a href="/admin/waitlist">Waitlist</a>'
+        head = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
+                f'content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+                f'<title>{esc(title)} · AISWire admin</title><style>{CSS}</style></head>')
+        brand = f'<span class="brand">{LOGO}<span>AISWire<small>Admin</small></span></span>'
+        if nonce is None:
+            doc = (f'{head}<body class="login"><main><div class="card">{brand}<h1>{esc(title)}</h1>{body}</div></main>'
+                   f'</body></html>')
+        else:
+            links = "".join(f'<a href="{href}"{" aria-current=page" if title in titles else ""}>{esc(name)}</a>'
+                            for name, href, titles in NAV)
+            doc = (f'{head}<body><aside>{brand}<nav aria-label="Admin">{links}</nav><div class="foot">'
+                   f'<code>stream.aiswire.com</code>'
                    f'<form method="post" action="/admin/logout"><input type="hidden" name="csrf" '
-                   f'value="{esc(self._csrf(nonce))}"><button>Log out</button></form>')
-        doc = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" '
-               f'content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
-               f'<title>{esc(title)} · AISWire admin</title><style>{CSS}</style></head><body>'
-               f'<header><strong>AISWire admin</strong>{nav}</header><main><h1>{esc(title)}</h1>{body}</main>'
-               f'</body></html>')
+                   f'value="{esc(self._csrf(nonce))}"><button>Log out</button></form></div></aside>'
+                   f'<main><h1>{esc(title)}</h1>{body}</main></body></html>')
         return web.Response(text=doc, content_type="text/html", status=status, headers=SECURITY_HEADERS)
 
     def _set_cookie(self, resp: web.StreamResponse, name: str, value: str, max_age: int) -> None:
@@ -390,30 +476,32 @@ class Admin:
             f'<td>{k.connections_24h} connections, {k.messages_24h} messages</td>'
             f'<td>{self._revoke_cell(k)}</td></tr>' for k in keys)
         demo = ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in DEMO_LIMITS.items())
+        live = sum(1 for k in keys if not k.revoked_at)
         body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
+                f'{figs([("Live keys", live), ("Revoked", len(keys) - live), ("Connections, 24 h", sum(k.connections_24h for k in keys)), ("Messages sent, 24 h", sum(k.messages_24h for k in keys))])}'
                 f'<form method="post" action="/admin/keys"><fieldset><legend>Issue a key</legend>'
-                f'<input type="hidden" name="csrf" value="{esc(self._csrf(nonce))}">'
+                f'<input type="hidden" name="csrf" value="{esc(self._csrf(nonce))}"><div class="fields">'
                 f'<label>Label <input type="text" name="label" maxlength="{MAX_LABEL}" required></label>'
                 f'<label>Name <input type="text" name="name" maxlength="{MAX_PERSON}"></label>'
                 f'<label>Email <input type="email" name="email" maxlength="254"></label>'
                 f'<label>Port <input type="text" name="port" maxlength="{MAX_PERSON}" '
-                f'placeholder="Charleston Harbor"></label><br>'
+                f'placeholder="Charleston Harbor"></label>'
                 f'<label>Connections <input type="number" name="max_connections" min="1" max="100" '
                 f'placeholder="{DEFAULT_MAX_CONNECTIONS}"></label>'
                 f'<label>Per address <input type="number" name="per_ip_connections" min="1" max="100"></label>'
                 f'<label>Session seconds <input type="number" name="max_session_seconds" min="60" max="86400"></label>'
                 f'<label>New connections per address per hour <input type="number" name="connects_per_ip_per_hour" '
-                f'min="1" max="3600"></label><br>'
-                f'<label><input type="checkbox" name="demo" value="1"> The public demo key (blank limits become: '
-                f'{esc(demo)})</label><br><button>Issue</button>'
+                f'min="1" max="3600"></label></div>'
+                f'<label class="check"><input type="checkbox" name="demo" value="1"> The public demo key (blank limits '
+                f'become: {esc(demo)})</label><button>Issue the key</button>'
                 f'<p class="note">The key is shown once, on the next page. Only its SHA-256 is stored. A key for a '
                 f'person carries their name, email and port (from the waitlist); the demo key carries none.</p>'
                 f'</fieldset></form>'
-                f'<p>{sum(1 for k in keys if not k.revoked_at)} live, {sum(1 for k in keys if k.revoked_at)} revoked. '
+                f'<p>{live} live, {len(keys) - live} revoked. '
                 f'Blank limits mean none (connections: {DEFAULT_MAX_CONNECTIONS}).</p>'
-                f'<table><tr><th>Label</th><th>Name</th><th>Email</th><th>Port</th><th>Connections</th><th>Per address</th>'
-                f'<th>Session seconds</th><th>New per address per hour</th><th>Issued</th><th>Last seen</th>'
-                f'<th>Last 24 h</th><th></th></tr>{rows}</table>')
+                + table('<th>Label</th><th>Name</th><th>Email</th><th>Port</th><th>Connections</th><th>Per address</th>'
+                        '<th>Session seconds</th><th>New per address per hour</th><th>Issued</th><th>Last seen</th>'
+                        '<th>Last 24 h</th><th></th>', rows, "No keys yet. Issue the first above."))
         return self._page("Keys", body, nonce, status)
 
     @staticmethod
@@ -487,7 +575,7 @@ class Admin:
                 f'connections close now and it can never connect again. This cannot be undone.</p>'
                 f'<form method="post" action="/admin/keys/{esc(k.id)}/revoke"><input type="hidden" name="csrf" '
                 f'value="{esc(self._csrf(nonce))}"><input type="hidden" name="confirm" value="yes">'
-                f'<button>Revoke this key</button> <a href="/admin/keys">Cancel</a></form>')
+                f'<button class="danger">Revoke this key</button> <a href="/admin/keys">Cancel</a></form>')
         return self._page("Revoke a key", body, nonce)
 
     async def revoke(self, request: web.Request) -> web.Response:
@@ -522,6 +610,7 @@ class Admin:
                     f'{confirm}<button>{label}</button></form>')
 
         rows = []
+        online = 0
         for s in stations:
             stream = (switch(s, "stream_on", False, "Stream off") if s.stream_on else
                       switch(s, "stream_on", True, "Stream on",
@@ -534,22 +623,28 @@ class Admin:
                      f'placeholder="32.7765" aria-label="Latitude" value="{"" if s.lat is None else s.lat}">'
                      f'<input type="text" name="lon" inputmode="decimal" size="9" placeholder="-79.9311" '
                      f'aria-label="Longitude" value="{"" if s.lon is None else s.lon}"><button>Set</button></form>')
-            rows.append(f'<tr class="{"" if s.active else "off"}"><td>{esc(s.name)}</td><td>{esc(s.area)}</td>'
-                        f'<td>{"on" if s.active else "off"}<br>{active}</td>'
-                        f'<td>{"on" if s.stream_on else "off"}<br>{stream}</td><td>{when(s.last_post_at)}</td>'
+            heard = s.active and s.last_post_at is not None and self.clock() - s.last_post_at.timestamp() < ONLINE_S
+            online += heard
+            rows.append(f'<tr class="{"" if s.active else "off"}"><td><strong>{esc(s.name)}</strong><br>'
+                        f'<span class="state{" on" if heard else ""}">{"Online" if heard else "Not heard"}</span></td>'
+                        f'<td>{esc(s.area)}</td>'
+                        f'<td>{"on" if s.active else "off"}{active}</td>'
+                        f'<td>{"on" if s.stream_on else "off"}{stream}</td><td>{when(s.last_post_at)}</td>'
                         f'<td>{s.minutes_24h} of 1440 minutes, {s.messages_24h} messages</td>'
                         f'<td>{when(s.created_at)}</td><td>{point}</td></tr>')
         body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
+                f'{figs([("Stations", len(stations)), ("Online now", online), ("Stream on", sum(1 for s in stations if s.stream_on)), ("Messages, 24 h", sum(s.messages_24h for s in stations))])}'
                 f'<form method="post" action="/admin/stations"><fieldset><legend>Add a station</legend>'
-                f'<input type="hidden" name="csrf" value="{csrf}">'
+                f'<input type="hidden" name="csrf" value="{csrf}"><div class="fields">'
                 f'<label>Public name <input type="text" name="name" maxlength="{MAX_NAME}" required></label>'
                 f'<label>Area <input type="text" name="area" maxlength="{MAX_AREA}" '
-                f'placeholder="Charleston Harbor"></label><button>Add</button>'
+                f'placeholder="Charleston Harbor"></label></div><button>Add the station</button>'
                 f'<p class="note">The public name is what subscribers see in MetaData.Station. The station\'s token '
                 f'is shown once, on the next page, with its AIS-catcher line. A new station starts with the stream '
                 f'off.</p></fieldset></form>'
-                f'<table><tr><th>Name</th><th>Area</th><th>Station</th><th>Stream</th><th>Last post</th>'
-                f'<th>Heard, last 24 h</th><th>Added</th><th>Point (private)</th></tr>{"".join(rows)}</table>'
+                + table('<th>Name</th><th>Area</th><th>Station</th><th>Stream</th><th>Last post</th>'
+                        '<th>Heard, last 24 h</th><th>Added</th><th>Point (private)</th>', "".join(rows),
+                        "No stations yet.") +
                 f'<p class="note">A station\'s point gives its page its range. It never leaves the server: the page '
                 f'shows a neighborhood about 2 km across and distances. Leave both boxes empty to clear it.</p>')
         return self._page("Stations", body, nonce, status)
@@ -615,10 +710,11 @@ class Admin:
     async def waitlist_page(self, request: web.Request) -> web.Response:
         nonce, _ = await self._guard(request, post=False)
         rows = await self.db.waitlist()
-        table = "".join(f'<tr><td>{esc(r.name or "")}</td><td>{esc(r.email)}</td><td>{esc(r.port)}</td><td>{esc(r.plan)}</td>'
+        listing = "".join(f'<tr><td>{esc(r.name or "")}</td><td>{esc(r.email)}</td><td>{esc(r.port)}</td><td>{esc(r.plan)}</td>'
                         f'<td>{"yes" if r.can_host else "no"}</td><td>{when(r.created_at)}</td></tr>' for r in rows)
         hosts = sum(1 for r in rows if r.can_host)
-        body = (f'<p>{len(rows)} on the list, {hosts} willing to host. Newest first. Read only.</p>'
-                f'<table><tr><th>Name</th><th>Email</th><th>Port or area</th><th>Use</th><th>Could host</th><th>Joined</th></tr>'
-                f'{table}</table>')
+        body = (figs([("On the list", len(rows)), ("Willing to host", hosts)])
+                + f'<p>{len(rows)} on the list, {hosts} willing to host. Newest first. Read only.</p>'
+                + table('<th>Name</th><th>Email</th><th>Port or area</th><th>Use</th><th>Could host</th><th>Joined</th>',
+                        listing, "Nobody yet. The waitlist opens on aiswire.com/key."))
         return self._page("Waitlist", body, nonce)
