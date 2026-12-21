@@ -781,7 +781,12 @@ deploy).** The site followed the system setting only, so on a Mac in dark mode t
 > - **Supabase does not apply migrations from the repo**: they go in by hand with the Supabase CLI. Checked in the
 >   dashboard on Dec 21, 2026: the aiswire project has no GitHub and no Vercel integration, and no connections.
 > - **Checked on GitHub the same day:** Vercel is the only app on the repo and the organization; no webhooks, deploy
->   keys, environments or Actions secrets; no rules on main.
+>   keys, environments or Actions secrets.
+> - **main is force-push protected** (branch protection set Dec 21, 2026, Luis): force pushes and deleting main are
+>   blocked. Everything else is off on purpose: no required pull request or reviews, no required linear history, no
+>   required checks, admins not locked out. That is what lets step 2 push local main straight to GitHub: local main
+>   holds the merge of `charging` (two merge commits in all), and it builds on GitHub's main, so the push is a plain
+>   fast-forward. A required pull request or linear history would refuse it. Don't turn those on before the push.
 >
 > So in step 2 the push is the moment the site goes public. The migration goes in first; `fly deploy` follows at
 > once, because the new site links checkout and shows the new /status, which only the new server provides.

@@ -14,8 +14,10 @@ Recorded Dec 21, 2026, from Luis's second review pass. Not built before Dec 23; 
 - **www.aiswire.com and aiswire.com both serve every page.** The pages now name aiswire.com as their canonical
   address. Redirecting www to aiswire.com is a domain setting in Vercel (Luis's dashboard).
 - **Search Console:** add aiswire.com and submit https://aiswire.com/sitemap.xml (Luis's Google account).
-- **Protect main on GitHub** (checked Dec 21, 2026: no rulesets or branch rules): block force-pushes and deletion of
-  main, and require CI's tests and gitleaks to pass before a merge.
+- **Done Dec 21, 2026: main is protected on GitHub.** Force pushes and deletion are blocked; nothing else is on (see
+  the Dec 23 runbook in BUILD.md for why). Still open: make CI's checks ("tests" and "gitleaks", workflow "CI",
+  .github/workflows/ci.yml) required before a change lands on main. That needs a way to land the change that a
+  required check doesn't block, so it waits until after the launch push.
 - **Vercel's GitHub permission request** (Actions read, Workflows read and write) was left unaccepted on Dec 21, 2026
   (Luis: "Leave as is"). Vercel keeps its current permissions and still deploys. Accept only if a Vercel feature
   needs it.
