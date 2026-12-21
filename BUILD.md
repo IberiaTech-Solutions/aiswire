@@ -35,7 +35,7 @@ own copy and changes it on its own.
 ## How it is presented (Dec 20, 2026: "Direct now")
 
 The README leads with AISWire as the drop-in replacement for AISStream's websocket: change one URL. The claim is the
-protocol, which holds exactly. Coverage is said as it stands (Charleston, from our own station) and never as a global
+protocol, which holds exactly. Coverage is said as it stands (Charleston Harbor) and never as a global
 feed. The comparison of the other options stays below it, as written, under "Other options".
 
 **Addresses (Dec 20, 2026).** aiswire.com (registered at Namecheap, DNS there) is the one-page site in `site/`, on
@@ -43,11 +43,13 @@ Vercel (IberiaTech Solutions team, project aiswire); its `/status` reads the ser
 on Fly (app aiswire, certificate by Fly): the websocket at `wss://stream.aiswire.com/v0/stream`, stations posting to
 `/v1/station`. aiswire.fly.dev still answers, but nothing published names it.
 
-**The site (Dec 20, 2026).** aiswire.com is plain HTML in `site/` with one shared `style.css`: the home page (the
-switch, a sample of the message format labelled as one, the server's own figures, the one-line change in Python,
-JavaScript and Go, the coverage map, Charleston 1's photos, AISStream beside AISWire, questions), `/key` (the key form)
-and `/privacy`. The map is inline SVG drawn by `scripts/build_map.py` from `data/land-southeast.json` (Natural Earth
-1:10m land, public domain); a station's word on it ("Coming online", "Connected") comes from `/status`, never typed.
+**The site (Dec 20, 2026).** aiswire.com is plain HTML in `site/` with one shared `style.css` and its own fonts
+(Archivo, Public Sans, Martian Mono, SIL OFL, in `site/fonts`): the home page, `/key` (the key form) and `/privacy`.
+The home page: the moving harbor chart behind the headline and the one-line switch, the one-line change in Python,
+JavaScript and Go, a photograph of a ship in Charleston Harbor, one message read line by line, the coverage map with
+the station list and Charleston 1's photos, AISStream beside AISWire, questions. The coverage map is inline SVG drawn
+by `scripts/build_map.py` from `data/land-southeast.json` (Natural Earth 1:10m land, public domain); a station's word
+on it comes from `/stations.json`, never typed.
 
 **One waitlist (Dec 20, 2026: "Two doors are fine. Two lists are not.").** `/key` posts to `site/api/waitlist.mjs`, a
 Vercel function that checks the four answers and inserts them into AISWire's `waitlist` with the publishable key
@@ -60,18 +62,30 @@ with its stream on (its name already public in `MetaData.Station`): state in fiv
 `station_minutes`, the last hour's ships and the ships only it heard (held in memory, never written, government and
 Navy never counted), and `hosts_offered`, the waitlist's can-host count. aiswire.com shows it under the map, and the
 map's word for each station comes from it. No count is ever typed: "pending" stations are shown only as the real
-number of hosts who offered. The host standard (90% uptime, 10 ships an hour, 15 s interval, no downsampling, the
+number of hosts who offered, and only once at least one has (Dec 20, 2026: a zero reads as a weak business,
+so the line then says "Near the water?" beside the hosting link). Copy names the coverage, Charleston Harbor, and
+never leads with the station count; the station list and map still show every station as it is. The host standard (90% uptime, 10 ships an hour, 15 s interval, no downsampling, the
 host's own receiver) is in docs/STATIONS.md; the terms, with the credit line "Data: AISWire hosts" and no relaying
 of the feed, are a draft for counsel (docs/TERMS-DRAFT.md), not in force.
 
-**Hosts choose per product.** A station sends to AISWire only under AISWire's own host agreement, accepted for AISWire
-alone; signing up to host for Five Blasts is not consent for AISWire, nor the other way. aiswire.com takes hosting
-interest on its own key form, never through fiveblasts.com. The agreement waits on counsel, and no host's station feeds
-AISWire before it.
+**Hosts sign up once (Dec 20, 2026: "One licence at /stations").** A host signs up at fiveblasts.com/stations under
+one host licence with two uses, Five Blasts and AISWire; aiswire.com's hosting links go there, and the key form still
+asks whether someone could host, which is the count `/stations.json` gives. AISWire still reads nothing from Five
+Blasts. The licence waits on counsel, and no host's station feeds AISWire before it.
 
-**The hero stays (Dec 20, 2026: "do your recommendation").** Of the three heroes compared (the live one, the
-map leading, one centred column), the live one stays: the headline and the one-line switch beside the sample stream,
-the product shown first. The map leads once three or more stations are on watch; until then one dot reads as small.
+**The home page, redesigned (Dec 20, 2026: "something better UI/UX ... photos, something stunning, movement";
+"Build it into the site").** It replaces the live hero kept earlier that day. The chart of Charleston Harbor is the
+hero: the US Census Bureau's TIGER/Line water for Charleston and Berkeley counties (land is what is not water), and
+four hours of NOAA's AIS record for October 12, 2024 (MarineCadastre, public domain) replayed at 90 times speed with
+fading tracks (`site/harbor.js`, `site/harbor.json`, built by `scripts/harbor_cut.py` and `scripts/build_harbor.py`).
+Each position report pings on the chart and prints beside it in AISStream's JSON, with no `MetaData.Station`, since
+no AISWire station heard it; the page says "Replay" with the replay's own clock, and switches to the live stream once
+Charleston 1 is on watch. Every rule holds in the replay: the suppression rule, plus the government ships it misses
+(below), left out by number; private boats under 30 m unnamed; no line drawn across land where the record has a gap.
+Under reduced motion it is one still frame. Gone: the glow, the row of zero counts, the identical cards and the
+fictional sample feed. The photograph is ONE München under the Ravenel Bridge by Brian Stansberry, CC BY 4.0,
+credited under it ("Keep it, credited"). The palette is a night chart for the hero and the closing and chart paper
+for the reading, with the logo's cyan as the one accent; no amber.
 
 **Bluesky (Dec 20, 2026).** AISWire's one social account is @aiswire.com on Bluesky (opened by the operator; X or Bluesky was the choice,
 no Instagram or Facebook). The handle is verified by `site/.well-known/atproto-did`, which holds the account's public DID and is served
@@ -83,6 +97,76 @@ interpreter, JavaScript with Node's built-in WebSocket) against a local server, 
 and the station's name after a station posts a Charleston position. Both pass. The Go sample is checked for the same
 address, key and box only: running it needs Go and a module download, and the suite reaches nothing beyond
 127.0.0.1.
+
+## The business model and where things stand (Dec 20, 2026, the operator's sync)
+
+Recorded as given. Where it disagrees with what this file or the repo already says, the older text stands until the
+operator decides, and the disagreement is listed under "Open conflicts" below.
+
+**What AISWire is.** A live AIS stream in AISStream's exact protocol, fully separate from Five Blasts: its own repo,
+Supabase project, intake and Fly app. The server is open source under AGPL-3.0; the site is aiswire.com. The stream
+address is fixed and never changes: `wss://stream.aiswire.com/v0/stream`. The brand is the signal mast mark in cyan.
+Amber belongs to Five Blasts and Standshot and is not used here.
+
+**State on Dec 20, 2026.** The home page is live at aiswire.com. The server is deployed; `/status` answers with
+stations connected 0. Charleston joins when the operator runs the command on the station's Pi that adds AISWire as a
+destination; AISHub and the Five Blasts intake stay on it. The operator's remaining steps are the admin password, the
+backup passphrase and that command. No hand-issued key goes to anyone until real Charleston data is confirmed flowing.
+The README's switch to live wording is approved and waits on the same confirmation.
+
+**Who pays.** During early access nobody pays: IberiaTech Solutions carries the running cost. Keys are free, issued
+by hand from the admin page, and the demo key carries casual testers. Customers pay only after two gates that do not
+move: the January 31, 2027 commercial decision, and counsel's answers. Counsel also gates the first message to a host.
+When charging starts (Stripe), personal use stays free, hosts stay free (the stream, plus Five Blasts Pro, in exchange
+for their data), and commercial use pays, at the friendly end of the market on purpose. The running cost, the price
+sketch and the market check are kept in the operator's private notes, not in this public repo (Dec 20, 2026: "Move
+numbers private").
+
+**Why they pay.** Not for the key, for what it unlocks: live ship data their product needs, antennas they don't have
+to own, a server someone else keeps running, and AISStream's format with one URL changed.
+
+**Keys, the procedure.** Requests arrive through the form on aiswire.com/key and the form on fiveblasts.com/stream,
+and both land in the same AISWire `waitlist` table (both checked end to end on Dec 20, 2026: a test row from each door
+landed in AISWire's table and was deleted; Five Blasts' own stream table holds no rows, and fiveblasts.com keeps only a
+signup count, never the answers). The operator approves each request in one look and issues the key on the admin
+page: hashed, shown once, with the standard limits (connections, connections per address, longest session). Every key
+is tied to a name, an email and a port, so the January conversion is a list. Support goes to GitHub issues, not
+email. No key email is sent until the operator approves its text.
+
+**Gates that do not move.**
+
+- AISHub data never enters the stream.
+- Government and Navy vessels are suppressed, per `docs/SUPPRESSION.md`, with its test.
+- Hosts sign up once, at fiveblasts.com/stations, under one licence with two uses (Dec 20, 2026: "One licence at
+  /stations"; the licence waits on counsel).
+- Gijón's data stays out of the stream until counsel clears the extended licence and the host accepts it. Whether
+  Gijón ever accepted the current host terms is unconfirmed: check the application record before any ask.
+- Nobody contacts a host without the operator's word.
+- Copy is direct about the protocol and honest about coverage. If a number is not real, it is not on the page.
+
+### Open conflicts (Dec 20, 2026, waiting on the operator)
+
+Settled the same night: where hosts sign up (one licence at fiveblasts.com/stations; the README, the terms draft and
+the pages now say so) and the figures in a public file (moved to private notes).
+
+1. **Government ships the number rule misses.** Building the home page's replay from NOAA's record of Oct 12, 2024
+   found government ships that `docs/SUPPRESSION.md`'s MMSI and type rule lets through: MARAD's Ready Reserve ro-ros
+   (CAPE DECISION, CAPE DOMINGO, CAPE DOUGLAS, CAPE EDMONT, MMSIs 366...), the Navy oiler JOSHUA HUMPHREYS (367862000)
+   and NOAA Ship THOMAS JEFFERSON (369958000). The replay leaves them out by number; the live stream would carry them.
+2. **What hosts get.** The sync says the stream plus Five Blasts Pro. aiswire.com, `/key` and the README say only
+   "the stream free while their station is on watch"; fiveblasts.com/stream says hosts get Pro.
+3. **Support.** The sync says GitHub issues, not email. `site/privacy.html` sends people to support@fiveblasts.app,
+   a Five Blasts address.
+4. **Name and port on each key.** The sync ties every key to a name, an email and a port. The tables hold no name
+   anywhere: `waitlist` has email, port, use and can-host; `stream_keys` has a required label and an optional email,
+   and no port.
+5. **Open day.** The page says "Opens to everyone on December 23, 2026", and "The dates" below say the stream opens
+   on the 23rd. The sync holds every hand-issued key until Charleston data is confirmed flowing, which may come later.
+6. **"Stations we own."** The sync says the stream comes from stations we own; the host model has hosts' own stations
+   feeding it once counsel clears it.
+7. **Gijón.** Five Blasts' record (docs/research/harbors/gijon/stations.md there) has no Gijón host: Gijón is heard
+   through AISHub's station 2526 and AISStream, and nobody was asked to host. So there is no application to have
+   accepted, and the data Five Blasts shows for Gijón today is AISHub's, which never enters AISWire anyway.
 
 ## What the stream is
 

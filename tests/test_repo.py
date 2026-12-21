@@ -85,6 +85,10 @@ class RepoTests(unittest.TestCase):
             if path == Path(__file__) or path.name == "BUILD.md":
                 continue
             for n, line in enumerate(path.read_text("utf-8").splitlines(), 1):
+                # Hosts sign up at one public page (Dec 20, 2026: "One licence at /stations"). A doc may name that
+                # address for people to visit; nothing here ever calls or reads it.
+                if path.suffix == ".md":
+                    line = line.replace("fiveblasts.com/stations", "")
                 self.assertIsNone(pattern.search(line), f"{path.relative_to(ROOT)}:{n} names another project")
         deps = (ROOT / "requirements.txt").read_text("utf-8")
         self.assertEqual(sorted(re.findall(r"^([a-z0-9_-]+)", deps, re.M)), ["aiohttp", "asyncpg"])

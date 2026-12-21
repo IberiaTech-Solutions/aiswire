@@ -15,7 +15,7 @@ change the address and the key, and that's the switch. One field is added:
 
 ## Where it stands
 
-- **Coverage:** Charleston, South Carolina, from our own station. More US
+- **Coverage:** Charleston Harbor, South Carolina, today. More US
   harbors as hosts put stations up. It is not a global feed, and this page
   won't pretend it is. If your port isn't covered yet, the options at the
   bottom of this page are what else there is.
@@ -34,20 +34,28 @@ differs from AISStream, and the limits on a key: docs/PROTOCOL.md.
 ## Host a station
 
 If you already run an AIS station, or you would put one up in a US port, that
-is how AISWire grows. Hosts get the stream free while their station is on
-watch. Say so on the key form: aiswire.com/key.
+is how AISWire grows. Hosts sign up once, at fiveblasts.com/stations, under
+one host licence that covers Five Blasts and AISWire, and get the stream free
+while their station is on watch.
 
 Every station on the stream is listed on aiswire.com with its state, 7-day uptime and the
 ships only it hears (docs/STATIONS.md, which also sets the host standard). Draft terms, with
 the credit line "Data: AISWire hosts", wait on counsel: docs/TERMS-DRAFT.md.
 
-A station sends to AISWire only under AISWire's own host agreement, which the
-host accepts for AISWire alone.
+The licence waits on counsel, and no host's station feeds AISWire before it.
 
 ## The code
 
 The server is this repo, under the AGPL-3.0 licence (LICENSE): the stream,
 the intake stations post to, and the rules above, with their tests.
+
+The moving chart on aiswire.com is a replay, labelled as one: NOAA's AIS
+record for Charleston Harbor on October 12, 2024 (MarineCadastre, public
+domain), drawn on the US Census Bureau's TIGER/Line water (public domain) at
+90 times speed, with the same rule for government and Navy vessels.
+scripts/build_harbor.py builds it. The photo of ONE München is Brian
+Stansberry's (CC BY 4.0); the fonts are Archivo, Public Sans and Martian Mono
+(SIL Open Font License, in site/fonts).
 
 ## Other options
 
@@ -142,3 +150,4 @@ issue and I will fix it.
 - Kpler: https://www.kpler.com/product/maritime/data-services
 - AIS-catcher: https://github.com/jvde-github/AIS-catcher
 - MarineCadastre: https://hub.marinecadastre.gov/pages/vesseltraffic
+- US Census Bureau TIGER/Line: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html

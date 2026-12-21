@@ -18,14 +18,17 @@
 
 ## Hosting a station
 
-7. A host sends what its own receiver hears, under AISWire's host agreement, accepted for AISWire alone. Agreeing to
-   host for another service, including Five Blasts, is not agreement for AISWire.
+7. A host signs up once, at fiveblasts.com/stations, under one host licence with two uses, Five Blasts and AISWire,
+   and sends what its own receiver hears. The licence says plainly that the data feeds both.
 8. The host keeps its data and can stop at any time by turning its station off.
 9. The host's station is listed by its public name and area on aiswire.com (docs/STATIONS.md); never the host's name
    or contact.
 10. The host gets the stream free while its station is on watch and meets the host standard (docs/STATIONS.md).
 
 ## For counsel
+
+- Whether one licence with two uses (Five Blasts and AISWire, two services of IberiaTech Solutions) holds, and how a
+  host stops one use and keeps the other.
 
 - Whether "Data: AISWire hosts" is enough for hosts who want their own name credited.
 - Whether the relaying ban (4) is consistent with hosts sending the same receiver's data to other networks
