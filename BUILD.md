@@ -621,7 +621,12 @@ site/terms.html as committed on main (a525859, the source Vercel serves), not re
 **The Dec 23 emails wait for Luis's read (Luis, Dec 21, 2026).** The two drafts in ~/.aiswire/dec23-emails-draft.md
 (the prices to the waitlist; the version 2 notice to existing key holders) are in Luis's name and he has not read
 them yet. They were put in front of him on Dec 21. Nothing in their content changes except by his edits, and neither
-is sent until he approves the texts.
+is sent until he approves the texts. **Approved on Dec 21, 2026, with one edit:** email 1's "On the site I said pricing would be
+decided on January 31" misplaced the promise (the date was in the GitHub README; aiswire.com said only "Nothing is for
+sale"), so it reads "I said pricing would be decided on January 31, and that people on the list would hear it first."
+The email records a promise being changed, so it has to be accurate about where that promise was made. Email 2 is
+the notice v1's change clause requires: it is published, emailed to holders, and takes effect 30 days later. Both
+are ready to send on Dec 23; neither is sent yet.
 
 **Dec 23 runbook (nothing public before Dec 23 and Luis's word).**
 1. Luis sends the two emails, once Luis has approved the texts: the prices to everyone on the waitlist, and the
