@@ -57,6 +57,17 @@ class RepoTests(unittest.TestCase):
         for src in (server, admin):
             self.assertIsNone(re.search(r"https://[a-z0-9.-]+\.(co|io|com|net|org|dev)", src), "no service URL in code")
 
+    def test_no_outside_feed(self):
+        """docs/SOURCES.md, rules 2 to 4: the stream's only input is stations posting to the intake. The server opens no
+        connection to AISHub, aisstream.io, the Coast Guard's NAIS or any other feed, and never names one as an address."""
+        feeds = re.compile(r"aishub\.net|aisstream\.io|navcen|nais\.uscg|uscg\.mil|wss://(?!\{)", re.I)
+        for path in self.code_files():
+            if path.suffix != ".py" or path.parent != ROOT / "aiswire":
+                continue
+            src = path.read_text("utf-8")
+            self.assertIsNone(feeds.search(src), f"{path.name}: no outside AIS feed")
+            self.assertNotIn("websockets.connect(", src, f"{path.name}: the server connects out to no websocket")
+
     @staticmethod
     def code_files() -> list:
         return (sorted(ROOT.glob("aiswire/*.py")) + sorted(p for p in ROOT.glob("scripts/*") if p.is_file())

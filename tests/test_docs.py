@@ -74,3 +74,17 @@ class DocsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PagesMatchTheRule(unittest.TestCase):
+    """The pages promise exactly what the rule does (Dec 20, 2026, the operator's research sync): a sentence about
+    government vessels on aiswire.com always says they are left out by the published rule, never as a flat promise."""
+
+    def test_every_government_sentence_names_the_rule(self):
+        import re
+        site = DOCS.parent / "site"
+        for page in sorted(site.glob("*.html")):
+            text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", page.read_text("utf-8")))
+            for sentence in re.split(r"(?<=[.!?])\s", text):
+                if re.search(r"\b(government|navy)\b", sentence, re.I):
+                    self.assertRegex(sentence, r"\brule\b", f"{page.name}: {sentence.strip()[:120]}")
