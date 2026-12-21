@@ -30,9 +30,8 @@ change the address and the key, and that's the switch. One field is added:
   port you need.
 - **Dates:** December 21, 2026 is the open day, two days before the 23rd I
   had planned. I had said pricing would be decided on January 31, 2027. It
-  came early, on the open day, and everyone on the list was emailed the
-  prices before this page changed. The promise that mattered holds: nobody
-  is charged before February 1, 2027.
+  came early, on the open day. The promise that mattered holds: nobody is
+  charged before February 1, 2027.
 
 ## Clean by rule
 
