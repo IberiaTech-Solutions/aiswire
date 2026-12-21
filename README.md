@@ -68,7 +68,7 @@ written by someone who had to answer the same question. I run Five Blasts, a
 harbor app that logs ship movements in nine harbors, and it ran on AISStream
 too.
 
-Prices and terms below are as of December 19, 2026 (Kystverket and AIS Fleet, December 20). Check each service's own
+Prices and terms below are as of December 19, 2026 (Kystverket, AIS Fleet and AIS Commons, December 20). Check each service's own
 page before you count on any of it.
 
 ### Services in the same format
@@ -101,6 +101,16 @@ parser. The free tier is for non-commercial use; paid tiers allow commercial
 use and are priced at checkout. Its terms bar passing the raw data on to
 anyone. Its sources page names government feeds in Finland and Norway, plus
 community stations without saying where they are.
+
+**AIS Commons.** A free network for people who feed it, run by Solward Kft. in
+Hungary, which also runs a commercial ship data API. While one of your stations
+sends data that passes its checks, you get everything the network hears back:
+a websocket of decoded JSON, a raw NMEA stream and a REST API. It is not a drop
+in replacement: its own message format, and access only while you feed. Its
+terms allow commercial use, serving the data to your own customers included,
+with a credit and link on your site; they bar relaying its feed, raw or as a
+mirror. It keeps positions for about two hours. It is new, and its network
+is still small.
 
 **Kystverket.** Norway's coastal administration streams raw AIS for Norwegian
 waters over a plain TCP socket, free and with no signup. It is raw NMEA, not
@@ -163,6 +173,7 @@ request to remove your details goes by email (aiswire.com/privacy).
 - AISHub: https://www.aishub.net/terms
 - aprs.fi: https://aprs.fi/page/api
 - Pelyr: https://pelyr.com/pricing/, https://pelyr.com/pelyr-data-license and https://pelyr.com/sources
+- AIS Commons: https://aiscommons.org/terms and https://aiscommons.org/docs
 - Kystverket: https://www.kystverket.no/sjotransport-og-havn/ais/tilgang-pa-ais-data/
 - AIS Fleet: https://aisfleet.com/docs/plans-and-billing/, https://aisfleet.com/docs/how-ais-works/ and https://aisfleet.com/llms.txt
 - VT Explorer: https://vtexplorer.com/ais-data-en and https://vtexplorer.com/terms-of-use-en
