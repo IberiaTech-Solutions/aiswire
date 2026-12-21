@@ -183,6 +183,49 @@ Still open:
    through AISHub's station 2526 and AISStream, and nobody was asked to host. So there is no application to have
    accepted, and the data Five Blasts shows for Gijón today is AISHub's, which never enters AISWire anyway.
 
+## Federation with Open Waters: a plan, nothing connected (Dec 20, 2026: "Draft a plan, connect nothing")
+
+The idea came from r/AIS, where Open Waters invited AIS Commons to federate. Open Waters' server (aiscast,
+`docs/federation.md`) lets another server join as a **node**: it opens a websocket to the peer as an ordinary client,
+publishes its own volunteer receptions, and subscribes to everything the peer serves. Data travels one hop. For
+AISWire it is the one route seen so far to coverage beyond Charleston before any host signs. It is for the
+January 31, 2027 decision; nothing is built or connected, and Open Waters has not been asked.
+
+**What we would get.** Every event the peer serves carries `source`, `station`, `license`, `attribution` and
+`synthesized`. AISWire would serve only:
+
+- volunteer receptions (`station:`, `udp:`, `mmsi:`, `peer:` sources), CC0 under Open Waters' contributor
+  agreement;
+- government feeds whose licence allows passing on, each with its own credit (Kystverket under NLOD, Fintraffic's
+  Digitraffic under CC BY 4.0);
+
+and drop everything else by its `license`: AISHub, AISStream and any source whose licence we can't name (aiscast drops
+those itself). `synthesized` events are never served as VHF receptions. Today a node can't subscribe to only some
+sources, so the filter is ours, in code, with a test like the suppression rule's.
+
+**What it would cost us.**
+
+1. **CC0 on what we send.** A node publishes only receptions contributed under the same contributor agreement, so
+   Charleston 1's receptions would go out as CC0: anyone, Five Blasts' competitors included, may reuse them. Hosts'
+   stations could join only under the same grant, which is not the host licence now drafted ("one licence with two
+   uses"). Counsel's question before anything else.
+2. **ODbL on the aggregate.** Open Waters licenses its combined database under ODbL. Whether a live stream of single
+   receptions is a "database" under it, and what share-alike would then ask of AISWire's stream, is for counsel.
+3. **Their limits and their word.** An unlisted node gets the feeder tier when its stations qualify (1,000
+   previously unheard messages in a rolling 24 hours): unlimited area, thinned at 200 messages a second. No limits
+   only if Open Waters lists our node. Whether a node may serve what it receives to its own paying customers, and
+   whether Open Waters wants that, is theirs to say: ask before building.
+4. **What AISWire is.** It would stop being "our own stations and hosts' only" and become one door into an open
+   network that also sells the same AISStream-compatible stream (14 to 49 dollars a month). The site's coverage
+   lines, the README and the comparison would say so plainly, by place and by source.
+5. **The rules stay.** Government and Navy suppression applies to every event, whatever its source. AISHub data never
+   enters the stream. Removal requests: revoking works per token, so a peer removes a node's data whole; ours would
+   have to drop a peer's station on our side.
+
+**If the operator says go:** counsel on 1 and 2, then a short message to Open Waters (drafted for the operator's yes),
+then the node in `aiswire/` behind a switch that is off, with the licence filter and its test, and a station label
+that names the network ("via Open Waters") on every message we pass on.
+
 ## What the stream is
 
 - **The protocol.** AISStream's, at `/v0/stream`: the same subscription and the same message JSON. One field is
