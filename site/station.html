@@ -67,7 +67,8 @@
 
     <section class="st-sec" aria-labelledby="h-days">
       <h2 id="h-days">Day by day</h2>
-      <p class="caption">Uptime is the share of minutes in which the station sent at least one good message. The dashed
+      <p class="caption">Ship counts began on December 20, 2026, 10:04 PM ET; days and hours before that show uptime and
+        messages only. Uptime is the share of minutes in which the station sent at least one good message. The dashed
         line is 90%: days at or above it count toward the streak.</p>
       <div class="st-two">
         <figure><figcaption>Uptime by day</figcaption><div class="st-chart" id="ch-uptime"></div></figure>
@@ -266,14 +267,18 @@
     if (d.last_24h.length) {
       const lab = d.last_24h.map((h, i) => (i % 6 === 0 ? hourFmt.format(new Date(h.hour)) : ""));
       bars($("ch-msgs"), d.last_24h.map((h) => h.messages), lab, { label: "Messages per hour, last 24 hours", lastIsNow: true });
-      bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { label: "Ships per hour, last 24 hours", lastIsNow: true });
+      if (d.last_24h.some((h) => h.ships !== null))
+        bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { label: "Ships per hour, last 24 hours", lastIsNow: true });
+      else empty($("ch-ships"), "Ship counts start with the next minute's write; hours before counting began stay blank.");
     } else { empty($("ch-msgs"), "Nothing heard yet."); empty($("ch-ships"), "Nothing heard yet."); }
 
     if (d.days.length) {
       const every = Math.ceil(d.days.length / 6);
       const lab = d.days.map((x, i) => (i % every === 0 ? dayFmt.format(new Date(x.day + "T00:00:00Z")) : ""));
       bars($("ch-uptime"), d.days.map((x) => x.uptime), lab, { label: "Uptime by day", max: 100, unit: "%", rule: 90, ruleLabel: "90%", lastIsNow: true });
-      bars($("ch-days"), d.days.map((x) => x.ships), lab, { label: "Ships by day", lastIsNow: true });
+      if (d.days.some((x) => x.ships !== null))
+        bars($("ch-days"), d.days.map((x) => x.ships), lab, { label: "Ships by day", lastIsNow: true });
+      else empty($("ch-days"), "No day counted yet.");
     } else { empty($("ch-uptime"), "No full day yet."); empty($("ch-days"), "No full day yet."); }
 
     if (d.busiest_hours.some((v) => v > 0)) {
@@ -293,6 +298,7 @@
       empty($("st-rose"), r ? "No ship has been placed yet. Range fills in as ships report positions."
                             : "Range shows once the operator has set the station's point. The point itself is never published.");
       $("st-range-note").hidden = !r;
+      $("st-range-facts").hidden = true;
     }
     $("st").setAttribute("aria-busy", "false");
   }
