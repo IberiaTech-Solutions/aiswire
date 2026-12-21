@@ -851,7 +851,21 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
 - Search Console: sitemap submitted, "Success", 6 pages. The homepage is already on Google (the old version);
   "Request indexing" hit the account's daily quota ("try again tomorrow"): ask again on Dec 22. The sitemap's
   lastmod brings the recrawl anyway.
-- Still Luis's: the live client test with his own card (step 4), then cancel it in the portal.
+- The live client test (Luis: "yes start trial and cancel after"). The first try of the Port link answered "Stripe
+  didn't answer just now": Stripe's library refused the request ("Forbidden control character detected in
+  headers"). Checked on the server without reading the values: STRIPE_API_KEY and STRIPE_WEBHOOK_SECRET each ended
+  in a hidden ESC character (0x1b), so checkout could not start and no webhook would have passed its signature.
+  The server's `.strip()` drops spaces and newlines, not ESC. Luis made a new restricted key, "aiswire stream
+  server" (Checkout Sessions: Write, Prices: Read, nothing else; the old "aiswire-server" key was never used) and
+  re-set both secrets from the clipboard with control characters removed: release v13, both clean.
+  Then, as a client with a commercial key at his personal address (issued in /admin after a sanctions search on his
+  name and the LLC, 0 results): Stripe's page said "41 days free", "$20.71 per month starting February 1, 2027"
+  ($19 plus 9% South Carolina sales tax), $0.00 due today, sold through Link. Start trial returned to
+  /key#subscribed ("You're subscribed..."); the webhook tied the subscription to the key and /admin showed
+  "Port (trialing)"; Link emailed "Your AISWire subscription is confirmed" (first charge February 1, 2027). The
+  portal link from /key asked for the email and sent a login link; the portal showed the plan trialing to
+  Feb 1, 2027. Cancelled there ("Access ends on February 1, 2027"), so it ends with the trial and is never charged;
+  the server logged customer.subscription.updated for the key.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
