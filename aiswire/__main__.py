@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""python -m aiswire: run the stream server (configuration from the environment; docs/DEPLOY.md).
+"""python -m aiswire: run the stream server (configuration from the environment, as aiswire/server.py lists it).
 
 python -m aiswire hash-password: type the admin password (never echoed) and get the ADMIN_PASSWORD_HASH value.
 """

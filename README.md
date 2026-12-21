@@ -43,10 +43,11 @@ one host licence that covers Five Blasts and AISWire, and get the stream and
 Five Blasts Pro free while their station is on watch.
 
 Every station on the stream is listed on aiswire.com with its state, 7-day uptime and the
-ships only it hears (docs/STATIONS.md, which also sets the host standard). Draft terms, with
-the credit line "Data: AISWire hosts", wait on counsel: docs/TERMS-DRAFT.md.
+ships only it hears (docs/STATIONS.md, which also sets the host standard). The terms, with
+the credit line "Data: AISWire hosts", are live at aiswire.com/terms (version 1, Dec 20, 2026).
 
-The licence waits on counsel, and no host's station feeds AISWire before it.
+The host licence (version 2) is live too. A host's station feeds AISWire only after the host
+ticks AISWire's use, and its range shows only after they tick that too.
 
 ## The code
 

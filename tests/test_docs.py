@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The docs say what the code does: docs/SUPPRESSION.md's rule table against aiswire/rules.py's constants,
 docs/PROTOCOL.md's errors and limits against aiswire/protocol.py, docs/STATIONS.md's intake against
-aiswire/intake.py, docs/KEYS.md's demo limits against aiswire/admin.py, and docs/DEPLOY.md's variables against the
+aiswire/intake.py, docs/KEYS.md's demo limits against aiswire/admin.py, and the server's docstring's variables against the
 code that reads them."""
 from __future__ import annotations
 
@@ -63,13 +63,13 @@ class DocsTests(unittest.TestCase):
             self.assertIn(f"| `{name}` | {value} |", text)
         self.assertIn("`aw_`", text)
 
-    def test_deploy_doc_names_every_variable(self):
-        text = (DOCS / "DEPLOY.md").read_text("utf-8")
+    def test_server_names_every_variable(self):
+        # The deploy notes are the operator's own (kept off the repo, Dec 20, 2026); the server's docstring lists
+        # every variable it reads.
+        text = server.__doc__ or ""
         for name in (server.ENV_DATABASE_URL, admin.ENV_PASSWORD_HASH, admin.ENV_SESSION_SECRET, server.ENV_PORT,
                      server.ENV_TRUST_CLIENT_IP):
-            self.assertIn(f"`{name}`", text)
-        self.assertIn("python -m aiswire hash-password", text)
-        self.assertIn("aiswire_server", text)
+            self.assertIn(name, text)
 
 
 if __name__ == "__main__":

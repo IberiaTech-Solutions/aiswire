@@ -15,7 +15,7 @@ other project: no code, no database, no private network.
 | Server | AISWire's own Fly app, `aiswire`: the stream at `/v0/stream`, the intake at `/v1/station`, the admin page at `/admin`, `/status` and `/health` |
 | Intake | Stations post to AISWire directly, using AIS-catcher's own HTTP output (`docs/STATIONS.md`) |
 | Keys | Issued and revoked on the admin page, behind a password the operator sets. The key is shown once and only its SHA-256 is stored |
-| Backups | A nightly encrypted dump on the operator's Mac (`docs/BACKUPS.md`), with its own Keychain passphrase item, `aiswire-backup` |
+| Backups | A nightly encrypted dump on the operator's Mac (the operator's private ops notes, `~/.aiswire/ops/BACKUPS.md`), with its own Keychain passphrase item, `aiswire-backup` |
 
 The server reaches the database with its own role, `aiswire_server`. That role has rights on AISWire's tables and
 nothing else. The public key can do one thing: add a row to the waitlist. Every credential lives in Fly secrets or the
@@ -381,6 +381,13 @@ mismatch flagged with the published texts was fixed in the code or the page, nev
 
 Still open: the governing-law clause assumes a South Carolina company. The operator is checking the LLC's state of
 formation against its papers, and the clause stays unchanged until then.
+
+## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
+
+The repo stays public, but the deploy and backup runbooks moved to the operator's Mac (`~/.aiswire/ops/DEPLOY.md`,
+`BACKUPS.md`), so the repo no longer walks anyone through running a copy. Copies stay in git history. The source
+register (SOURCES.md, which the terms link to), the suppression rule, the protocol, keys and the station guide stay
+public: subscribers, hosts and the terms rely on them.
 
 ## The dates
 

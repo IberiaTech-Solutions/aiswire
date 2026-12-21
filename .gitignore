@@ -39,3 +39,7 @@ backups/
 gitleaks-report*.json
 .vercel
 .env*
+
+# The operator's runbooks, kept on the Mac (~/.aiswire/ops), Dec 20, 2026
+docs/DEPLOY.md
+docs/BACKUPS.md

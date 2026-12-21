@@ -13,7 +13,7 @@ One listener, PORT (8080), behind the host's TLS proxy:
 - /admin: keys, stations and the waitlist (aiswire/admin.py), only when ADMIN_PASSWORD_HASH is set.
 
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
-ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP (docs/DEPLOY.md).
+ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP.
 
 A slow subscriber loses messages rather than holding back anyone else, and one that stays behind is closed.
 """
@@ -745,7 +745,7 @@ async def _run(url: str, admin: AdminConfig | None, trust: bool, host: str, port
 def main() -> int:
     url = os.environ.get(ENV_DATABASE_URL, "").strip()
     if not url:
-        print(f"aiswire: missing {ENV_DATABASE_URL} (set it as an environment variable; docs/DEPLOY.md)",
+        print(f"aiswire: missing {ENV_DATABASE_URL} (set it as an environment variable)",
               file=sys.stderr)
         return 2
     try:

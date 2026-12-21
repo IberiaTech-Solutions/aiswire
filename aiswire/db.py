@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The server's database: AISWire's own Postgres, reached directly with asyncpg as the role aiswire_server
-(supabase/migrations, docs/DEPLOY.md).
+(supabase/migrations).
 
 Everything the server reads or writes goes through the small interface below (Database), so the tests run the same
 checks against a real Postgres when one is reachable and against an in-process stand-in when not
