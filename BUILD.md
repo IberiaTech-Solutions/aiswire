@@ -108,11 +108,15 @@ Supabase project, intake and Fly app. The server is open source under AGPL-3.0; 
 address is fixed and never changes: `wss://stream.aiswire.com/v0/stream`. The brand is the signal mast mark in cyan.
 Amber belongs to Five Blasts and Standshot and is not used here.
 
-**State on Dec 20, 2026.** The home page is live at aiswire.com. The server is deployed; `/status` answers with
-stations connected 0. Charleston joins when the operator runs the command on the station's Pi that adds AISWire as a
-destination; AISHub and the Five Blasts intake stay on it. The operator's remaining steps are the admin password, the
-backup passphrase and that command. No hand-issued key goes to anyone until real Charleston data is confirmed flowing.
-The README's switch to live wording is approved and waits on the same confirmation.
+**State on Dec 20, 2026.** The home page is live at aiswire.com. The server is deployed. **Charleston 1 has posted
+to AISWire since 8:21 PM ET Dec 20, 2026**: its AIS-catcher took the AISWire output beside AISHub and the Five Blasts
+intake, which stay. `/status` showed stations connected 1, and aiswire.com's station list showed Charleston 1 online.
+**Confirmed end to end the same night:** a temporary operator key (one connection, 10 minutes) subscribed exactly as
+an AISStream client does, a bounding box over the harbor, and got 15 live messages from 11 ships in under 3 minutes
+(PositionReport, StandardClassBPositionReport, StaticDataReport), every one tagged `MetaData.Station`
+"Charleston 1"; the key was revoked right after and no live key remains. So the gate on hand-issued keys and on the
+README's live wording, real Charleston data confirmed flowing, is met; both wait on the operator's word. Still the
+operator's: the admin password (no /admin until it is set) and the backup passphrase.
 
 **Who pays.** During early access nobody pays: IberiaTech Solutions carries the running cost. Keys are free, issued
 by hand from the admin page, and the demo key carries casual testers. Customers pay only after two gates that do not
