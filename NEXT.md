@@ -21,3 +21,11 @@ Recorded Dec 21, 2026, from Luis's second review pass. Not built before Dec 23; 
 - **Vercel's GitHub permission request** (Actions read, Workflows read and write) was left unaccepted on Dec 21, 2026
   (Luis: "Leave as is"). Vercel keeps its current permissions and still deploys. Accept only if a Vercel feature
   needs it.
+- **A host's own view of their feeder's refused uploads** (Luis, Dec 21, 2026: "Note it in NEXT.md"). The intake
+  counts refusals only overall (/health's intake_401, _403, _400, _413, _429), so a host can't see why their posts
+  fail: a wrong token, a malformed or oversized post, too many posts. Build per-station counts and the last refusal's
+  reason, shown to the host with their station token, when the first outside host sets up a feeder. Their station
+  page and their host key's status (aiswire.com/key-status) already cover the rest.
+- **A cancelled plan's end date on the key status page.** Stripe's `cancel_at_period_end` isn't stored, so a plan
+  cancelled in the portal shows its status (trialing or active) until the period ends, then `canceled`. Store it from
+  customer.subscription.updated and say "ends <date>, won't renew".
