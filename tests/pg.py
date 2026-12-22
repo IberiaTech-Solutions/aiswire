@@ -180,7 +180,7 @@ class ScratchDatabase:
         return await _connect(self.admin_url)
 
     async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None,
-                              project: str | None = None) -> bool:
+                              project: str | None = None, country: str | None = None) -> bool:
         """The public form's insert, as the anon role. False when the address is already there (the API's 409)."""
         import asyncpg
         con = await self.admin()
@@ -188,8 +188,9 @@ class ScratchDatabase:
             async with con.transaction():
                 await con.execute("set local role anon")
                 try:
-                    await con.execute("insert into public.waitlist (email, name, port, plan, can_host, project) "
-                                      "values ($1, $2, $3, $4, $5, $6)", email, name, port, plan, can_host, project)
+                    await con.execute("insert into public.waitlist (email, name, port, plan, can_host, project, country) "
+                                      "values ($1, $2, $3, $4, $5, $6, $7)", email, name, port, plan, can_host, project,
+                                      country)
                 except asyncpg.UniqueViolationError:
                     return False
         finally:

@@ -3,7 +3,24 @@
 **Keys are issued by the operator, on the server's own admin page.** Ask the operator of the stream you connect to
 for a key; they issue it, it is shown to them once, and they can revoke it.
 
-## Issuing and revoking (operators)
+## Approving a request (operators)
+
+Requests from [aiswire.com/key](https://aiswire.com/key) wait on `/admin` → **Waitlist**, each with its country and the
+server's sanctions check. **Approve and send the key link** records the approval and emails the person a link, never a
+key ([aiswire/key_invites.py](../aiswire/key_invites.py)). The link opens `aiswire.com/key/welcome`; its button calls
+`POST /v1/key/reveal`, which makes the key and shows it **once**. Until then no key exists. A link works once, for 7
+days, and only its SHA-256 is stored (`public.key_invites`). **Send a new link** ends the unused one. If the email can't
+go, `/admin` shows the link once, to send by hand. A commercial key's free period starts when the link is used.
+
+**The sanctions check** ([aiswire/screening.py](../aiswire/screening.py)). The server fetches OFAC's published lists
+(SDN and consolidated, with their aliases) once a day, keeps them in memory, and compares the name and the website or
+project with every person and organization on them. No name leaves the server. With no match, one press approves. A near
+match is listed with its score, and the operator must search OFAC's site and tick that it isn't them. The same tick is
+asked when the name is one word or not in Latin letters, or when the lists are missing or over four days old. The check
+is made again when Approve is pressed, and its result is recorded with the approval (`screen_note`). It is a help to the
+operator, not legal advice, and it can miss a name.
+
+## Issuing by hand and revoking (operators)
 
 `/admin` → **Keys**. The form takes a label, the holder's name, email and
 port (from the waitlist; all three blank for the demo key), the limits below and a demo flag. Every key issued to a
@@ -33,7 +50,7 @@ screen ([aiswire/plans.py](../aiswire/plans.py)):
 | `host` | 2 | Never, while the host's station is on watch. |
 | `commercial` | 2 | 30 days after issue (`free_until`), unless a paid plan is in force. |
 
-**The screen.** /admin refuses to issue the key until the operator ticks that they searched the name and the company
+**The screen.** Issuing by hand, /admin refuses the key until the operator ticks that they searched the name and the company
 on OFAC's Sanctions List Search with no match. It also refuses any key to a holder in China (with Hong Kong and
 Macau), Cuba, Iran, North Korea, Russia, Syria or Venezuela. For Ukraine, the operator refuses Crimea, Donetsk and
 Luhansk by region.
@@ -140,6 +157,6 @@ it; any limit left blank takes the demo's:
 
 ## What the server's database login can do
 
-`aiswire_server` reads the nine tables; inserts stations, keys, minutes and usage; updates a key's `revoked_at` and
+`aiswire_server` reads the twelve tables; inserts stations, keys, links, minutes and usage; updates a key's `revoked_at` and
 `last_seen_at`, a station's switches, its point and last post, and adds to the counts. It deletes nothing and can touch no other
 table. The public (publishable) key can only insert into the waitlist. `tests/test_migration.py` checks all of it.

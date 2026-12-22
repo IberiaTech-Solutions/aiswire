@@ -348,6 +348,10 @@ label, legend { display: block; font-weight: 600; margin: 0 0 var(--s2); padding
 .hint { display: block; font-size: 15px; color: var(--quiet); margin: -4px 0 10px; font-weight: 400; }
 input[type=email], input[type=text], input[type=password] { width: 100%; min-height: 48px; padding: 10px 14px; font: 17px var(--body); color: var(--ink);
   background: var(--paper-2); border: 1px solid color-mix(in oklch, var(--ink) 58%, transparent); border-radius: 4px; }
+select { width: 100%; min-height: 48px; padding: 10px 14px; font: 17px var(--body); color: var(--ink);
+  background: var(--paper-2); border: 1px solid color-mix(in oklch, var(--ink) 58%, transparent); border-radius: 4px; }
+select:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: transparent; }
+select[aria-invalid=true] { border-color: var(--alarm); border-width: 2px; }
 input[type=email]:focus, input[type=text]:focus, input[type=password]:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: transparent; }
 input[aria-invalid=true] { border-color: var(--alarm); border-width: 2px; }
 .field-error { margin: 8px 0 0; font-size: 15px; font-weight: 600; color: var(--alarm); }
@@ -612,7 +616,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 @media (max-width: 760px) { .st-two, .st-range { grid-template-columns: minmax(0, 1fr); } }
 .hint-inline { font-weight: 400; color: var(--quiet); }
 
-/* /host/welcome: the station's line and the Host key, shown once (the host's welcome, Dec 21, 2026) */
+/* /host/welcome and /key/welcome: the station's line and the Host key, or an approved request's key, shown once (the host's welcome, Dec 21, 2026) */
 .welcome .send[hidden], .welcome section[hidden] { display: none; }
 .welcome #got h2 { margin: var(--s7) 0 var(--s3); font-size: clamp(24px, 3vw, 30px); line-height: 1.2; }
 .welcome #got h2:first-child { margin-top: var(--s5); }
@@ -625,6 +629,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
   border: 1px solid color-mix(in oklch, var(--ink) 40%, transparent); border-radius: 999px; cursor: pointer; }
 .welcome .copy:hover { border-color: var(--ink); }
 .welcome .copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.welcome .plans { display: flex; flex-wrap: wrap; gap: var(--s3); margin: 0 0 var(--s4); }
 .welcome .next { padding-left: 1.3em; margin: 0 0 var(--s5); }
 .welcome .next li { margin: 0 0 var(--s2); }
 

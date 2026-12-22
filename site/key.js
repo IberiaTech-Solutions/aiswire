@@ -43,6 +43,7 @@
     say("");
     if (!name) return flag(form.name, "Give your name.");
     if (!form.email.checkValidity() || !email) return flag(form.email, "Check the email address.");
+    if (!f.get("country")) return flag(form.country, "Choose your country.");
     if (!port) return flag(form.port, "Name the port or area you need.");
     if (!f.get("plan")) return flag(form.querySelector("input[name=plan]"), "Choose what it's for.");
     if (f.get("plan") === "unsure" && !project) return flag(form.project, "Tell us what you're building, so we can suggest a plan.");
@@ -50,7 +51,7 @@
     send.disabled = true;
     try {
       const r = await fetch("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, port, project, plan: f.get("plan"), can_host: f.get("can_host") === "yes", website: f.get("website") || "" }) });
+        body: JSON.stringify({ name, email, country: f.get("country"), port, project, plan: f.get("plan"), can_host: f.get("can_host") === "yes", website: f.get("website") || "" }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || "That didn't go through. Try again in a minute.");
       // Its own page, as /host has (Luis, Dec 22, 2026). The address stays out of the URL.

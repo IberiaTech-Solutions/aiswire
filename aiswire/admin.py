@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The admin page, on the stream server itself, at /admin (docs/KEYS.md, docs/STATIONS.md).
 
-Keys are issued and revoked here, stations added and switched, the waitlist read. Plain server-rendered HTML, no
+Keys are issued and revoked here, stations added and switched, key requests and hosts approved. Plain server-rendered HTML, no
 JavaScript.
 
 - Off unless ADMIN_PASSWORD_HASH is set: with it unset, /admin is a 404. Its format is
@@ -40,12 +40,13 @@ from urllib.parse import urlsplit
 from aiohttp import web
 
 from .billing import Links
-from . import hosts
+from . import hosts, key_invites
 from .db import Database, DuplicateName, NewKey
 from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
 from .plans import free_until as plans_free_until
 from .plans import (FIRST_CHARGE, FREE_DAYS, OFAC_SEARCH, looks_like_service, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
+from .screening import Screen, Screener
 from .terms import HOST_LICENCE_VERSION, INTERIM_NOTICE, TERMS_VERSION
 
 ENV_PASSWORD_HASH = "ADMIN_PASSWORD_HASH"
@@ -241,6 +242,9 @@ th{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
 background:var(--paper-2);white-space:nowrap}
 td{font-variant-numeric:tabular-nums;white-space:nowrap}td form{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin-top:6px}
 tr.action td{white-space:normal;border-top:0;padding-top:0}tr.action form{flex-wrap:wrap;gap:8px 14px}tr.action label.check{margin:0}tr:has(+tr.action) td{border-bottom:0}
+form.approve>p,form.approve>ul,form.approve>label{flex-basis:100%;margin:0}form.approve .err{padding:8px 12px}form.approve ul{padding-left:20px}
+form.approve .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}form.approve label.check{display:block}form.approve label.check input{vertical-align:-3px;margin-right:4px}
+.note+.table{margin-top:18px}td select{font:inherit;padding:5px 8px;border:1px solid oklch(.22 .025 250/.25);border-radius:8px;background:#fff;color:var(--ink)}
 td input[type=text]{width:7.5em;padding:5px 8px}td input[name=country]{width:3.5em}
 td label{flex-direction:row;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
 tr.off td{color:var(--quiet)}
@@ -326,11 +330,13 @@ class FormError(ValueError):
 class Admin:
     def __init__(self, db: Database, password_hash: str, session_secret: str, hooks: AdminHooks, *,
                  clock: Callable[[], float] = time.time, log: Callable[..., None] = lambda event, **fields: None,
-                 links: Links = Links(), mailer: "hosts.Send | None" = None):
+                 links: Links = Links(), mailer: "hosts.Send | None" = None,
+                 screener: Screener | None = None):
         parse_password_hash(password_hash)   # refuse a malformed hash at start
         self.db = db
         self.links = links
-        self.mailer = mailer                 # the host's welcome email (aiswire/hosts.py); None: shown to send by hand
+        self.mailer = mailer                 # the hosts' and keys' links (aiswire/hosts.py); None: shown to send by hand
+        self.screener = screener             # OFAC's lists (aiswire/screening.py); None: the operator searches by hand
         self._password_hash = password_hash
         self.signer = Signer(session_secret)
         self.hooks = hooks
@@ -355,7 +361,8 @@ class Admin:
             web.post("/admin/acceptances", self.station_accept),
             web.post("/admin/stations/{id}", self.station_set),
             web.post("/admin/stations/{id}/point", self.station_point),
-            web.get("/admin/waitlist", self.waitlist_page),
+            web.get("/admin/waitlist", self.waitlist_page), web.post("/admin/waitlist/{id}", self.request_approve),
+            web.post("/admin/waitlist/{id}/link", self.request_link),
             web.get("/admin/hosts", self.hosts_page), web.post("/admin/hosts/{id}", self.host_approve),
             web.post("/admin/hosts/{id}/link", self.host_link),
         ]
@@ -1059,18 +1066,151 @@ class Admin:
                 f'{sent}<p><a href="/admin/hosts">Back to hosts</a></p>')
         return self._page("New link sent", body, nonce)
 
+    # -- the waitlist: key requests from aiswire.com/key, approved here ------------------------------------------------
     async def waitlist_page(self, request: web.Request) -> web.Response:
         nonce, _ = await self._guard(request, post=False)
-        rows = await self.db.waitlist()
-        listing = "".join(f'<tr><td>{esc(r.name or "")}</td><td>{esc(r.email)}</td><td>{esc(r.port)}</td><td>{esc(r.plan)}</td>'
-                        f'<td>{esc(r.project or "")}</td>'
-                        f'<td>{"yes" if r.can_host else "no"}</td><td>{when(r.created_at)}</td></tr>' for r in rows)
-        hosts = sum(1 for r in rows if r.can_host)
-        body = (figs([("On the list", len(rows)), ("Willing to host", hosts)])
-                + f'<p>{len(rows)} on the list, {hosts} willing to host. Newest first. Read only.</p>'
-                + '<p class="note">A website or project that looks like a business on a request marked personal: '
-                  'ask before issuing a personal key.</p>'
-                + table('<th>Name</th><th>Email</th><th>Port or area</th><th>Use</th><th>Website or project</th>'
-                        '<th>Could host</th><th>Joined</th>',
-                        listing, "Nobody yet. The waitlist opens on aiswire.com/key."))
-        return self._page("Waitlist", body, nonce)
+        return await self._waitlist(nonce)
+
+    async def _screened(self, r) -> Screen:
+        """The server's check of a request against OFAC's lists; "unavailable" when it can't make one."""
+        if self.screener is None or not r.name:
+            return Screen("unavailable")
+        return await self.screener.check(r.name, r.project or "")
+
+    @staticmethod
+    def _screen_html(sc: Screen) -> str:
+        search = f'<a href="{OFAC_SEARCH}" target="_blank" rel="noopener">OFAC\'s Sanctions List Search</a>'
+        tick = ('<label class="check"><input type="checkbox" name="screened" value="1" required> I searched the name '
+                f'and the company on {search}: no match</label>')
+        if sc.state == "clear":
+            return f'<p class="note">Sanctions check: <strong>no match</strong> on OFAC\'s lists of {esc(sc.published)}.</p>'
+        if sc.state == "near":
+            hits = "".join(f'<li>{esc(h.name)} ({"person" if h.person else "organization"}, {esc(h.program)}'
+                           f'{f", alias of {esc(h.alias_of)}" if h.alias_of else ""}): {h.score}</li>' for h in sc.hits)
+            return (f'<p class="err">Sanctions check: near a name on OFAC\'s lists of {esc(sc.published)}. Look before '
+                    f'you approve.</p><ul>{hits}</ul>{tick}')
+        why = ("this name is one word or not in Latin letters, so the server can't clear it" if sc.state == "manual" else
+               "the server has no fresh copy of OFAC's lists right now")
+        return f'<p class="note">Sanctions check: {why}.</p>{tick}'
+
+    async def _waitlist(self, nonce: str, error: str = "", status: int = 200) -> web.Response:
+        csrf = esc(self._csrf(nonce))
+        rows, keys = await asyncio.gather(self.db.waitlist(), self.db.keys_list())
+        by_hand = {k.email for k in keys if k.email and k.revoked_at is None}
+        now = datetime.fromtimestamp(self.clock(), timezone.utc)
+        out, waiting = [], 0
+        for r in rows:
+            i = r.invite
+            if i is not None:
+                if i.used_at is not None:
+                    state = f"Key shown {when(i.used_at)}."
+                elif i.expires_at <= now:
+                    state = f"Link expired {when(i.expires_at)}, unused."
+                else:
+                    state = f"Link sent {when(i.created_at)}, unused, until {when(i.expires_at)}."
+                again = ("" if i.used_at is not None else
+                         f'<form method="post" action="/admin/waitlist/{esc(r.id)}/link" class="row"><input type="hidden" '
+                         f'name="csrf" value="{csrf}"><button>Send a new link</button></form>')
+                action = (f"Approved: <strong>{esc(i.use_kind)}</strong>, {esc(i.country)}. {esc(state)} "
+                          f'<span class="note">{esc(i.screen_note)}</span>{again}')
+            elif r.email in by_hand:
+                action = "A key was issued to this address by hand: see Keys."
+            elif r.country in REFUSED_COUNTRIES:
+                action = f"Refused: no key goes to {esc(REFUSED_COUNTRIES[r.country])} (terms, the sanctions line)."
+            elif not r.name:
+                action = "No name was given: issue it by hand on Keys."
+            else:
+                waiting += 1
+                options = "".join(f'<option value="{u}"{" selected" if r.plan == u else ""}>{u}</option>'
+                                  for u in ("personal", "commercial"))
+                blank = "" if r.plan in ("personal", "commercial") else '<option value="" selected>choose</option>'
+                region = f'<p class="err">{esc(REFUSED_REGIONS_NOTE)} Ask before approving.</p>' if r.country == "UA" else ""
+                action = (f'<form class="approve" method="post" action="/admin/waitlist/{esc(r.id)}"><input type="hidden" name="csrf" '
+                          f'value="{csrf}">{self._screen_html(await self._screened(r))}{region}<div class="row">'
+                          f'<label>Use <select name="use_kind" required>{blank}{options}</select></label>'
+                          f'<label>Country <input type="text" name="country" maxlength="2" size="3" '
+                          f'pattern="[A-Za-z]{{2}}" value="{esc(r.country or "")}" required></label>'
+                          f'<button>Approve and send the key link</button></div></form>')
+            out.append(f'<tr><td><strong>{esc(r.name or "(no name)")}</strong><br>{esc(r.email)}</td><td>{esc(r.port)}</td>'
+                       f'<td>{esc(r.country or "not asked")}</td><td>{esc(r.plan)}</td><td>{esc(r.project or "")}</td>'
+                       f'<td>{"yes" if r.can_host else "no"}</td><td>{when(r.created_at)}</td></tr>'
+                       f'<tr class="action"><td colspan="7">{action}</td></tr>')
+        mail = ("" if self.mailer is not None else
+                " RESEND_API_KEY is unset: the link is shown here once, to send by hand.")
+        body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
+                + figs([("Requests", len(rows)), ("Waiting", waiting), ("Willing to host", sum(r.can_host for r in rows))])
+                + '<p class="note">From aiswire.com/key, newest first. Approve emails the person a link that shows their '
+                  f'key once, for {hosts.LINK_DAYS} days. The key is made when they open it; nothing secret is emailed or '
+                  f'stored.{mail} A website or project that looks like a business on a request marked personal: ask '
+                  'before approving. A port with no station: they will see no ships, so write first.</p>'
+                + table('<th>Who</th><th>Port or area</th><th>Country</th><th>Asked for</th><th>Website or project</th>'
+                        '<th>Could host</th><th>Asked</th>', "".join(out),
+                        "Nobody yet. Key requests come from aiswire.com/key."))
+        return self._page("Waitlist", body, nonce, status)
+
+    async def _request(self, request: web.Request):
+        rid = self._uuid(request)
+        match = [r for r in await self.db.waitlist() if r.id == rid]
+        if not match:
+            raise web.HTTPNotFound(text="No such request.", headers=SECURITY_HEADERS)
+        return match[0]
+
+    async def _send_key_link(self, r, use: str, country: str, screened_at: datetime, note: str) -> str:
+        """A new link for the request (ending any unused one), emailed when Resend is set up: the HTML that says what
+        happened. The link itself is shown only when the email couldn't go."""
+        token = key_invites.new_link()
+        expires = datetime.fromtimestamp(self.clock(), timezone.utc) + timedelta(days=hosts.LINK_DAYS)
+        invite_id = await self.db.key_invite_add(r.id, hosts.link_hash(token), use_kind=use, country=country,
+                                                 screened_at=screened_at, screen_note=note, expires_at=expires)
+        reason = "RESEND_API_KEY is unset"
+        if self.mailer is not None:
+            try:
+                await self.mailer(key_invites.key_email(to=r.email, name=r.name, use=use, token=token,
+                                                        expires_at=expires, portal=self.links.portal),
+                                  f"key-invite-{invite_id}")
+            except hosts.MailError as exc:
+                reason = str(exc)
+            else:
+                self.log("key_link_sent", invite=invite_id, use=use, mailed=True)
+                return (f'<p>Email sent to <strong>{esc(r.email)}</strong>. Its link shows their {esc(use)} key once, until '
+                        f'{esc(hosts.day(expires))}. Nothing secret was emailed or stored.</p>')
+        self.log("key_link_sent", invite=invite_id, use=use, mailed=False)
+        return (f'<p class="err">No email sent: {esc(reason)}.</p><p>Send this link to <strong>{esc(r.email)}</strong> '
+                f'yourself, from support@aiswire.com. It is shown this once, works once, and runs out on '
+                f'{esc(hosts.day(expires))}:</p><code class="once">{esc(key_invites.welcome_url(token))}</code>')
+
+    async def request_approve(self, request: web.Request) -> web.Response:
+        """Record the approval and send the link, in one step. The check is made again here, not taken from the page."""
+        nonce, form = await self._guard(request, post=True)
+        r = await self._request(request)
+        if r.invite is not None:
+            return await self._waitlist(nonce, "Already approved.", 400)
+        if not r.name:
+            return await self._waitlist(nonce, "No name was given: issue it by hand on Keys.", 400)
+        use = str(form.get("use_kind", ""))
+        if use not in ("personal", "commercial"):
+            return await self._waitlist(nonce, "Use: personal or commercial.", 400)
+        sc = await self._screened(r)
+        try:
+            country = self._screen({**form, "screened": "1"} if sc.clear else form)
+        except FormError as exc:
+            return await self._waitlist(nonce, str(exc), 400)
+        self.log("key_approved", use=use, check=sc.state)
+        sent = await self._send_key_link(r, use, country, datetime.fromtimestamp(self.clock(), timezone.utc), sc.note())
+        return self._page("Request approved", f'<p>Approved for <strong>{esc(r.name)}</strong>: {esc(use)}, '
+                          f'{esc(country)}. {esc(sc.note())}</p>{sent}<p><a href="/admin/waitlist">Back to the waitlist'
+                          '</a></p>', nonce)
+
+    async def request_link(self, request: web.Request) -> web.Response:
+        """A new link for an approved request whose link is unused (lost, or run out): the old one stops."""
+        nonce, _ = await self._guard(request, post=True)
+        r = await self._request(request)
+        i = r.invite
+        if i is None:
+            return await self._waitlist(nonce, "Approve the request first.", 400)
+        if i.used_at is not None:
+            return await self._waitlist(nonce, f"That link was used {when(i.used_at)}: the key is out. If they didn't open "
+                                               "it, revoke the key on Keys.", 400)
+        sent = await self._send_key_link(r, i.use_kind, i.country, i.screened_at, i.screen_note)
+        return self._page("New link sent", f'<p>A new link for <strong>{esc(r.name)}</strong>; the earlier one no longer '
+                          f'works.</p>{sent}<p><a href="/admin/waitlist">Back to the waitlist</a></p>', nonce)

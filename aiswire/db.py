@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from .plans import PAID_GRACE_S, PAID_STATUSES, PLANS
+from .plans import PAID_GRACE_S, PAID_STATUSES, PLANS, USE_CONNECTIONS, free_until
 from .station_page import StationPageData
 
 DB_TIMEOUT_S = 10.0
@@ -169,6 +169,35 @@ class WaitlistRow:
     can_host: bool
     created_at: datetime
     project: str | None = None           # their website or project, if they gave one
+    id: str = ""
+    country: str | None = None           # two letters; requests from before Dec 22, 2026 have none
+    invite: "KeyInvite | None" = None    # the latest link sent for it, once it is approved
+
+
+@dataclass(frozen=True)
+class KeyInvite:
+    """A link sent for an approved key request (public.key_invites): it shows the key once, until it expires. Only the
+    link's SHA-256 is stored; the key is made when it is used."""
+    id: int
+    use_kind: str
+    country: str
+    screened_at: datetime
+    screen_note: str
+    created_at: datetime
+    expires_at: datetime
+    used_at: datetime | None
+
+
+@dataclass(frozen=True)
+class KeyRevealed:
+    """What using a key link did: "ok" (the key is issued), or "unknown", "used" or "expired" (at: when)."""
+    state: str
+    at: datetime | None = None
+    key_id: str | None = None
+    use_kind: str | None = None
+    email: str | None = None
+    max_connections: int = 0
+    free_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -291,7 +320,12 @@ class Database(Protocol):
                              terms_version: str, stream_use: bool, range_shown: bool = False,
                              application_id: int | None = None) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
-    async def waitlist(self) -> list[WaitlistRow]: ...
+    async def waitlist(self) -> list[WaitlistRow]: ...           # newest first, each with its latest key link
+    # The link that shows an approved request's key (aiswire/key_invites.py): sent from /admin, used once.
+    async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str,
+                             screened_at: datetime, screen_note: str, expires_at: datetime) -> int: ...
+    async def key_invite_use(self, token_hash: str, *, key_hash: str, terms_version: str,
+                             at: datetime) -> KeyRevealed: ...
     async def requests_since(self, since: datetime) -> list[NewRequest]: ...   # both forms', oldest first (alerts.py)
     async def host_applications(self) -> list[HostApplication]: ...   # newest first, each with its station if approved
     # The host's welcome link (aiswire/hosts.py): sent from /admin, used once from aiswire.com/host/welcome.
@@ -307,6 +341,16 @@ class Database(Protocol):
 
 class DuplicateName(ValueError):
     """A station name already taken (names are unique: MetaData.Station names one station)."""
+
+
+def approved_key(key_hash: str, use_kind: str, *, email: str, name: str | None, port: str, country: str,
+                 screened_at: datetime, terms_version: str, at: datetime) -> NewKey:
+    """The key an approved request gets when its link is used."""
+    return NewKey(key_hash=key_hash, label=(name or email)[:80], email=email, name=name, port=port,
+                  max_connections=USE_CONNECTIONS[use_kind], per_ip_connections=None, max_session_seconds=None,
+                  connects_per_ip_per_hour=None, demo=False, terms_version=terms_version, use_kind=use_kind,
+                  free_until=free_until(at) if use_kind == "commercial" else None, country=country,
+                  screened_at=screened_at)
 
 
 def utc(dt: datetime) -> datetime:
@@ -704,9 +748,53 @@ class PgDatabase:
 
     async def waitlist(self) -> list[WaitlistRow]:
         rows = await self._p().fetch(
-            "select email, name, port, plan, can_host, created_at, project from public.waitlist order by created_at desc")
-        return [WaitlistRow(email=r["email"], name=r["name"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
-                            created_at=r["created_at"], project=r["project"]) for r in rows]
+            "select w.id, w.email, w.name, w.port, w.plan, w.can_host, w.created_at, w.project, w.country, "
+            "i.id as i_id, i.use_kind as i_use, i.country as i_country, i.screened_at as i_screened, "
+            "i.screen_note as i_note, i.created_at as i_created, i.expires_at as i_expires, i.used_at as i_used "
+            "from public.waitlist w left join lateral (select * from public.key_invites x where x.waitlist_id = w.id "
+            "order by x.id desc limit 1) i on true order by w.created_at desc")
+        return [WaitlistRow(id=str(r["id"]), email=r["email"], name=r["name"], port=r["port"], plan=r["plan"],
+                            can_host=r["can_host"], created_at=r["created_at"], project=r["project"],
+                            country=r["country"], invite=None if r["i_id"] is None else KeyInvite(
+                                id=r["i_id"], use_kind=r["i_use"], country=r["i_country"],
+                                screened_at=r["i_screened"], screen_note=r["i_note"], created_at=r["i_created"],
+                                expires_at=r["i_expires"], used_at=r["i_used"])) for r in rows]
+
+    async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str,
+                             screened_at: datetime, screen_note: str, expires_at: datetime) -> int:
+        async with self._p().acquire() as con:
+            async with con.transaction():
+                await con.execute("update public.key_invites set expires_at = least(expires_at, now()) "
+                                  "where waitlist_id = $1 and used_at is null", waitlist_id)
+                return int(await con.fetchval(
+                    "insert into public.key_invites (waitlist_id, token_hash, use_kind, country, screened_at, "
+                    "screen_note, expires_at) values ($1, $2, $3, $4, $5, $6, $7) returning id",
+                    waitlist_id, token_hash, use_kind, country, utc(screened_at), screen_note, utc(expires_at)))
+
+    async def key_invite_use(self, token_hash: str, *, key_hash: str, terms_version: str,
+                             at: datetime) -> KeyRevealed:
+        """One transaction: the link (locked), the key, and the link marked used. Everything about the key but its
+        hash comes from the request and the approval; its free period starts now."""
+        async with self._p().acquire() as con:
+            async with con.transaction():
+                r = await con.fetchrow(
+                    "select i.id, i.use_kind, i.country, i.screened_at, i.expires_at, i.used_at, w.email, w.name, w.port "
+                    "from public.key_invites i join public.waitlist w on w.id = i.waitlist_id "
+                    "where i.token_hash = $1 for update of i", token_hash)
+                if r is None:
+                    return KeyRevealed("unknown")
+                if r["used_at"] is not None:
+                    return KeyRevealed("used", at=r["used_at"])
+                if r["expires_at"] <= at:
+                    return KeyRevealed("expired", at=r["expires_at"])
+                new = approved_key(key_hash, r["use_kind"], email=r["email"], name=r["name"], port=r["port"],
+                                   country=r["country"], screened_at=r["screened_at"], terms_version=terms_version,
+                                   at=utc(at))
+                key_id = await self._key_insert(con, new)
+                await con.execute("update public.key_invites set used_at = $2, key_id = $3 where id = $1",
+                                  r["id"], utc(at), key_id)
+                return KeyRevealed("ok", at=at, key_id=key_id, use_kind=new.use_kind, email=new.email,
+                                   max_connections=new.max_connections, free_until=new.free_until)
 
     async def requests_since(self, since: datetime) -> list[NewRequest]:
         rows = await self._p().fetch(

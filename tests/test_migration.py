@@ -12,8 +12,8 @@ from tests import pg
 
 TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist",
           "public.station_hours", "public.station_days", "public.station_acceptances", "public.stripe_subscriptions",
-          "public.host_applications", "public.host_invites"}
-ANON_COLUMNS = {"email", "port", "plan", "can_host", "name", "project"}
+          "public.host_applications", "public.host_invites", "public.key_invites"}
+ANON_COLUMNS = {"email", "port", "plan", "can_host", "name", "project", "country"}
 # The host sign-up (aiswire.com/host): everything but its id and its time, which the database sets.
 HOST_COLUMNS = {"name", "email", "station_name", "harbor", "town", "location", "equipment", "terms_version",
                 "stream_use", "range_shown"}
@@ -108,7 +108,7 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
                           ("key_usage", "SELECT"), ("waitlist", "SELECT"), ("station_hours", "SELECT"),
                           ("station_days", "SELECT"), ("station_acceptances", "SELECT"),
                           ("stripe_subscriptions", "SELECT"), ("host_applications", "SELECT"),
-                          ("host_invites", "SELECT")})
+                          ("host_invites", "SELECT"), ("key_invites", "SELECT")})
         cols = await self.con.fetch(
             "select grantee, table_name, column_name, privilege_type from information_schema.column_privileges "
             "where table_schema = 'public' and grantee in ('anon', 'authenticated', 'aiswire_server') "
@@ -122,7 +122,7 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(("stream_keys", "key_hash", "UPDATE"), server, "a key's hash never changes")
         self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage",
                                                      "station_hours", "station_days", "station_acceptances",
-                                                     "stripe_subscriptions", "host_invites"})
+                                                     "stripe_subscriptions", "host_invites", "key_invites"})
         self.assertNotIn(("stripe_subscriptions", "id", "UPDATE"), server, "a subscription's id never changes")
         for c in ("use_kind", "free_until", "country", "screened_at"):
             self.assertIn(("stream_keys", c, "INSERT"), server)
@@ -139,6 +139,11 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
                                                     "screened_at", "expires_at")),
                           *((c, "UPDATE") for c in ("expires_at", "used_at", "key_id"))},
                          "a link's hash, station and screening never change")
+        self.assertEqual({(c, pv) for tb, c, pv in server if tb == "key_invites"},
+                         {*((c, "INSERT") for c in ("waitlist_id", "token_hash", "use_kind", "country", "screened_at",
+                                                    "screen_note", "expires_at")),
+                          *((c, "UPDATE") for c in ("expires_at", "used_at", "key_id"))},
+                         "a key link's hash, use and screening never change")
         for role in ("anon", "authenticated", "aiswire_server"):
             for table in TABLES:
                 for priv in ("DELETE", "TRUNCATE"):

@@ -10,6 +10,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from aiswire import db as dbm
+from aiswire.plans import free_until
 from aiswire.db import DuplicateName, NewKey
 from aiswire.intake import token_hash
 from aiswire.keys import key_hash, new_key
@@ -326,6 +327,42 @@ class Contract:
         [h] = await self.db.host_applications()
         self.assertEqual(h.invite.id, second)
         self.assertIsNotNone(h.invite.used_at)
+
+
+    async def test_key_invites(self):
+        """A key link: stored by hash, used once (the key made in the same step, its holder and screening taken from the
+        request and the approval), refused when used, run out or unknown; a new link ends the unused one."""
+        await self.waitlist_insert("ana@example.org", "Savannah", "commercial", False, "Ana Rivera", None, "US")
+        await self.waitlist_insert("ben@example.org", "Savannah", "personal", False, "Ben")
+        ben, ana = await self.db.waitlist()
+        self.assertEqual((ana.country, ben.country, ana.invite), ("US", None, None))
+        t = datetime.now(timezone.utc)
+        kw = dict(use_kind="commercial", country="US", screened_at=t - timedelta(minutes=1), screen_note="No match.",
+                  expires_at=t + timedelta(days=7))
+        await self.db.key_invite_add(ana.id, "1" * 64, **kw)
+        second = await self.db.key_invite_add(ana.id, "2" * 64, **kw)
+        later = datetime.now(timezone.utc) + timedelta(seconds=1)
+
+        async def use(token, key):
+            return await self.db.key_invite_use(token * 64, key_hash=key * 64, terms_version="2", at=later)
+        self.assertEqual((await use("1", "a")).state, "expired", "a new link ends the unused one")
+        self.assertEqual((await use("9", "a")).state, "unknown")
+        self.assertEqual(await self.db.keys_list(), [], "no key before the link is used")
+        got = await use("2", "c")
+        self.assertEqual((got.state, got.use_kind, got.email, got.max_connections),
+                         ("ok", "commercial", "ana@example.org", 2))
+        self.assertEqual(utc_s(got.free_until), utc_s(free_until(later)), "free from the day it is opened")
+        self.assertEqual((await self.db.key_lookup("c" * 64)).id, got.key_id)
+        self.assertEqual((await use("2", "d")).state, "used")
+        [k] = await self.db.keys_list()
+        self.assertEqual((k.use_kind, k.email, k.name, k.port, k.country, k.terms_version, k.label),
+                         ("commercial", "ana@example.org", "Ana Rivera", "Savannah", "US", "2", "Ana Rivera"))
+        self.assertEqual(utc_s(k.screened_at), utc_s(kw["screened_at"]), "the screening recorded at approval")
+        ben, ana = await self.db.waitlist()
+        self.assertEqual((ana.invite.id, ana.invite.screen_note, ben.invite), (second, "No match.", None))
+        self.assertIsNotNone(ana.invite.used_at)
+        await self.db.key_invite_add(ben.id, "3" * 64, **{**kw, "use_kind": "personal"})
+        self.assertIsNone((await use("3", "e")).free_until, "a personal key has no end")
 
 
 class MemoryContract(Contract, unittest.IsolatedAsyncioTestCase):

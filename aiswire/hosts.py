@@ -85,10 +85,28 @@ class Email:
     text: str
 
 
+TAGLINE = "Live AIS from real harbor stations, over one websocket"
 SUBJECT = "Your AISWire station is approved"
 NIGHT, PAPER, INK, QUIET, RULE, BUTTON = "#07111c", "#f8f5f0", "#121c26", "#3b434d", "#e6e1d6", "#005776"
 FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 MONO = "Menlo, Consolas, 'Courier New', monospace"
+
+
+def signature_text() -> list[str]:
+    """How every email is signed: by AISWire, not by a person (Luis, Dec 22, 2026)."""
+    return ["Regards,", "AISWire", "", "--", "AISWire", TAGLINE, f"aiswire.com | {SUPPORT}",
+            "IberiaTech Solutions LLC, Charleston, SC"]
+
+
+def signature_html() -> str:
+    a = f'style="color:{BUTTON};"'
+    return f"""<tr><td style="padding:8px 32px 28px;">
+<p style="margin:0 0 14px;font:16px/1.55 {FONT};color:{INK};">Regards,</p>
+<p style="margin:0;font:700 16px/1.5 {FONT};color:{INK};">AISWire</p>
+<p style="margin:0;font:14px/1.6 {FONT};color:{QUIET};">{TAGLINE}<br>
+<a href="{SITE}" {a}>aiswire.com</a> &nbsp;|&nbsp; <a href="mailto:{SUPPORT}" {a}>{SUPPORT}</a><br>
+IberiaTech Solutions LLC, Charleston, SC</p>
+</td></tr>"""
 
 
 def welcome_email(*, to: str, name: str, station: str, area: str, token: str, expires_at: datetime) -> Email:
@@ -122,12 +140,10 @@ def welcome_email(*, to: str, name: str, station: str, area: str, token: str, ex
         "",
         "Questions? Reply to this email.",
         "",
-        "AISWire",
+        *signature_text(),
         "",
-        "--",
         f"You're getting this because you applied to host an AISWire station at {SITE}/host. If that wasn't you, "
         "ignore it: nothing happens unless the link is used.",
-        "AISWire is run by IberiaTech Solutions LLC, Charleston, SC.",
     ]) + "\n"
 
     e = escape
@@ -169,11 +185,10 @@ def welcome_email(*, to: str, name: str, station: str, area: str, token: str, ex
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;">{li}</table>
 <p {p}>Your Host key is free while your station is on watch, under the <a href="{SITE}/host/terms" style="color:{BUTTON};">station host terms</a>, version 1. Check it any time at <a href="{SITE}/key-status" style="color:{BUTTON};">aiswire.com/key-status</a>.</p>
 <p {p}>Questions? Reply to this email.</p>
-<p style="margin:0 0 28px;font:16px/1.55 {FONT};color:{INK};">AISWire</p>
 </td></tr>
+{signature_html()}
 <tr><td style="padding:20px 32px 28px;border-top:1px solid {RULE};">
-<p style="margin:0 0 8px;font:13px/1.5 {FONT};color:{QUIET};">You&#8217;re getting this because you applied to host an AISWire station at <a href="{SITE}/host" style="color:{QUIET};">aiswire.com/host</a>. If that wasn&#8217;t you, ignore it: nothing happens unless the link is used.</p>
-<p style="margin:0;font:13px/1.5 {FONT};color:{QUIET};">AISWire is run by IberiaTech Solutions LLC, Charleston, SC.</p>
+<p style="margin:0;font:13px/1.5 {FONT};color:{QUIET};">You&#8217;re getting this because you applied to host an AISWire station at <a href="{SITE}/host" style="color:{QUIET};">aiswire.com/host</a>. If that wasn&#8217;t you, ignore it: nothing happens unless the link is used.</p>
 </td></tr>
 </table>
 </td></tr>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The key form's one endpoint. It checks the answers (name, email, port or area, website or project if given, use,
+// The key form's one endpoint. It checks the answers (name, email, country, port or area, website or project if given, use,
 // could host), then inserts
 // them into AISWire's waitlist with the project's publishable key, which may insert those columns and read nothing
 // (row level security). The project
@@ -8,6 +8,8 @@
 
 const PLANS = new Set(["personal", "commercial", "unsure"]);
 const EMAIL = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+// No key goes to these (aiswire/plans.py, REFUSED_COUNTRIES; a test keeps the two the same).
+const REFUSED = new Set(["CN", "HK", "MO", "CU", "IR", "KP", "RU", "SY", "VE"]);
 const ORIGINS = new Set(["https://aiswire.com", "https://www.aiswire.com"]);
 // This project's own preview deployments, and nobody else's (the Dec 21, 2026 security audit).
 const PREVIEW = /^https:\/\/aiswire-[a-z0-9]+-iberia-tech-solutions\.vercel\.app$/;
@@ -47,10 +49,13 @@ export async function POST(request) {
   const project = String(body.project ?? "").trim().replace(/\s+/g, " ");
   const plan = String(body.plan ?? "");
   const canHost = body.can_host;
+  const country = String(body.country ?? "");
   if (name.length < 1 || name.length > 120) return reply(400, "Give your name, up to 120 characters.");
   if (email.length > 254 || !EMAIL.test(email)) return reply(400, "Check the email address.");
   if (port.length < 1 || port.length > 120) return reply(400, "Name the port or area, up to 120 characters.");
   if (project.length > 200) return reply(400, "Shorten what you're building to 200 characters.");
+  if (!/^[A-Z]{2}$/.test(country)) return reply(400, "Choose your country. If the form doesn't ask, reload the page.");
+  if (REFUSED.has(country)) return reply(400, "We can't issue keys to people or companies there, under US sanctions and data rules.");
   if (!PLANS.has(plan)) return reply(400, "Choose what it's for.");
   if (typeof canHost !== "boolean") return reply(400, "Say whether you could host a station.");
 
@@ -61,7 +66,7 @@ export async function POST(request) {
     r = await fetch(`${url}/rest/v1/waitlist`, {
       method: "POST",
       headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ name, email, port, plan, can_host: canHost, ...(project ? { project } : {}) }),
+      body: JSON.stringify({ name, email, port, plan, can_host: canHost, country, ...(project ? { project } : {}) }),
       signal: AbortSignal.timeout(8000),
     });
   } catch { return reply(502, "That didn't go through. Try again in a minute."); }

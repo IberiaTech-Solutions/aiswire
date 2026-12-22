@@ -12,8 +12,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (Acceptance, DuplicateName, HostApplication, HostInvite, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey, NewRequest,
-                        PublicStation, Revealed, StationListing, StationRow, Subscription, WaitlistRow, utc)
+from aiswire.db import (Acceptance, DuplicateName, HostApplication, HostInvite, KeyCheckout, KeyInvite, KeyRevealed, KeyListing, KeyRow, KeyStatus, NewKey, NewRequest,
+                        approved_key, PublicStation, Revealed, StationListing, StationRow, Subscription, WaitlistRow, utc)
 from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
 
@@ -72,6 +72,7 @@ class MemoryDatabase:
     def __init__(self):
         self.keys: dict[str, _Key] = {}
         self.stations_: dict[str, _Station] = {}
+        self.key_invites: list[dict] = []
         self.minutes: dict[tuple[str, datetime], int] = {}
         # (station, hour) -> (ships, placed, sectors, dists, checked, bad_mmsi, jumps)
         self.ship_hours: dict[tuple[str, datetime], tuple] = {}
@@ -374,7 +375,47 @@ class MemoryDatabase:
 
     async def waitlist(self) -> list[WaitlistRow]:
         self._call("waitlist")
-        return sorted(self.waitlist_, key=lambda r: r.created_at, reverse=True)
+        out = []
+        for r in sorted(self.waitlist_, key=lambda r: r.created_at, reverse=True):
+            i = max((i for i in self.key_invites if i["waitlist_id"] == r.id), key=lambda i: i["id"], default=None)
+            out.append(dataclasses.replace(r, invite=KeyInvite(**{k: i[k] for k in (
+                "id", "use_kind", "country", "screened_at", "screen_note", "created_at", "expires_at", "used_at")})
+                if i else None))
+        return out
+
+    async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str, screened_at,
+                             screen_note: str, expires_at) -> int:
+        self._call("key_invite_add", waitlist_id, token_hash)
+        if not any(r.id == waitlist_id for r in self.waitlist_):
+            raise ValueError("foreign key")
+        if use_kind not in ("personal", "commercial") or not 1 <= len(screen_note) <= 300:
+            raise ValueError("check")
+        t = now()
+        for i in self.key_invites:
+            if i["waitlist_id"] == waitlist_id and i["used_at"] is None:
+                i["expires_at"] = min(i["expires_at"], t)
+        self.key_invites.append(dict(id=len(self.key_invites) + 1, waitlist_id=waitlist_id, token_hash=token_hash,
+                                     use_kind=use_kind, country=country, screened_at=utc(screened_at),
+                                     screen_note=screen_note, created_at=t, expires_at=utc(expires_at), used_at=None,
+                                     key_id=None))
+        return len(self.key_invites)
+
+    async def key_invite_use(self, token_hash: str, *, key_hash: str, terms_version: str, at) -> KeyRevealed:
+        self._call("key_invite_use", token_hash)
+        i = next((i for i in self.key_invites if i["token_hash"] == token_hash), None)
+        if i is None:
+            return KeyRevealed("unknown")
+        if i["used_at"] is not None:
+            return KeyRevealed("used", at=i["used_at"])
+        if i["expires_at"] <= at:
+            return KeyRevealed("expired", at=i["expires_at"])
+        w = next(r for r in self.waitlist_ if r.id == i["waitlist_id"])
+        new = approved_key(key_hash, i["use_kind"], email=w.email, name=w.name, port=w.port, country=i["country"],
+                           screened_at=i["screened_at"], terms_version=terms_version, at=utc(at))
+        i["key_id"] = await self.key_issue(new)
+        i["used_at"] = utc(at)
+        return KeyRevealed("ok", at=at, key_id=i["key_id"], use_kind=new.use_kind, email=new.email,
+                           max_connections=new.max_connections, free_until=new.free_until)
 
     async def requests_since(self, since: datetime) -> list[NewRequest]:
         self._call("requests_since")
@@ -468,14 +509,14 @@ class MemoryDatabase:
 
     # -- the public form's insert (anon), for the tests ----------------------------------------------------------------
     async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None,
-                              project: str | None = None) -> bool:
+                              project: str | None = None, country: str | None = None) -> bool:
         """False when the address is already on the list (the API's 409)."""
         if any(r.email == email for r in self.waitlist_):
             return False
         if project is not None and not (project == project.strip() and 1 <= len(project) <= 200):
             raise ValueError("check: project")
         self.waitlist_.append(WaitlistRow(email=email, name=name, port=port, plan=plan, can_host=can_host, created_at=now(),
-                                          project=project))
+                                          project=project, id=str(uuid.uuid4()), country=country))
         return True
 
 

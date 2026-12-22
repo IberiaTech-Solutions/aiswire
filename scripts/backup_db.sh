@@ -37,6 +37,7 @@ TABLES=(
   public.station_days
   public.host_applications
   public.host_invites
+  public.key_invites
   public.station_acceptances
   public.stripe_subscriptions
 )

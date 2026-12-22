@@ -382,12 +382,13 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
                                       "<b>shipco</b>.example")
         status, page, _ = await b.get("/admin/waitlist")
         self.assertEqual(status, 200)
-        self.assertIn("2 on the list, 1 willing to host", page)
+        self.assertIn("<dt>Requests</dt><dd>2</dd>", page)
+        self.assertIn("<dt>Willing to host</dt><dd>1</dd>", page)
         self.assertLess(page.index("second@example.org"), page.index("first@example.org"), "newest first")
         self.assertIn("&lt;b&gt;Savannah&lt;/b&gt;", page, "escaped")
         self.assertIn("&lt;i&gt;Ana&lt;/i&gt;", page, "the name, escaped")
         self.assertIn("&lt;b&gt;shipco&lt;/b&gt;.example", page, "the website or project, escaped")
-        self.assertNotIn("<form method=\"post\" action=\"/admin/waitlist", page, "read only")
+        self.assertEqual(page.count("action=\"/admin/waitlist/"), 1, "no name, no approval")
 
     async def test_hosts_approve_from_the_application(self):
         """aiswire.com/host's applications on /admin → Hosts: Approve adds the station and records the acceptance from

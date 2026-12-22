@@ -15,6 +15,7 @@ One listener, PORT (8080), behind the host's TLS proxy:
 - POST /v1/stripe: Stripe's webhook (aiswire/billing.py), only when STRIPE_WEBHOOK_SECRET is set.
 - GET /v1/subscribe/<plan>?key=<id>: a key's checkout link (aiswire/billing.py), only when STRIPE_API_KEY is set.
 - GET /v1/key: the status of the key in the Authorization header, for its holder (aiswire/key_status.py).
+- POST /v1/key/reveal: an approved request's link, used once: the key (aiswire/key_invites.py).
 - POST /v1/host/reveal: a host's welcome link, used once: the station's line and the Host key (aiswire/hosts.py).
 
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
@@ -42,7 +43,7 @@ from typing import Awaitable, Callable
 
 from aiohttp import WSMsgType, web
 
-from . import hosts
+from . import hosts, key_invites
 from . import key_status as ks
 from .alerts import Alerts
 from .admin import (ENV_PASSWORD_HASH, ENV_SESSION_SECRET, STATION_TOKEN_PREFIX, Admin, AdminHooks, Signer,
@@ -60,6 +61,7 @@ from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_KEY_LAPSED, ERR_KEY_UNVERIF
                        ERR_TOO_MANY_IP, MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
                        err_session, parse_subscription)
 from .rules import Cleaner
+from .screening import Screener
 from .station_page import Watch, neighborhood, page as station_page_json, slug
 
 # -- configuration (env) -----------------------------------------------------------------------------------------------
@@ -348,8 +350,9 @@ class StreamServer:
     def __init__(self, db: Database, *, admin: AdminConfig | None = None, clock: Callable[[], float] = time.time,
                  keys_clock: Callable[[], float] = time.monotonic, trust_client_ip_header: bool = False,
                  stripe_secret: str | None = None, stripe: StripeCall | None = None, links: Links = Links(),
-                 mailer: "hosts.Send | None" = None):
+                 mailer: "hosts.Send | None" = None, screener: Screener | None = None):
         self.db = db
+        self.screener = screener
         self.keys = Keys(db, clock=keys_clock, log=log, wall=clock)
         self.links = links
         self.webhook = (Webhook(db, stripe_secret, key_changed=self.keys.forget, clock=clock, log=log)
@@ -378,7 +381,7 @@ class StreamServer:
             self.admin = Admin(db, admin.password_hash, admin.session_secret,
                                AdminHooks(client_address=self.client_address, key_revoked=self.key_revoked,
                                           stations_changed=self.stations_changed, key_changed=self.keys.forget),
-                               clock=clock, log=log, links=links, mailer=mailer)
+                               clock=clock, log=log, links=links, mailer=mailer, screener=screener)
         self.counts = {"feed_dropped": 0, "undecoded": 0, "connections": 0, "refused": 0, "slow_closed": 0,
                        "revoked_closed": 0, "lapsed_closed": 0, "session_closed": 0,
                        "over_limit_closed": 0}
@@ -900,6 +903,55 @@ class StreamServer:
                                   "stream": f"wss://{request.host}{STREAM_PATH}", "notice": INTERIM_NOTICE},
                                  headers=headers)
 
+    async def handle_key_reveal(self, request: web.Request) -> web.Response:
+        """POST /v1/key/reveal: an approved request's link, used once (aiswire/key_invites.py). The answer holds the key,
+        made now; only its hash is kept."""
+        origin = request.headers.get("Origin")
+        if request.method == "OPTIONS":
+            return web.Response(status=204, headers=hosts.cors(origin, preflight=True))
+        headers = hosts.cors(origin)
+
+        def no(status: int, error: str) -> web.Response:
+            return web.json_response({"error": error}, status=status, headers=headers)
+        if not self.reveals.allow("reveal", self.client_address(request), hosts.PER_MINUTE, self.clock()):
+            return web.json_response({"error": "Too many tries from this address; wait a minute."}, status=429,
+                                     headers={**headers, "Retry-After": "60"})
+        try:
+            body = await request.json()
+            token = body.get("token") if isinstance(body, dict) else None
+        except Exception:
+            token = None
+        if not isinstance(token, str) or not key_invites.LINK_RE.match(token):
+            return no(400, "This isn't a whole link. Open the button in your email again.")
+        key = new_key()
+        now = datetime.fromtimestamp(self.clock(), timezone.utc)
+        try:
+            got = await self.db.key_invite_use(hosts.link_hash(token), key_hash=key_hash(key),
+                                               terms_version=TERMS_VERSION, at=now)
+        except Exception as exc:
+            log("db_failed", step="key_reveal", error=type(exc).__name__)
+            return no(503, "We couldn't reach our database. Nothing was used: try again in a minute.")
+        if got.state == "unknown":
+            return no(404, "This link isn't one we sent. Check you opened the whole link from the email.")
+        if got.state == "used":
+            return no(410, f"This link was already used, on {hosts.day(got.at)}. If that wasn't you, write to "
+                           f"{hosts.SUPPORT} and we'll turn that key off and send you a new link.")
+        if got.state == "expired":
+            return no(410, f"This link ran out on {hosts.day(got.at)}. Reply to the email, or write to {hosts.SUPPORT}, "
+                           "and we'll send a new one.")
+        log("key_revealed", key=got.key_id, use=got.use_kind)
+        if got.use_kind == "commercial" and got.email:   # a plan bought before the key existed, as /admin's issue does
+            try:
+                if await self.db.subscriptions_link_email(got.key_id, got.email):
+                    self.keys.forget(got.key_id)
+            except Exception as exc:                     # the key is made and must be shown; the operator links the plan
+                log("db_failed", step="key_reveal_plan", key=got.key_id, error=type(exc).__name__)
+        return web.json_response({
+            "key": key, "use": got.use_kind, "connections": got.max_connections,
+            "free_until": hosts.day(got.free_until) if got.free_until else None,
+            "subscribe": self.links.for_key(got.key_id) if got.use_kind == "commercial" else {},
+            "stream": f"wss://{request.host}{STREAM_PATH}", "notice": INTERIM_NOTICE}, headers=headers)
+
     def app(self) -> web.Application:
         # client_max_size bounds a request body (the intake's posts); a websocket message has its own limit.
         a = web.Application(client_max_size=MAX_BODY)
@@ -917,6 +969,8 @@ class StreamServer:
         a.router.add_route("OPTIONS", ks.KEY_STATUS_PATH, self.handle_key_status)
         a.router.add_post(hosts.REVEAL_PATH, self.handle_reveal)
         a.router.add_route("OPTIONS", hosts.REVEAL_PATH, self.handle_reveal)
+        a.router.add_post(key_invites.REVEAL_PATH, self.handle_key_reveal)
+        a.router.add_route("OPTIONS", key_invites.REVEAL_PATH, self.handle_key_reveal)
         if self.webhook is not None:
             a.router.add_post(STRIPE_PATH, self.handle_stripe)
         if self.checkout is not None:
@@ -938,6 +992,8 @@ class StreamServer:
         self._tasks = [asyncio.create_task(self._drain_feed()), asyncio.create_task(self._chores())]
         if self.alerts is not None:
             self._tasks.append(asyncio.create_task(self.alerts.run()))   # its own task: a slow send holds nothing up
+        if self.screener is not None:
+            self._tasks.append(asyncio.create_task(self.screener.run()))
         log("listening", address=f"{host}:{port}", stream=STREAM_PATH, intake=STATION_PATH,
             admin="on" if self.admin is not None else "off", stations=len(self.intake.by_hash))
 
@@ -991,7 +1047,8 @@ async def _run(url: str, admin: AdminConfig | None, trust: bool, host: str, port
     db = await PgDatabase(url).connect()
     await serve_forever(StreamServer(db, admin=admin, trust_client_ip_header=trust, stripe_secret=stripe_secret,
                                      stripe=stripe_api(stripe_key) if stripe_key else None, links=links,
-                                     mailer=mailer), host, port)
+                                     mailer=mailer,
+                                     screener=Screener(clock=time.time, log=log) if admin is not None else None), host, port)
 
 
 def main() -> int:
