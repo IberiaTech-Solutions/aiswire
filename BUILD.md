@@ -900,6 +900,12 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
     the CI actions pinned, the gitleaks download checksummed, Dependabot proposing updates; the site's scripts moved
     out of the pages, so its CSP allows no inline script (checked in Chrome under the CSP: every page runs); the
     station numbers escaped; the secret scan knows Stripe's webhook secret; /admin logs no address.
+  Shipped (Luis: "Deploy, then push"): `fly deploy`, release v15, healthy; it read its station through the verified
+  database connection, HSTS on, a wrong key "Api Key Is Not Valid", no database error after a minute. Then
+  `git push origin main` (f70579a..ec351c9), CI green, with the privacy line naming the checkout link and the key
+  form (Luis: "Approve the wording"). Live: aiswire.com's CSP allows no inline script, and the station page runs
+  under it in Chrome; the key form's endpoint answers 403 to a request from no page. Dependabot opened its first
+  two pull requests (actions/checkout 7, actions/setup-python 7), left for Luis to review.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
