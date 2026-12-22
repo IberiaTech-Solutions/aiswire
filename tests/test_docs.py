@@ -138,5 +138,5 @@ class PagesMatchTheRule(unittest.TestCase):
         self.assertIn(f'const HOST_TERMS_VERSION = "{v}";', (site / "api" / "host.mjs").read_text("utf-8"))
         page = (site / "host.html").read_text("utf-8")
         self.assertIn(f'data-terms-version="{v}"', page)
-        self.assertIn(f"station host terms</a>, version {v},", page)
+        self.assertRegex(page, rf'href="/host/terms" target="_blank" rel="noopener">station host terms<.*?</a>, version {v},')
         self.assertIn(f"Version {v}, effective", (site / "host" / "terms.html").read_text("utf-8"))
