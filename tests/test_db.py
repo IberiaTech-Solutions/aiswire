@@ -248,6 +248,15 @@ class Contract:
         self.assertEqual((rows[0].project, rows[1].project), ("shipco.example", None), "the website, when given")
         self.assertEqual(await self.db.hosts_offered(), 1, "only the answers that said they could host")
 
+    async def test_requests_since(self):
+        await self.waitlist_insert("first@example.org", "Savannah", "commercial", True, "Ana")
+        await self.host_apply(name="Ben", email="ben@example.org", harbor="Cooper River", town="Charleston, SC")
+        rows = await self.db.requests_since(datetime.now(timezone.utc) - timedelta(hours=1))
+        self.assertEqual([(r.kind, r.place, r.use, r.can_host, r.town) for r in rows],
+                         [("key", "Savannah", "commercial", True, None),
+                          ("station", "Cooper River", None, False, "Charleston, SC")], "both forms, oldest first")
+        self.assertEqual(await self.db.requests_since(rows[-1].created_at + timedelta(microseconds=1)), [])
+
     async def test_host_applications(self):
         first = await self.host_apply(name="Ana", email="ana@example.org", harbor="Shem Creek", town="Mount Pleasant, SC",
                                       location="12 Pier Rd", range_shown=True)

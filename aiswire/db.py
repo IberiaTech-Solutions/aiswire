@@ -172,6 +172,17 @@ class WaitlistRow:
 
 
 @dataclass(frozen=True)
+class NewRequest:
+    """A key request or a station application, as the operator's alert needs it: never who sent it."""
+    kind: str                            # "key" or "station"
+    created_at: datetime
+    place: str                           # the port or area asked for, or the station's harbor
+    use: str | None = None               # a key's use
+    can_host: bool = False
+    town: str | None = None              # a station's town
+
+
+@dataclass(frozen=True)
 class HostApplication:
     """An application to host a station, from aiswire.com/host (public.host_applications, insert only)."""
     id: int
@@ -281,6 +292,7 @@ class Database(Protocol):
                              application_id: int | None = None) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
     async def waitlist(self) -> list[WaitlistRow]: ...
+    async def requests_since(self, since: datetime) -> list[NewRequest]: ...   # both forms', oldest first (alerts.py)
     async def host_applications(self) -> list[HostApplication]: ...   # newest first, each with its station if approved
     # The host's welcome link (aiswire/hosts.py): sent from /admin, used once from aiswire.com/host/welcome.
     async def host_invite_add(self, application_id: int, station_id: str, token_hash: str, *, country: str,
@@ -695,6 +707,15 @@ class PgDatabase:
             "select email, name, port, plan, can_host, created_at, project from public.waitlist order by created_at desc")
         return [WaitlistRow(email=r["email"], name=r["name"], port=r["port"], plan=r["plan"], can_host=r["can_host"],
                             created_at=r["created_at"], project=r["project"]) for r in rows]
+
+    async def requests_since(self, since: datetime) -> list[NewRequest]:
+        rows = await self._p().fetch(
+            "select 'key' as kind, created_at, port as place, plan as use, can_host, null as town "
+            "from public.waitlist where created_at >= $1 union all "
+            "select 'station', created_at, harbor, null, false, town "
+            "from public.host_applications where created_at >= $1 order by created_at", since)
+        return [NewRequest(kind=r["kind"], created_at=r["created_at"], place=r["place"], use=r["use"],
+                           can_host=r["can_host"], town=r["town"]) for r in rows]
 
     async def stations_public(self) -> list[PublicStation]:
         rows = await self._p().fetch(

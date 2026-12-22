@@ -27,6 +27,9 @@ shows the station's line and the key, once. Until then the station has a token n
 The link works once, for 7 days; only its SHA-256 is stored. While it is unused, **Send a new link** on Hosts ends it
 and sends another. Without `RESEND_API_KEY`, or when Resend refuses, `/admin` shows the link once to send by hand.
 
+The operator gets a short email at support@aiswire.com for each new application and each key request, within about a
+minute (`aiswire/alerts.py`): what was asked for and a link to `/admin`, never the person's name, email or antenna.
+
 The shape follows what large services do (the research of Dec 21, 2026): secret keys are shown once and never emailed
 (Stripe, OpenAI), and OWASP's guidance is no secret in an email and single-use, expiring links that a mail scanner
 opening them can't use up.

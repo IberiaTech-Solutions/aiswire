@@ -12,7 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (Acceptance, DuplicateName, HostApplication, HostInvite, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey,
+from aiswire.db import (Acceptance, DuplicateName, HostApplication, HostInvite, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey, NewRequest,
                         PublicStation, Revealed, StationListing, StationRow, Subscription, WaitlistRow, utc)
 from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
@@ -375,6 +375,12 @@ class MemoryDatabase:
     async def waitlist(self) -> list[WaitlistRow]:
         self._call("waitlist")
         return sorted(self.waitlist_, key=lambda r: r.created_at, reverse=True)
+
+    async def requests_since(self, since: datetime) -> list[NewRequest]:
+        self._call("requests_since")
+        out = [NewRequest("key", r.created_at, r.port, use=r.plan, can_host=r.can_host) for r in self.waitlist_]
+        out += [NewRequest("station", h.created_at, h.harbor, town=h.town) for h in self.hosts_]
+        return sorted((r for r in out if r.created_at >= since), key=lambda r: r.created_at)
 
     async def stations_public(self) -> list[PublicStation]:
         self._call("stations_public")
