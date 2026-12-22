@@ -26,6 +26,7 @@
         `<tr><td colspan="5" class="quiet">No station is on the stream right now.</td></tr>`;
       note.hidden = true;
       document.querySelector(".stations").classList.remove("stale");
+      document.querySelector(".stations").classList.toggle("one", d.stations.length < 2);
       document.getElementById("stations-defs").textContent = `Ships, last hour: different vessels heard in the last 60 minutes, `
         + `as of ${clockAt(d.as_of)}` + (d.ships_counted_since ? `, counted since the server restarted at ${clockAt(d.ships_counted_since)}` : "")
         + `. Read once a minute. Uptime: the share of minutes `
@@ -65,6 +66,7 @@
         note.innerHTML = `<strong>The server can't be reached right now.</strong> This is the last known state, as of ${esc(asOf(last.at))}. <a href="/status">Server status</a>`;
         document.getElementById("station-rows").innerHTML = rows(last.stations);
         document.querySelector(".stations").classList.add("stale");
+        document.querySelector(".stations").classList.toggle("one", last.stations.length < 2);
       } else {
         note.innerHTML = `<strong>The server can't be reached right now,</strong> so each station's state is unknown. It is checked again every minute. <a href="/status">Server status</a>`;
         document.querySelector("#station-rows td")?.replaceChildren("State unknown");

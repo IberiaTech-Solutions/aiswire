@@ -223,7 +223,8 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .notes dt { font-weight: 650; }
 .notes dd { margin: 0; color: var(--quiet); }
 .notes code { font-size: .88em; }
-.sample-note { grid-column: 1; margin: 0; font-size: 13px; color: var(--quiet); }
+.sample { align-self: start; }
+.sample-note { margin: var(--s3) 0 0; font-size: 13px; color: var(--quiet); }
 
 /* Coverage */
 .cov { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--s7); align-items: start; }
@@ -272,6 +273,10 @@ th, td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid v
 }
 thead th { font: 600 13px/1.3 var(--body); color: var(--quiet); }
 .stations th .area { display: block; font-weight: 400; font-size: 14px; color: var(--quiet); }
+/* With one station, "Only this station" repeats the ships, as on its page: the column waits for a second one, and the
+   headers fit on one line. */
+.stations.one :is(th, td):nth-child(5) { display: none; }
+@media (min-width: 641px) { .stations.one thead th { white-space: nowrap; } }
 .stations td.num { font-family: var(--mono); font-size: 14px; }
 .quiet { color: var(--quiet); }
 .state { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
@@ -298,7 +303,7 @@ thead th { font: 600 13px/1.3 var(--body); color: var(--quiet); }
 /* FAQ */
 .faq-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--s8); align-items: start; }
 /* The short column of a two-column section follows the long one down, so neither leaves an empty well. */
-.faq-grid > :first-child, .code-intro, .anatomy .message { position: sticky; top: 88px; }
+.faq-grid > :first-child, .code-intro, .sample { position: sticky; top: 88px; }
 .faq details { border-top: 1px solid var(--rule); }
 .faq details:last-child { border-bottom: 1px solid var(--rule); }
 .faq summary { cursor: pointer; list-style: none; padding: var(--s4) var(--s6) var(--s4) 0; font-weight: 600; position: relative; }
@@ -511,7 +516,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
   .tape-wrap:not(:has(.tape pre)) { display: none; }   /* no space held for a message that hasn't come */
   .replay-note { padding: var(--s3) var(--gutter) var(--s6); }
   #code .sheet-inner, .anatomy, .cov, .station, .faq-grid { grid-template-columns: 1fr; gap: var(--s5); }
-  .faq-grid > :first-child, .code-intro, .anatomy .message { position: static; }
+  .faq-grid > :first-child, .code-intro, .sample { position: static; }
   .notes div { grid-template-columns: 1fr; gap: var(--s1); }
   .sheet { padding: var(--s8) var(--gutter); }
   .band { margin-bottom: var(--s8); }

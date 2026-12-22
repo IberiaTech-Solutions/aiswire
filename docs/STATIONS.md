@@ -133,7 +133,9 @@ by the server (`aiswire/station_page.py`); none is typed in.
 - **From `station_minutes`:** `uptime_30d` (minutes with a good sentence over the last 30 days, or since its first),
   `hours_on_watch` (all such minutes, in hours), `streak_days` (days in a row at 90% or more, today not breaking it),
   `days` (each local day's uptime and messages), `busiest_hours` (messages by local hour of day over 30 days) and
-  `last_24h` (messages per UTC hour).
+  `last_24h` (messages per UTC hour). `messages` means the same in all three: good sentences the station sent, every
+  type, before the stream's rules (not what the stream sent). A day in `days` runs midnight to midnight in the
+  station's time zone (`tz`), so it is the sum of that day's hours, not of `last_24h`, and today's is still growing.
 - **Ships, counted as they are heard:** the server keeps, per station, the ships of each UTC hour and of each local
   day (`station_hours`, `station_days`), written once a minute with the station minutes. A restart loses the counts of
   the hour and the day under way, and the stored count then keeps the larger of the two. Government and Navy vessels

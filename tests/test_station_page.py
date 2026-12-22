@@ -109,6 +109,9 @@ class Page(unittest.TestCase):
         self.assertEqual(len(got["last_24h"]), 24)
         self.assertEqual(got["last_24h"][-1]["ships"], 5)
         self.assertEqual(sum(got["busiest_hours"]), 100 * len(hourly))
+        self.assertEqual([x["messages"] for x in got["days"]], [2400, 2400, 1600],
+                         "a day's messages are the sum of its own local hours")
+        self.assertEqual(sum(x["messages"] for x in got["days"]), sum(got["busiest_hours"]))
         r = got["range"]
         self.assertEqual((r["typical_km"], r["p90_km"], r["farthest_km"], r["farthest_toward"], r["placed"]),
                          (6.0, 25.0, 25.0, "east", 5))

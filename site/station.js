@@ -197,7 +197,9 @@
       + ". The charts below count by clock hour and by day.";
     checks(d);
 
-    $("st-24-note").textContent = `Messages and ships per hour, in the station's time (${zoneName}). The last bar is the hour under way.`;
+    $("st-24-note").textContent = `Messages and ships per hour, in the station's time (${zoneName}). The last bar is the hour under way.`
+      + (d.on_stream_since && d.last_24h.length && d.last_24h.length < 24
+        ? ` The charts begin at ${clock(d.on_stream_since)} on ${sinceFmt.format(new Date(d.on_stream_since))}, when this station started.` : "");
     if (d.last_24h.length) {
       const names = d.last_24h.map((h) => hourFmt.format(new Date(h.hour)));
       const lab = names.map((x, i) => (i % 6 === 0 ? x : ""));

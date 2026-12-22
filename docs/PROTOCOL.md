@@ -95,6 +95,14 @@ within about a minute.
 Other closes: `1001` when the server is stopping (reconnect), `1013` when a subscriber stayed too far behind (see
 Limits), `1011` when a send failed.
 
+## When a station goes quiet
+
+A station that loses power or its network sends nothing, and the stream says nothing about it: open connections stay
+open, no error is sent, and the websocket pings go on. Messages start again by themselves when the station is back;
+what it missed is not sent later. So don't read silence as a broken connection. Check the station's `state` in
+https://aiswire.com/stations.json: it turns `offline` 10 minutes after the station's last post (the list is read at
+most once a minute). Reconnect when the socket closes, not when it is quiet.
+
 ## Limits
 
 | Limit | Value |

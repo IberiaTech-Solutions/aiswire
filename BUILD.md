@@ -703,7 +703,7 @@ automatic:
 - Personal sessions are not timed out (Luis left that out; it would bother honest users too).
 
 **Sending as support@aiswire.com (Luis, Dec 21, 2026: the Dec 23 emails come from support@, not a gmail.com
-address).** Namecheap only forwards mail *to* aiswire.com, into luis.lozoya.tech@gmail.com; it sends nothing. Mail
+address).** Namecheap only forwards mail *to* aiswire.com, into Luis's Gmail; it sends nothing. Mail
 *from* support@ is written in that Gmail and leaves through Resend, which signs it as aiswire.com. Set up Dec 21:
 1. Gmail "Send mail as" `AISWire <support@aiswire.com>`, confirmed through the forwarding; replies go from the address
    a message was sent to. It first used smtp.gmail.com with a Google app password (Luis's): the test arrived with
@@ -943,6 +943,25 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
   com.aiswire.backup is installed (23:45 local, iCloud Drive "AISWire backups", 30 nightly and 12 monthly). The
   first dump, all nine tables, encrypted, restored into a throwaway Postgres: every row count matched the manifest
   (restore test PASSED). He has also logged in to /admin since v15, so his browser carries the device cookie.
+
+**The after-launch list, first pass (Dec 22, 2026, Luis: "yes fix 1-4", then "1-5").**
+- **The three test errors before cd4d34b's push:** Docker Desktop was shut down at 22:53:04 on Dec 21, about ten
+  seconds before that run ended (its own log), so the database tests lost their throwaway Postgres; the next run found
+  no Docker and skipped them. Not a flaky test: six copies of the suite at once all pass. tests/pg.py now says so when
+  a Postgres that answered stops answering. Without Docker, 12 database tests are skipped on the Mac; CI runs them.
+- **The history scan planned for Dec 23:** every commit on every branch (94 scanned), gitleaks with the default rules
+  and with .gitleaks.toml: no leaks; no private hostname or network address; every author a GitHub no-reply address.
+  One Gmail address of Luis's was in this file since 1ffbe18; it is out of the current files and stays in
+  history (Luis: "Leave history").
+- **`days[].messages`:** counted right. On Dec 22 the three days sum to 48,376, the same as the by-hour totals; the
+  118,451 noted for Dec 21 could not be reproduced (the day's full count is 32,697). Defined in docs/STATIONS.md, and
+  a test ties a day to the sum of its hours.
+- **When Charleston 1 goes down:** a question on the home page and "When a station goes quiet" in docs/PROTOCOL.md.
+  Text approved by Luis on Dec 22, 2026 ("Approve and push"): no promised time and no refund for an outage.
+- **www.aiswire.com** redirects to aiswire.com (308, site/vercel.json).
+- **Small fixes:** a station's 24-hour charts say when they begin if it started inside them; the sample message's note
+  sits under its box; the coverage table drops "Only this station" while there is one station, so its headers fit on
+  one line. The closing button's spacing was already equal (88px above the section's end, as at its top).
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 

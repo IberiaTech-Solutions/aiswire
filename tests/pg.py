@@ -124,6 +124,21 @@ def _with_db(url: str, db: str, user: str | None = None, password: str | None = 
     return urlunsplit((p.scheme, f"{auth}@{netloc}", f"/{db}", p.query, ""))
 
 
+def _connect_error() -> str:
+    return (f"the throwaway Postgres ({_state['source']}) stopped answering during the run: was Docker quit? This says "
+            "nothing about the code; start it and run the tests again")
+
+
+async def _connect(url: str):
+    """A superuser connection. A Postgres that answered at the start of the run and is gone now fails with a message
+    that says so (Dec 21, 2026: Docker Desktop was quit mid-run, and three bare errors looked like a flaky test)."""
+    import asyncpg
+    try:
+        return await asyncpg.connect(url)
+    except (OSError, asyncpg.PostgresConnectionError, asyncpg.CannotConnectNowError) as e:
+        raise RuntimeError(_connect_error()) from e
+
+
 class ScratchDatabase:
     """One fresh database with the migrations applied. `server_url` connects as aiswire_server."""
 
@@ -137,13 +152,12 @@ class ScratchDatabase:
         self.server_url = _with_db(self.root, self.name, "aiswire_server", self._server_password)
 
     async def __aenter__(self) -> "ScratchDatabase":
-        import asyncpg
-        con = await asyncpg.connect(self.root)
+        con = await _connect(self.root)
         try:
             await con.execute(f'create database "{self.name}"')
         finally:
             await con.close()
-        con = await asyncpg.connect(self.admin_url)
+        con = await _connect(self.admin_url)
         try:
             await con.execute(SUPABASE_STAND_IN)
             for path in MIGRATIONS:
@@ -155,8 +169,7 @@ class ScratchDatabase:
         return self
 
     async def apply_migrations_again(self) -> None:
-        import asyncpg
-        con = await asyncpg.connect(self.admin_url)
+        con = await _connect(self.admin_url)
         try:
             for path in MIGRATIONS:
                 await con.execute(path.read_text("utf-8"))
@@ -164,8 +177,7 @@ class ScratchDatabase:
             await con.close()
 
     async def admin(self):
-        import asyncpg
-        return await asyncpg.connect(self.admin_url)
+        return await _connect(self.admin_url)
 
     async def waitlist_insert(self, email: str, port: str, plan: str, can_host: bool, name: str | None = None,
                               project: str | None = None) -> bool:
@@ -203,8 +215,7 @@ class ScratchDatabase:
             await con.close()
 
     async def __aexit__(self, *exc) -> None:
-        import asyncpg
-        con = await asyncpg.connect(self.root)
+        con = await _connect(self.root)
         try:
             await con.execute(f'drop database if exists "{self.name}" with (force)')
         finally:

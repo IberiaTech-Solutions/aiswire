@@ -1,6 +1,19 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.aiswire.com"
+        }
+      ],
+      "destination": "https://aiswire.com/:path",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/status",
