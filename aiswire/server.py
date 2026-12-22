@@ -15,11 +15,12 @@ One listener, PORT (8080), behind the host's TLS proxy:
 - POST /v1/stripe: Stripe's webhook (aiswire/billing.py), only when STRIPE_WEBHOOK_SECRET is set.
 - GET /v1/subscribe/<plan>?key=<id>: a key's checkout link (aiswire/billing.py), only when STRIPE_API_KEY is set.
 - GET /v1/key: the status of the key in the Authorization header, for its holder (aiswire/key_status.py).
+- POST /v1/host/reveal: a host's welcome link, used once: the station's line and the Host key (aiswire/hosts.py).
 
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
 ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP, STRIPE_WEBHOOK_SECRET, STRIPE_API_KEY, and
 the links /admin hands out: AISWIRE_PUBLIC_URL (where checkout links point) and AISWIRE_BILLING_PORTAL (https:// URLs,
-or unset).
+or unset), and the host's welcome email: RESEND_API_KEY and AISWIRE_MAIL_FROM (aiswire/hosts.py).
 
 A slow subscriber loses messages rather than holding back anyone else, and one that stays behind is closed.
 """
@@ -29,6 +30,7 @@ import asyncio
 import ipaddress
 import json
 import os
+import secrets
 import signal
 import sys
 import time
@@ -39,14 +41,18 @@ from typing import Awaitable, Callable
 
 from aiohttp import WSMsgType, web
 
+from . import hosts
 from . import key_status as ks
-from .admin import ENV_PASSWORD_HASH, ENV_SESSION_SECRET, Admin, AdminHooks, Signer, parse_password_hash
+from .admin import (ENV_PASSWORD_HASH, ENV_SESSION_SECRET, STATION_TOKEN_PREFIX, Admin, AdminHooks, Signer,
+                    parse_password_hash)
 from .billing import (ENV_API_KEY, ENV_WEBHOOK_SECRET, MAX_BODY as STRIPE_MAX_BODY, PATH as STRIPE_PATH,
                       SUBSCRIBE_PATH, Checkout, Links, StripeCall, Webhook, stripe_api)
-from .db import Database, PgDatabase
+from .db import Database, NewKey, PgDatabase
 from .decoder import NmeaDecoder
-from .intake import FLUSH_S, MAX_BODY, PATH as STATION_PATH, RELOAD_S, Intake
-from .keys import REVALIDATE_S, KeyRecord, Keys, key_hash
+from .intake import FLUSH_S, MAX_BODY, PATH as STATION_PATH, RELOAD_S, Intake, token_hash
+from .keys import REVALIDATE_S, KeyRecord, Keys, key_hash, new_key
+from .plans import USE_CONNECTIONS
+from .terms import INTERIM_NOTICE, TERMS_VERSION
 from .protocol import (ERR_KEY, ERR_KEY_CHANGED, ERR_KEY_LAPSED, ERR_KEY_UNVERIFIED, ERR_TIMEOUT, ERR_TOO_MANY,
                        ERR_TOO_MANY_BAD_KEYS, ERR_TOO_MANY_CONNECTS,
                        ERR_TOO_MANY_IP, MAX_CLIENT_MESSAGE, STREAM_PATH, SUBSCRIBE_TIMEOUT_S, Subscription, SubscriptionError,
@@ -339,7 +345,8 @@ class StreamServer:
 
     def __init__(self, db: Database, *, admin: AdminConfig | None = None, clock: Callable[[], float] = time.time,
                  keys_clock: Callable[[], float] = time.monotonic, trust_client_ip_header: bool = False,
-                 stripe_secret: str | None = None, stripe: StripeCall | None = None, links: Links = Links()):
+                 stripe_secret: str | None = None, stripe: StripeCall | None = None, links: Links = Links(),
+                 mailer: "hosts.Send | None" = None):
         self.db = db
         self.keys = Keys(db, clock=keys_clock, log=log, wall=clock)
         self.links = links
@@ -360,6 +367,7 @@ class StreamServer:
         self.connects = ConnectLimiter()
         self.status_checks = ConnectLimiter(window_s=60.0)   # GET /v1/key, per client address
         self.subscribes = ConnectLimiter(window_s=60.0)      # GET /v1/subscribe, per client address
+        self.reveals = ConnectLimiter(window_s=60.0)         # POST /v1/host/reveal, per client address
         self.bad_keys = Failures(BAD_KEYS_PER_MINUTE)         # invalid keys on the stream, per client address
         self.usage = Usage()
         self.admin = None
@@ -367,7 +375,7 @@ class StreamServer:
             self.admin = Admin(db, admin.password_hash, admin.session_secret,
                                AdminHooks(client_address=self.client_address, key_revoked=self.key_revoked,
                                           stations_changed=self.stations_changed, key_changed=self.keys.forget),
-                               clock=clock, log=log, links=links)
+                               clock=clock, log=log, links=links, mailer=mailer)
         self.counts = {"feed_dropped": 0, "undecoded": 0, "connections": 0, "refused": 0, "slow_closed": 0,
                        "revoked_closed": 0, "lapsed_closed": 0, "session_closed": 0,
                        "over_limit_closed": 0}
@@ -841,6 +849,54 @@ class StreamServer:
                          now=datetime.fromtimestamp(self.clock(), timezone.utc), links=self.links)
         return web.json_response(answer, headers=headers)
 
+    async def handle_reveal(self, request: web.Request) -> web.Response:
+        """POST /v1/host/reveal: a host's welcome link, used once (aiswire/hosts.py). The answer holds the station's
+        AIS-catcher line and the Host key, made now; nothing of either is kept but their hashes."""
+        origin = request.headers.get("Origin")
+        if request.method == "OPTIONS":
+            return web.Response(status=204, headers=hosts.cors(origin, preflight=True))
+        headers = hosts.cors(origin)
+
+        def no(status: int, error: str) -> web.Response:
+            return web.json_response({"error": error}, status=status, headers=headers)
+        if not self.reveals.allow("reveal", self.client_address(request), hosts.PER_MINUTE, self.clock()):
+            return web.json_response({"error": "Too many tries from this address; wait a minute."}, status=429,
+                                     headers={**headers, "Retry-After": "60"})
+        try:
+            body = await request.json()
+            token = body.get("token") if isinstance(body, dict) else None
+        except Exception:
+            token = None
+        if not isinstance(token, str) or not hosts.LINK_RE.match(token):
+            return no(400, "This isn't a whole welcome link. Open the button in your email again.")
+        station_token = STATION_TOKEN_PREFIX + secrets.token_urlsafe(32)
+        key = new_key()
+        now = datetime.fromtimestamp(self.clock(), timezone.utc)
+        try:
+            got = await self.db.host_invite_use(
+                hosts.link_hash(token), station_token_hash=token_hash(station_token), at=now,
+                key=NewKey(key_hash=key_hash(key), label="Host key", email=None,
+                           max_connections=USE_CONNECTIONS["host"], per_ip_connections=None,
+                           max_session_seconds=None, connects_per_ip_per_hour=None, demo=False,
+                           terms_version=TERMS_VERSION, use_kind="host"))
+        except Exception as exc:
+            log("db_failed", step="host_reveal", error=type(exc).__name__)
+            return no(503, "We couldn't reach our database. Nothing was used: try again in a minute.")
+        if got.state == "unknown":
+            return no(404, "This link isn't one we sent. Check you opened the whole link from the email.")
+        if got.state == "used":
+            return no(410, f"This link was already used, on {hosts.day(got.at)}. If that wasn't you, write to "
+                           f"{hosts.SUPPORT} and we'll turn that line and key off and send you a new link.")
+        if got.state == "expired":
+            return no(410, f"This link ran out on {hosts.day(got.at)}. Reply to the welcome email, or write to "
+                           f"{hosts.SUPPORT}, and we'll send a new one.")
+        log("host_revealed", station=got.station_id, key=got.key_id)
+        await self.stations_changed()
+        line = f"-H https://{station_token}@{request.host}{STATION_PATH} gzip on interval 15 response off"
+        return web.json_response({"station": got.station, "area": got.area, "line": line, "key": key,
+                                  "stream": f"wss://{request.host}{STREAM_PATH}", "notice": INTERIM_NOTICE},
+                                 headers=headers)
+
     def app(self) -> web.Application:
         # client_max_size bounds a request body (the intake's posts); a websocket message has its own limit.
         a = web.Application(client_max_size=MAX_BODY)
@@ -856,6 +912,8 @@ class StreamServer:
         a.router.add_get("/health", self.handle_health)
         a.router.add_get(ks.KEY_STATUS_PATH, self.handle_key_status)
         a.router.add_route("OPTIONS", ks.KEY_STATUS_PATH, self.handle_key_status)
+        a.router.add_post(hosts.REVEAL_PATH, self.handle_reveal)
+        a.router.add_route("OPTIONS", hosts.REVEAL_PATH, self.handle_reveal)
         if self.webhook is not None:
             a.router.add_post(STRIPE_PATH, self.handle_stripe)
         if self.checkout is not None:
@@ -924,10 +982,11 @@ def admin_from_env() -> AdminConfig | None:
 
 
 async def _run(url: str, admin: AdminConfig | None, trust: bool, host: str, port: int, stripe_secret: str | None,
-               stripe_key: str | None, links: Links) -> None:
+               stripe_key: str | None, links: Links, mailer: "hosts.Send | None" = None) -> None:
     db = await PgDatabase(url).connect()
     await serve_forever(StreamServer(db, admin=admin, trust_client_ip_header=trust, stripe_secret=stripe_secret,
-                                     stripe=stripe_api(stripe_key) if stripe_key else None, links=links), host, port)
+                                     stripe=stripe_api(stripe_key) if stripe_key else None, links=links,
+                                     mailer=mailer), host, port)
 
 
 def main() -> int:
@@ -940,6 +999,7 @@ def main() -> int:
         PgDatabase(url)   # checks the URL's shape and TLS mode; connects nothing
         admin = admin_from_env()
         links = Links.from_env(os.environ)
+        mailer = hosts.mailer_from_env(os.environ)
         stripe_secret = os.environ.get(ENV_WEBHOOK_SECRET, "").strip() or None
         if stripe_secret is not None and not stripe_secret.startswith("whsec_"):
             raise ValueError(f"{ENV_WEBHOOK_SECRET} must be the endpoint's signing secret (whsec_...)")
@@ -954,7 +1014,7 @@ def main() -> int:
     trust = os.environ.get(ENV_TRUST_CLIENT_IP, "1" if os.environ.get("FLY_APP_NAME") else "0").strip() == "1"
     try:
         asyncio.run(_run(url, admin, trust, os.environ.get(ENV_HOST, "0.0.0.0").strip() or "0.0.0.0",
-                         int(os.environ.get(ENV_PORT, "8080")), stripe_secret, stripe_key, links))
+                         int(os.environ.get(ENV_PORT, "8080")), stripe_secret, stripe_key, links, mailer))
     except (KeyboardInterrupt, asyncio.CancelledError):
         pass
     except Exception as exc:

@@ -590,3 +590,19 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 .st-foot { margin-top: var(--s7); }
 @media (max-width: 760px) { .st-two, .st-range { grid-template-columns: minmax(0, 1fr); } }
 .hint-inline { font-weight: 400; color: var(--quiet); }
+
+/* /host/welcome: the station's line and the Host key, shown once (the host's welcome, Dec 21, 2026) */
+.welcome .send[hidden], .welcome section[hidden] { display: none; }
+.welcome #got h2 { margin: var(--s7) 0 var(--s3); font-size: clamp(24px, 3vw, 30px); line-height: 1.2; }
+.welcome #got h2:first-child { margin-top: var(--s5); }
+.welcome .warn { margin: 0 0 var(--s5); padding: 12px 16px; border-left: 3px solid var(--alarm); background: var(--paper-2); font-weight: 600; }
+.welcome .secret { margin: 0 0 var(--s6); }
+.welcome .secret h3 { margin: 0 0 var(--s2); font-size: 19px; }
+.welcome .secret pre { margin: 0 0 var(--s3); padding: 14px 16px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px;
+  white-space: pre-wrap; word-break: break-all; font: 15px/1.55 var(--mono); }
+.welcome .copy { min-height: 44px; padding: 0 18px; font: 600 15px var(--body); color: var(--ink); background: transparent;
+  border: 1px solid color-mix(in oklch, var(--ink) 40%, transparent); border-radius: 999px; cursor: pointer; }
+.welcome .copy:hover { border-color: var(--ink); }
+.welcome .copy:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.welcome .next { padding-left: 1.3em; margin: 0 0 var(--s5); }
+.welcome .next li { margin: 0 0 var(--s2); }

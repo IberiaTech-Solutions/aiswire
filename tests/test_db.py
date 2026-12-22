@@ -3,6 +3,7 @@
 real Postgres (as the role aiswire_server, with only the migration's grants) when one is reachable (tests/pg.py)."""
 from __future__ import annotations
 
+import dataclasses
 import secrets
 import ssl
 import unittest
@@ -14,6 +15,10 @@ from aiswire.intake import token_hash
 from aiswire.keys import key_hash, new_key
 from tests import pg
 from tests.fake_db import MemoryDatabase, accept
+
+
+def utc_s(t: datetime) -> str:
+    return t.astimezone(timezone.utc).isoformat(timespec="milliseconds")
 
 
 def hour_now() -> datetime:
@@ -267,6 +272,51 @@ class Contract:
                                                       application_id=999), "no such application: nothing recorded")
         [listing] = await self.db.stations_list()
         self.assertEqual(listing.accepted.accepted_by, "Ana")
+
+    async def test_host_invites(self):
+        """A welcome link: stored by hash, used once (the station's new token and the Host key in one step, the key's
+        holder and screening taken from the application and the link), refused when used, run out or unknown; a new
+        link ends the unused one."""
+        app = await self.host_apply(name="Ana Host", email="ana@example.org", harbor="Shem Creek", town="T")
+        sid = await self.db.station_add("Shem 1", "Shem Creek", "a" * 64)
+        await self.db.station_accept(sid, accepted_at=datetime.now(timezone.utc), accepted_by="Ana Host",
+                                     email="ana@example.org", terms_version="1", stream_use=True, application_id=app)
+        t = datetime.now(timezone.utc)
+        screened = t - timedelta(minutes=1)
+        first = await self.db.host_invite_add(app, sid, "1" * 64, country="US", screened_at=screened,
+                                              expires_at=t + timedelta(days=7))
+        [h] = await self.db.host_applications()
+        self.assertEqual((h.station, h.station_id, h.invite.id, h.invite.country, h.invite.used_at),
+                         ("Shem 1", sid, first, "US", None))
+        second = await self.db.host_invite_add(app, sid, "2" * 64, country="US", screened_at=screened,
+                                               expires_at=t + timedelta(days=7))
+        key = NewKey(key_hash="c" * 64, label="Host key", email=None, max_connections=2, per_ip_connections=None,
+                     max_session_seconds=None, connects_per_ip_per_hour=None, demo=False, terms_version="2",
+                     use_kind="host")
+        later = datetime.now(timezone.utc) + timedelta(seconds=1)
+        got = await self.db.host_invite_use("1" * 64, station_token_hash="b" * 64, key=key, at=later)
+        self.assertEqual(got.state, "expired", "a new link ends the unused one")
+        self.assertEqual((await self.db.host_invite_use("9" * 64, station_token_hash="b" * 64, key=key, at=later)).state,
+                         "unknown")
+        got = await self.db.host_invite_use("2" * 64, station_token_hash="b" * 64, key=key, at=later)
+        self.assertEqual((got.state, got.station, got.area, got.station_id), ("ok", "Shem 1", "Shem Creek", sid))
+        [st] = await self.db.stations()
+        self.assertEqual(st.token_hash, "b" * 64)
+        rec = await self.db.key_lookup("c" * 64)
+        self.assertEqual(rec.id, got.key_id)
+        [k] = await self.db.keys_list()
+        self.assertEqual((k.use_kind, k.email, k.name, k.country, k.max_connections, k.terms_version),
+                         ("host", "ana@example.org", "Ana Host", "US", 2, "2"))
+        self.assertEqual(utc_s(k.screened_at), utc_s(screened), "the screening recorded at approval")
+        again = await self.db.host_invite_use("2" * 64, station_token_hash="d" * 64,
+                                              key=dataclasses.replace(key, key_hash="e" * 64), at=later)
+        self.assertEqual(again.state, "used")
+        self.assertEqual(len(await self.db.keys_list()), 1, "nothing issued twice")
+        [st] = await self.db.stations()
+        self.assertEqual(st.token_hash, "b" * 64)
+        [h] = await self.db.host_applications()
+        self.assertEqual(h.invite.id, second)
+        self.assertIsNotNone(h.invite.used_at)
 
 
 class MemoryContract(Contract, unittest.IsolatedAsyncioTestCase):

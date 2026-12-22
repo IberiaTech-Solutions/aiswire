@@ -46,7 +46,8 @@ differs from AISStream, and the limits on a key: docs/PROTOCOL.md.
 If you already run an AIS station, or you would put one up in a US port, that
 is how AISWire grows. Hosts apply at aiswire.com/host, under AISWire's own
 station host terms (aiswire.com/host/terms), and get a free Host key while
-their station is on watch. Hosting for the Five Blasts app is separate, at
+their station is on watch. An approved host gets a welcome email whose link
+shows their station's line for AIS-catcher and their Host key, once. Hosting for the Five Blasts app is separate, at
 fiveblasts.com/stations; a station can feed both, with one line for each.
 
 Every station on the stream is listed on aiswire.com with its state, 7-day uptime and the

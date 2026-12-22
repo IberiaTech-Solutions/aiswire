@@ -14,11 +14,25 @@ and read nothing from: who applied, the station's name if given, its harbor and 
 and the equipment if given, the terms version, the stream use (required) and the range tick (optional, never ticked in
 advance).
 
-On `/admin` → **Hosts**, **Approve** adds the station (stream off) and records the host's acceptance from the
-application itself, naming it (`station_acceptances.application_id`): nothing is copied by hand. The station's line is
-then shown once, to email to the host. Its stream is turned on, on **Stations**, once it is heard, and the host's key
-is issued on **Keys** with the use hosting. A later change a host asks for in writing (a tick off or on) is recorded
-on **Stations**; the latest record counts.
+On `/admin` → **Hosts**, **Approve** adds the station (stream off), records the host's acceptance from the
+application itself, naming it (`station_acceptances.application_id`), and sends the host's welcome: nothing is copied
+by hand. Approve asks for the host's country and the OFAC search, as every key does (`aiswire/plans.py`).
+
+The welcome (`aiswire/hosts.py`) is an email with a link and nothing secret, sent through Resend when `RESEND_API_KEY`
+is set (from `AISWIRE_MAIL_FROM`, `AISWire <support@aiswire.com>` by default; replies go to support@aiswire.com). Its
+button opens `aiswire.com/host/welcome#<token>`; the token rides in the URL's fragment, which no browser sends to a
+server. The page does nothing until the host presses its button; then `POST /v1/host/reveal` gives the station a new
+token, issues the host's Host key, and marks the link used, in one transaction (`public.host_invites`), and the page
+shows the station's line and the key, once. Until then the station has a token nobody was shown, so it can't post.
+The link works once, for 7 days; only its SHA-256 is stored. While it is unused, **Send a new link** on Hosts ends it
+and sends another. Without `RESEND_API_KEY`, or when Resend refuses, `/admin` shows the link once to send by hand.
+
+The shape follows what large services do (the research of Dec 21, 2026): secret keys are shown once and never emailed
+(Stripe, OpenAI), and OWASP's guidance is no secret in an email and single-use, expiring links that a mail scanner
+opening them can't use up.
+
+The station's stream is turned on, on **Stations**, once it is heard. A later change a host asks for in writing (a
+tick off or on) is recorded on **Stations**; the latest record counts.
 
 A host's key is free while their station is on watch: sending at least 90% of the time since its first day, counted
 over at most the last 30 days (the station host terms, "What you get").

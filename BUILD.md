@@ -68,6 +68,16 @@ never leads with the station count; the station list and map still show every st
 host's own receiver) is in docs/STATIONS.md; the terms, with the credit line "Data: AISWire hosts" and no relaying
 of the feed, are a draft for counsel (docs/TERMS-DRAFT.md), not in force.
 
+**The host's welcome, by email (Dec 21, 2026: "let's do it automatically with an email template with the logo..
+professional"; after research on how large services do it, "Reveal link, no secrets", "7 days").** Approve on /admin
+→ Hosts now also takes the host's country and the OFAC search, and emails a welcome through Resend (from
+support@aiswire.com) holding a link and nothing secret. The link opens aiswire.com/host/welcome; pressing its button
+gives the station a new token and issues the Host key in one transaction, and shows both once. Once only, 7 days, only
+its hash stored (migration `20261222020000_host_invites`, which also lets the server set a station's token; applied by
+hand). The research: Stripe and OpenAI show secret keys once and never email them; OWASP: no secret in email,
+single-use expiring links, and a button press so mail scanners can't use the link up; MarineTraffic, the closest
+station program, emails its stations' connection details. The details are in docs/STATIONS.md, "Hosts".
+
 **Hosts split from Five Blasts (Dec 21, 2026: "each platform should do their own thing and not confuse people").**
 Five Blasts' host terms (version 3) cover the Five Blasts app and fiveblasts.com only: no AISWire tick, range or key.
 AISWire's own program, drafted on the branch aiswire-hosts (nothing published until Luis's yes on the wording):
@@ -80,7 +90,7 @@ AISWire's own program, drafted on the branch aiswire-hosts (nothing published un
 - **The sign-up** at aiswire.com/host (`site/host.html`, `host.js`, `api/host.mjs`), into `public.host_applications`
   (migration `20261222010000_hosts`, applied by hand): insert only for the public, read by the server.
 - **/admin → Hosts:** Approve adds the station and records the acceptance from the application
-  (`station_acceptances.application_id`), then shows the station's line once.
+  (`station_acceptances.application_id`), then shows the station's line once (superseded by the welcome email above).
 - **The pages and docs** send hosts to aiswire.com/host; /terms keeps version 2's hosting section under a dated
   notice that points to the new terms; /privacy says what the sign-up keeps.
 - **Charleston 1** needs nothing: the gating reads the latest acceptance's stream tick, not its version, and its row

@@ -12,8 +12,8 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (Acceptance, DuplicateName, HostApplication, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey,
-                        PublicStation, StationListing, StationRow, Subscription, WaitlistRow, utc)
+from aiswire.db import (Acceptance, DuplicateName, HostApplication, HostInvite, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey,
+                        PublicStation, Revealed, StationListing, StationRow, Subscription, WaitlistRow, utc)
 from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
 
@@ -80,6 +80,7 @@ class MemoryDatabase:
         self.waitlist_: list[WaitlistRow] = []
         self.hosts_: list[HostApplication] = []
         self.approved: dict[int, str] = {}   # application id -> the station approved from it
+        self.invites: list[dict] = []        # public.host_invites rows
         self.subs: dict[str, dict] = {}     # sub id -> its stripe_subscriptions row
         self.calls: list[tuple[str, tuple]] = []
         self.closed = False
@@ -391,8 +392,51 @@ class MemoryDatabase:
 
     async def host_applications(self) -> list[HostApplication]:
         self._call("host_applications")
-        return [dataclasses.replace(h, station=self.approved.get(h.id))
-                for h in sorted(self.hosts_, key=lambda h: (h.created_at, h.id), reverse=True)]
+        out = []
+        for h in sorted(self.hosts_, key=lambda h: (h.created_at, h.id), reverse=True):
+            name = self.approved.get(h.id)
+            sid = next((s.id for s in self.stations_.values() if s.name == name), None) if name else None
+            i = max((i for i in self.invites if i["application_id"] == h.id), key=lambda i: i["id"], default=None)
+            out.append(dataclasses.replace(h, station=name, station_id=sid, invite=HostInvite(
+                id=i["id"], station_id=i["station_id"], country=i["country"], screened_at=i["screened_at"],
+                created_at=i["created_at"], expires_at=i["expires_at"], used_at=i["used_at"]) if i else None))
+        return out
+
+    async def host_invite_add(self, application_id: int, station_id: str, token_hash: str, *, country: str,
+                              screened_at, expires_at) -> int:
+        self._call("host_invite_add", application_id, station_id, token_hash)
+        if not any(h.id == application_id for h in self.hosts_) or station_id not in self.stations_:
+            raise ValueError("foreign key")
+        if any(i["token_hash"] == token_hash for i in self.invites):
+            raise ValueError("unique: token_hash")
+        t = now()
+        for i in self.invites:
+            if i["application_id"] == application_id and i["used_at"] is None:
+                i["expires_at"] = min(i["expires_at"], t)
+        iid = len(self.invites) + 1
+        self.invites.append(dict(id=iid, application_id=application_id, station_id=station_id, token_hash=token_hash,
+                                 country=country, screened_at=utc(screened_at), created_at=t,
+                                 expires_at=utc(expires_at), used_at=None, key_id=None))
+        return iid
+
+    async def host_invite_use(self, token_hash: str, *, station_token_hash: str, key: NewKey, at) -> Revealed:
+        self._call("host_invite_use", token_hash)
+        i = next((i for i in self.invites if i["token_hash"] == token_hash), None)
+        if i is None:
+            return Revealed("unknown")
+        if i["used_at"] is not None:
+            return Revealed("used", at=i["used_at"])
+        if i["expires_at"] <= at:
+            return Revealed("expired", at=i["expires_at"])
+        h = next(h for h in self.hosts_ if h.id == i["application_id"])
+        st = self.stations_[i["station_id"]]
+        if any(s.token_hash == station_token_hash for s in self.stations_.values()):
+            raise ValueError("unique: token_hash")
+        key_id = await self.key_issue(dataclasses.replace(key, email=h.email, name=h.name, country=i["country"],
+                                                          screened_at=i["screened_at"]))
+        st.token_hash = station_token_hash
+        i["used_at"], i["key_id"] = utc(at), key_id
+        return Revealed("ok", at=at, station=st.name, area=st.area, key_id=key_id, station_id=st.id)
 
     async def host_apply(self, *, name: str, email: str, harbor: str, town: str, terms_version: str = "1",
                          stream_use: bool = True, range_shown: bool = False, station_name: str | None = None,

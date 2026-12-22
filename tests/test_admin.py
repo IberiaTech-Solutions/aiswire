@@ -16,10 +16,14 @@ import re
 import unittest
 from unittest import mock
 
+import aiohttp
 import websockets
 from websockets.exceptions import ConnectionClosed
 
+from datetime import datetime, timedelta, timezone
+
 from aiswire import admin as adm
+from aiswire import hosts
 from aiswire import protocol as p
 from aiswire import server as srv
 from tests.fake_db import MemoryDatabase
@@ -387,7 +391,8 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
 
     async def test_hosts_approve_from_the_application(self):
         """aiswire.com/host's applications on /admin → Hosts: Approve adds the station and records the acceptance from
-        the application itself (its time, version and ticks, and its id), shows the line once, and can't run twice."""
+        the application itself (its time, version and ticks, and its id), screens the host as any key holder, and
+        sends a welcome link, never a secret: without Resend the link is shown once to send by hand. Once only."""
         b = self.browser()
         await b.login(self.password)
         first = await self.db.host_apply(name="Ana <b>Host</b>", email="ana@example.org", harbor="Shem Creek",
@@ -400,17 +405,22 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertIn("&lt;i&gt;12 Pier Rd&lt;/i&gt;", page, "the antenna's place, escaped, on /admin only")
         self.assertLess(page.index("ben@example.org"), page.index("ana@example.org"), "newest first")
         self.assertIn('value="Cooper 1"', page, "the name the host gave is the suggestion")
+        self.assertIn("RESEND_API_KEY is unset", page)
         csrf = b.csrf(page)
-        self.assertEqual((await b.post(f"/admin/hosts/{first}", {"csrf": csrf, "name": ""}))[0], 400)
-        self.assertEqual((await b.post("/admin/hosts/999", {"csrf": csrf, "name": "X"}))[0], 404)
+        ok = {"csrf": csrf, "name": "Shem Creek 1", "area": "Shem Creek", "country": "us", "screened": "1"}
+        self.assertEqual((await b.post(f"/admin/hosts/{first}", {**ok, "name": ""}))[0], 400)
+        self.assertEqual((await b.post("/admin/hosts/999", ok))[0], 404)
+        status, page, _ = await b.post(f"/admin/hosts/{first}", {**ok, "screened": ""})
+        self.assertEqual(status, 400, "the OFAC search, as for any key")
+        status, page, _ = await b.post(f"/admin/hosts/{first}", {**ok, "country": "IR"})
+        self.assertEqual(status, 400, "a refused country")
         self.assertEqual(self.db.stations_, {})
-        status, page, _ = await b.post(f"/admin/hosts/{first}", {"csrf": csrf, "name": "Shem Creek 1",
-                                                                  "area": "Shem Creek"},
-                                       headers={"Host": "aiswire.example"})
+        status, page, _ = await b.post(f"/admin/hosts/{first}", ok, headers={"Host": "aiswire.example"})
         self.assertEqual(status, 200)
-        m = re.search(r"-H https://(st_[A-Za-z0-9_-]{43})@aiswire\.example/v1/station gzip on interval 15 "
-                      r"response off", page)
-        self.assertIsNotNone(m, "the station's line, once")
+        self.assertNotIn("st_", page, "no station line: the host's link makes it")
+        self.assertIn("No email sent: RESEND_API_KEY is unset.", page)
+        m = re.search(r"https://aiswire\.com/host/welcome#(hw_[A-Za-z0-9_-]{43})", page)
+        self.assertIsNotNone(m, "the link, once, to send by hand")
         self.secrets_seen = [m.group(1)]
         [st] = self.db.stations_.values()
         self.assertEqual((st.name, st.area, st.stream_on), ("Shem Creek 1", "Shem Creek", False))
@@ -418,21 +428,132 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         [h] = [h for h in await self.db.host_applications() if h.id == first]
         self.assertEqual((a.accepted_by, a.email, a.terms_version, a.stream_use, a.range_shown, a.accepted_at),
                          (h.name, h.email, "1", True, True, h.created_at), "copied from the application, not typed")
-        self.assertEqual(h.station, "Shem Creek 1")
-        self.assertEqual(self.db.approved, {first: "Shem Creek 1"})
-        status, _, _ = await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "stream_on": "on"})
-        self.assertEqual(status, 303, "the recorded acceptance lets its stream be turned on")
-        self.assertTrue(self.server.intake.by_hash[st.token_hash].stream_on)
-        status, page, _ = await b.post(f"/admin/hosts/{first}", {"csrf": csrf, "name": "Shem Creek 2"})
+        self.assertEqual((h.station, h.invite.country, h.invite.used_at), ("Shem Creek 1", "US", None))
+        [inv] = self.db.invites
+        self.assertEqual(inv["token_hash"], hashlib.sha256(m.group(1).encode()).hexdigest(), "only its hash")
+        self.assertEqual(self.db.keys, {}, "no key until the link is used")
+        status, page, _ = await b.post(f"/admin/hosts/{first}", {**ok, "name": "Shem Creek 2"})
         self.assertEqual(status, 400, "approved once")
         self.assertIn("Already approved, as Shem Creek 1.", page)
         self.assertEqual(len(self.db.stations_), 1)
-        status, page, _ = await b.post(f"/admin/hosts/{second}", {"csrf": csrf, "name": "Shem Creek 1"})
+        status, page, _ = await b.post(f"/admin/hosts/{second}", ok)
         self.assertEqual(status, 400, "names are unique")
         _, page, _ = await b.get("/admin/hosts")
-        self.assertIn("Approved: <strong>Shem Creek 1</strong>", page)
-        self.assertNotIn(m.group(1), page, "the token is never shown again")
+        self.assertIn("Approved: <strong>Shem Creek 1</strong>. Welcome link sent", page)
+        self.assertNotIn(m.group(1), page, "the link is never shown again")
 
+    async def test_host_welcome_link(self):
+        """The welcome email holds a link and nothing secret; the link, used once from aiswire.com, gives the station
+        its token and issues the Host key; used, run out or unknown, it gives nothing; a new link ends the old."""
+        sent = []
+
+        async def mailer(email, idem):
+            sent.append((email, idem))
+            return "em_1"
+        self.server.admin.mailer = mailer
+        b = self.browser()
+        await b.login(self.password)
+        app = await self.db.host_apply(name="Ana Host", email="ana@example.org", harbor="Shem Creek",
+                                       town="Mount Pleasant, SC", station_name="Shem 1")
+        _, page, _ = await b.get("/admin/hosts")
+        csrf = b.csrf(page)
+        status, page, _ = await b.post(f"/admin/hosts/{app}", {"csrf": csrf, "name": "Shem 1", "area": "Shem Creek",
+                                                               "country": "US", "screened": "1"})
+        self.assertEqual(status, 200)
+        self.assertIn("Welcome email sent to <strong>ana@example.org</strong>", page)
+        self.assertNotIn("hw_", page, "the link went by email: not shown")
+        [(email, idem)] = sent
+        self.assertEqual((email.to, email.subject, idem), ("ana@example.org", "Your AISWire station is approved",
+                                                           "host-invite-1"))
+        token = re.search(r"https://aiswire\.com/host/welcome#(hw_[A-Za-z0-9_-]{43})", email.text).group(1)
+        self.assertIn(f'href="https://aiswire.com/host/welcome#{token}"', email.html)
+        self.assertIn("https://aiswire.com/email/logo.png", email.html)
+        self.assertIn("Hi Ana,", email.text)
+        for part in (email.html, email.text):
+            self.assertNotIn("st_", part, "no station token in the email")
+            self.assertNotIn("aw_", part, "no key in the email")
+
+        session = aiohttp.ClientSession()
+        try:
+            async def reveal(tok, origin="https://aiswire.com", ip="203.0.113.9"):
+                async with session.post(f"{self.base}/v1/host/reveal", json={"token": tok},
+                                        headers={"Origin": origin, "Fly-Client-IP": ip}) as r:
+                    return r.status, await r.json(), r.headers
+            async with session.options(f"{self.base}/v1/host/reveal",
+                                       headers={"Origin": "https://aiswire.com"}) as r:
+                self.assertEqual(r.status, 204)
+                self.assertEqual(r.headers["Access-Control-Allow-Origin"], "https://aiswire.com")
+            self.assertEqual((await reveal("hw_short"))[0], 400)
+            self.assertEqual((await reveal("hw_" + "A" * 43))[0], 404)
+            status, body, headers = await reveal(token)
+            self.assertEqual(status, 200, body)
+            self.assertEqual(headers["Access-Control-Allow-Origin"], "https://aiswire.com")
+            self.assertEqual(headers["Cache-Control"], "no-store")
+            st_token = re.fullmatch(rf"-H https://(st_[A-Za-z0-9_-]{{43}})@127\.0\.0\.1:{self.port}/v1/station "
+                                    r"gzip on interval 15 response off", body["line"]).group(1)
+            key = body["key"]
+            self.secrets_seen = [token, st_token, key]
+            self.assertEqual((body["station"], body["area"]), ("Shem 1", "Shem Creek"))
+            [st] = self.db.stations_.values()
+            self.assertEqual(st.token_hash, hashlib.sha256(st_token.encode()).hexdigest(), "the station's new token")
+            self.assertIn(st.token_hash, self.server.intake.by_hash, "the intake knows it at once")
+            [k] = self.db.keys.values()
+            n = k.new
+            self.assertEqual(n.key_hash, hashlib.sha256(key.encode()).hexdigest())
+            self.assertEqual((n.use_kind, n.max_connections, n.email, n.name, n.country, n.terms_version),
+                             ("host", 2, "ana@example.org", "Ana Host", "US", adm.TERMS_VERSION))
+            self.assertIsNotNone(n.screened_at)
+            status, body, _ = await reveal(token)
+            self.assertEqual(status, 410, "once")
+            self.assertIn("already used", body["error"])
+            self.assertNotIn("key", body)
+            self.assertEqual(len(self.db.keys), 1)
+            _, page, _ = await b.get("/admin/hosts")
+            self.assertIn("Line and key revealed", page)
+            self.assertEqual((await b.post(f"/admin/hosts/{app}/link", {"csrf": csrf}))[0], 400,
+                             "no new link once the line and key are out")
+
+            # A second host: the link runs out; a new link ends the old one and works.
+            app2 = await self.db.host_apply(name="Ben", email="ben@example.org", harbor="Cooper River",
+                                            town="Charleston, SC")
+            await b.post(f"/admin/hosts/{app2}", {"csrf": csrf, "name": "Cooper 1", "area": "", "country": "US",
+                                                  "screened": "1"})
+            old = re.search(r"#(hw_[A-Za-z0-9_-]{43})", sent[-1][0].text).group(1)
+            self.db.invites[-1]["expires_at"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+            status, body, _ = await reveal(old)
+            self.assertEqual(status, 410)
+            self.assertIn("ran out", body["error"])
+            status, page, _ = await b.post(f"/admin/hosts/{app2}/link", {"csrf": csrf})
+            self.assertEqual(status, 200)
+            self.assertIn("the earlier one no longer works", page)
+            new = re.search(r"#(hw_[A-Za-z0-9_-]{43})", sent[-1][0].text).group(1)
+            self.assertNotEqual(new, old)
+            self.assertEqual(sent[-1][1], "host-invite-3")
+            status, body, headers = await reveal(new, origin="https://evil.example")
+            self.assertEqual(status, 200, "a script can call it, but no other site's page can read the answer")
+            self.assertNotIn("Access-Control-Allow-Origin", headers)
+            self.secrets_seen += [old, new, body["key"], body["line"]]
+            for _ in range(12):
+                status, _, _ = await reveal("hw_" + "B" * 43, ip="203.0.113.50")
+            self.assertEqual(status, 429, "a limit per address")
+        finally:
+            await session.close()
+
+    async def test_host_link_mail_fails(self):
+        """Resend refusing the email: the link is shown once to send by hand, with Resend's reason."""
+        async def mailer(email, idem):
+            raise hosts.MailError("Resend answered 403: The aiswire.com domain is not verified")
+        self.server.admin.mailer = mailer
+        b = self.browser()
+        await b.login(self.password)
+        app = await self.db.host_apply(name="Ana", email="ana@example.org", harbor="H", town="T")
+        _, page, _ = await b.get("/admin/hosts")
+        status, page, _ = await b.post(f"/admin/hosts/{app}", {"csrf": b.csrf(page), "name": "H 1", "area": "H",
+                                                               "country": "US", "screened": "1"})
+        self.assertEqual(status, 200)
+        self.assertIn("No email sent: Resend answered 403: The aiswire.com domain is not verified.", page)
+        self.secrets_seen = re.findall(r"hw_[A-Za-z0-9_-]{43}", page)
+        self.assertEqual(len(self.secrets_seen), 1)
 
 if __name__ == "__main__":
     unittest.main()

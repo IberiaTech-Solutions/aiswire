@@ -40,6 +40,7 @@ from urllib.parse import urlsplit
 from aiohttp import web
 
 from .billing import Links
+from . import hosts
 from .db import Database, DuplicateName, NewKey
 from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
@@ -239,7 +240,8 @@ tr:last-child td{border-bottom:0}
 th{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--quiet);
 background:var(--paper-2);white-space:nowrap}
 td{font-variant-numeric:tabular-nums;white-space:nowrap}td form{display:flex;flex-wrap:nowrap;gap:6px;align-items:center;margin-top:6px}
-td input[type=text]{width:7.5em;padding:5px 8px}
+tr.action td{white-space:normal;border-top:0;padding-top:0}tr.action form{flex-wrap:wrap;gap:8px 14px}tr.action label.check{margin:0}tr:has(+tr.action) td{border-bottom:0}
+td input[type=text]{width:7.5em;padding:5px 8px}td input[name=country]{width:3.5em}
 td label{flex-direction:row;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
 tr.off td{color:var(--quiet)}
 .state{display:inline-flex;align-items:center;gap:7px;font-weight:600}
@@ -324,10 +326,11 @@ class FormError(ValueError):
 class Admin:
     def __init__(self, db: Database, password_hash: str, session_secret: str, hooks: AdminHooks, *,
                  clock: Callable[[], float] = time.time, log: Callable[..., None] = lambda event, **fields: None,
-                 links: Links = Links()):
+                 links: Links = Links(), mailer: "hosts.Send | None" = None):
         parse_password_hash(password_hash)   # refuse a malformed hash at start
         self.db = db
         self.links = links
+        self.mailer = mailer                 # the host's welcome email (aiswire/hosts.py); None: shown to send by hand
         self._password_hash = password_hash
         self.signer = Signer(session_secret)
         self.hooks = hooks
@@ -354,6 +357,7 @@ class Admin:
             web.post("/admin/stations/{id}/point", self.station_point),
             web.get("/admin/waitlist", self.waitlist_page),
             web.get("/admin/hosts", self.hosts_page), web.post("/admin/hosts/{id}", self.host_approve),
+            web.post("/admin/hosts/{id}/link", self.host_link),
         ]
 
     # -- sessions -------------------------------------------------------------------------------------------------------
@@ -632,13 +636,7 @@ class Admin:
         else:
             if use not in USES:
                 raise FormError("Use: personal, host or commercial")
-            if country is None or not re.fullmatch(r"[A-Z]{2}", country):
-                raise FormError("Country: the holder's two-letter country code")
-            if country in REFUSED_COUNTRIES:
-                self.log("key_refused", reason="country")
-                raise FormError(f"Refused: no key goes to {REFUSED_COUNTRIES[country]} (terms, the sanctions line)")
-            if str(form.get("screened", "")) != "1":
-                raise FormError("Search the name and company on OFAC's Sanctions List Search first, then tick the box")
+            country = self._screen(form)
             screened_at = now
             if limits["max_connections"] is None:
                 limits["max_connections"] = USE_CONNECTIONS[use]
@@ -652,6 +650,18 @@ class Admin:
                            connects_per_ip_per_hour=limits["connects_per_ip_per_hour"], demo=demo,
                            terms_version=TERMS_VERSION, use_kind=use, free_until=free_until, country=country,
                            screened_at=screened_at)
+
+    def _screen(self, form: dict) -> str:
+        """The country and the OFAC search every key needs (aiswire/plans.py): the country, or FormError."""
+        country = str(form.get("country", "")).strip().upper()
+        if not re.fullmatch(r"[A-Z]{2}", country):
+            raise FormError("Country: the holder's two-letter country code")
+        if country in REFUSED_COUNTRIES:
+            self.log("key_refused", reason="country")
+            raise FormError(f"Refused: no key goes to {REFUSED_COUNTRIES[country]} (terms, the sanctions line)")
+        if str(form.get("screened", "")) != "1":
+            raise FormError("Search the name and company on OFAC's Sanctions List Search first, then tick the box")
+        return country
 
     async def key_issue(self, request: web.Request) -> web.Response:
         nonce, form = await self._guard(request, post=True)
@@ -907,37 +917,58 @@ class Admin:
     async def _hosts(self, nonce: str, error: str = "", status: int = 200) -> web.Response:
         csrf = esc(self._csrf(nonce))
         apps = await self.db.host_applications()
+        now = datetime.fromtimestamp(self.clock(), timezone.utc)
         rows = []
         for h in apps:
-            if h.station is not None:
-                action = f'Approved: <strong>{esc(h.station)}</strong>'
+            if h.station is None:
+                action = (f'<form method="post" action="/admin/hosts/{h.id}" class="row"><input type="hidden" '
+                          f'name="csrf" value="{csrf}"><label>Public name <input type="text" name="name" '
+                          f'maxlength="{MAX_NAME}" value="{esc(h.station_name or "")}" required></label><label>Area '
+                          f'<input type="text" name="area" maxlength="{MAX_AREA}" value="{esc(h.harbor)}"></label>'
+                          f'<label>Country <input type="text" name="country" maxlength="2" size="3" '
+                          f'pattern="[A-Za-z]{{2}}" value="US" required></label>'
+                          f'<label class="check"><input type="checkbox" name="screened" value="1" required> I searched '
+                          f'the name on <a href="{OFAC_SEARCH}" target="_blank" rel="noopener">OFAC\'s Sanctions List '
+                          f'Search</a>: no match</label><button>Approve and send the welcome</button></form>')
             else:
-                action = (f'<form method="post" action="/admin/hosts/{h.id}"><input type="hidden" name="csrf" '
-                          f'value="{csrf}"><label>Public name <input type="text" name="name" maxlength="{MAX_NAME}" '
-                          f'value="{esc(h.station_name or "")}" required></label><label>Area <input type="text" '
-                          f'name="area" maxlength="{MAX_AREA}" value="{esc(h.harbor)}"></label>'
-                          f'<button>Approve</button></form>')
+                i = h.invite
+                if i is None:
+                    state = "No welcome link (approved before links)."
+                elif i.used_at is not None:
+                    state = f"Line and key revealed {when(i.used_at)}."
+                elif i.expires_at <= now:
+                    state = f"Welcome link expired {when(i.expires_at)}, unused."
+                else:
+                    state = f"Welcome link sent {when(i.created_at)}, unused, until {when(i.expires_at)}."
+                resend = ""
+                if i is not None and i.used_at is None:
+                    resend = (f'<form method="post" action="/admin/hosts/{h.id}/link" class="row"><input '
+                              f'type="hidden" name="csrf" value="{csrf}"><button>Send a new link</button></form>')
+                action = f'Approved: <strong>{esc(h.station)}</strong>. {esc(state)}{resend}'
             rows.append(f'<tr><td><strong>{esc(h.name)}</strong><br>{esc(h.email)}</td>'
                         f'<td>{esc(h.station_name or "(none given)")}<br>{esc(h.harbor)}, {esc(h.town)}</td>'
                         f'<td>{esc(h.location or "")}</td><td>{esc(h.equipment or "")}</td>'
                         f'<td>version {esc(h.terms_version)}<br>Stream use ticked<br>'
                         f'{"Range ticked" if h.range_shown else "Range not ticked"}</td>'
-                        f'<td>{when(h.created_at)}</td><td>{action}</td></tr>')
+                        f'<td>{when(h.created_at)}</td></tr>'
+                        f'<tr class="action"><td colspan="6">{action}</td></tr>')
         waiting = sum(1 for h in apps if h.station is None)
+        mail = ("The welcome goes by email through Resend." if self.mailer is not None else
+                "RESEND_API_KEY is unset: the welcome link is shown here once, to send by hand.")
         body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
                 + figs([("Applications", len(apps)), ("Waiting", waiting)])
                 + '<p class="note">From the sign-up at aiswire.com/host, newest first. Approve adds the station '
-                  '(stream off) and records the host\'s acceptance from the application itself: its time, version '
-                  'and ticks. The station\'s AIS-catcher line is then shown once. Where the antenna is stays private: '
-                  'use it for the station\'s point, on Stations, only when range is ticked.</p>'
+                  '(stream off), records the host\'s acceptance from the application itself (its time, version and '
+                  'ticks) and sends the host a welcome with a link: it shows the station\'s AIS-catcher line and the '
+                  f'host\'s Host key once, for {hosts.LINK_DAYS} days. Nothing secret is emailed or stored. '
+                  f'{mail} Where the antenna is stays private: use it for the station\'s point, on Stations, only '
+                  'when range is ticked.</p>'
                 + table('<th>Host</th><th>Station</th><th>Antenna (private)</th><th>Equipment</th>'
-                        '<th>Accepted</th><th>Applied</th><th></th>', "".join(rows),
+                        '<th>Accepted</th><th>Applied</th>', "".join(rows),
                         "No applications yet. Hosts apply at aiswire.com/host."))
         return self._page("Hosts", body, nonce, status)
 
-    async def host_approve(self, request: web.Request) -> web.Response:
-        """Add the station and record the acceptance from the application, in one step: nothing copied by hand."""
-        nonce, form = await self._guard(request, post=True)
+    async def _application(self, request: web.Request):
         try:
             app_id = int(request.match_info["id"])
         except ValueError:
@@ -945,7 +976,39 @@ class Admin:
         match = [h for h in await self.db.host_applications() if h.id == app_id]
         if not match:
             raise web.HTTPNotFound(text="No such application.", headers=SECURITY_HEADERS)
-        h = match[0]
+        return match[0]
+
+    async def _send_link(self, h, station: str, area: str, station_id: str, country: str,
+                         screened_at: datetime) -> str:
+        """A new welcome link for the application (ending any unused one), emailed when Resend is set up: the HTML
+        that says what happened. The link itself is shown only when the email couldn't go."""
+        token = hosts.new_link()
+        now = datetime.fromtimestamp(self.clock(), timezone.utc)
+        expires = now + timedelta(days=hosts.LINK_DAYS)
+        invite_id = await self.db.host_invite_add(h.id, station_id, hosts.link_hash(token), country=country,
+                                                  screened_at=screened_at, expires_at=expires)
+        email = hosts.welcome_email(to=h.email, name=h.name, station=station, area=area, token=token,
+                                    expires_at=expires)
+        reason = "RESEND_API_KEY is unset"
+        if self.mailer is not None:
+            try:
+                await self.mailer(email, f"host-invite-{invite_id}")
+            except hosts.MailError as exc:
+                reason = str(exc)
+            else:
+                self.log("host_link_sent", application=h.id, invite=invite_id, mailed=True)
+                return (f'<p>Welcome email sent to <strong>{esc(h.email)}</strong>. Its link shows the station\'s '
+                        f'line and the host\'s Host key once, until {esc(hosts.day(expires))}. Nothing secret was '
+                        f'emailed or stored.</p>')
+        self.log("host_link_sent", application=h.id, invite=invite_id, mailed=False)
+        return (f'<p class="err">No email sent: {esc(reason)}.</p><p>Send this link to <strong>{esc(h.email)}'
+                f'</strong> yourself, from support@aiswire.com. It is shown this once, works once, and runs out on '
+                f'{esc(hosts.day(expires))}:</p><code class="once">{esc(hosts.welcome_url(token))}</code>')
+
+    async def host_approve(self, request: web.Request) -> web.Response:
+        """Add the station, record the acceptance from the application and send the welcome link, in one step."""
+        nonce, form = await self._guard(request, post=True)
+        h = await self._application(request)
         if h.station is not None:
             return await self._hosts(nonce, f"Already approved, as {h.station}.", 400)
         name = " ".join(str(form.get("name", "")).split())
@@ -954,9 +1017,14 @@ class Admin:
             return await self._hosts(nonce, f"Public name: 1 to {MAX_NAME} characters", 400)
         if len(area) > MAX_AREA:
             return await self._hosts(nonce, f"Area: at most {MAX_AREA} characters", 400)
-        token = STATION_TOKEN_PREFIX + secrets.token_urlsafe(32)
         try:
-            station_id = await self.db.station_add(name, area, token_hash(token))
+            country = self._screen(form)
+        except FormError as exc:
+            return await self._hosts(nonce, str(exc), 400)
+        # A token nobody is shown: the station can't post until its host uses the welcome link, which sets its own.
+        unseen = token_hash(STATION_TOKEN_PREFIX + secrets.token_urlsafe(32))
+        try:
+            station_id = await self.db.station_add(name, area, unseen)
         except DuplicateName:
             return await self._hosts(nonce, "A station already has that public name.", 400)
         await self.db.station_accept(station_id, accepted_at=h.created_at, accepted_by=h.name, email=h.email,
@@ -965,19 +1033,32 @@ class Admin:
         self.log("host_approved", application=h.id, station=station_id, range_shown=h.range_shown,
                  version=h.terms_version)
         await self.hooks.stations_changed()
-        line = f"-H https://{token}@{request.host}{STATION_PATH} gzip on interval 15 response off"
+        sent = await self._send_link(h, name, area, station_id, country,
+                                     datetime.fromtimestamp(self.clock(), timezone.utc))
         body = (f'<p>Station <strong>{esc(name)}</strong>{f" ({esc(area)})" if area else ""} added for '
                 f'{esc(h.name)}, stream off, with their acceptance recorded (version {esc(h.terms_version)}, '
-                f'{"range ticked" if h.range_shown else "range not ticked"}). Copy its line now: the token in it is '
-                f'shown this once and cannot be shown again. Only its SHA-256 is stored.</p>'
-                f'<p>The line for the host\'s AIS-catcher, beside any other <code>-H</code> outputs, which stay:</p>'
-                f'<code class="once">{esc(line)}</code>'
-                f'<p>Next: email it to {esc(h.email)}. Turn its stream on, on Stations, once it is heard. Issue the '
-                f'host\'s key on Keys, use hosting.</p>'
+                f'{"range ticked" if h.range_shown else "range not ticked"}).</p>{sent}'
+                f'<p>Next: once the station is heard (Last post, on Stations), turn its stream on.</p>'
                 f'<p><a href="/admin/hosts">Back to hosts</a></p>')
         return self._page("Host approved", body, nonce)
 
-    # -- the waitlist ---------------------------------------------------------------------------------------------------
+    async def host_link(self, request: web.Request) -> web.Response:
+        """A new welcome link for an approved host whose link is unused (lost, or run out): the old one stops."""
+        nonce, _ = await self._guard(request, post=True)
+        h = await self._application(request)
+        i = h.invite
+        if h.station is None or h.station_id is None or i is None:
+            return await self._hosts(nonce, "Approve the application first.", 400)
+        if i.used_at is not None:
+            return await self._hosts(nonce, f"{h.station}'s link was used {when(i.used_at)}: its line and key are out. "
+                                            "If the host didn't open it, revoke the key on Keys and turn the "
+                                            "station off.", 400)
+        area = next((s.area for s in await self.db.stations_list() if s.id == h.station_id), "")
+        sent = await self._send_link(h, h.station, area, h.station_id, i.country, i.screened_at)
+        body = (f'<p>A new welcome link for <strong>{esc(h.station)}</strong>; the earlier one no longer works.</p>'
+                f'{sent}<p><a href="/admin/hosts">Back to hosts</a></p>')
+        return self._page("New link sent", body, nonce)
+
     async def waitlist_page(self, request: web.Request) -> web.Response:
         nonce, _ = await self._guard(request, post=False)
         rows = await self.db.waitlist()

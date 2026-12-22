@@ -10,6 +10,7 @@ Only hashes are ever sent: a key's or a token's SHA-256. The key or token itself
 """
 from __future__ import annotations
 
+import dataclasses
 import ipaddress
 import ssl
 from dataclasses import dataclass
@@ -186,6 +187,33 @@ class HostApplication:
     stream_use: bool                     # always ticked: the sign-up requires it
     range_shown: bool
     station: str | None = None           # the station approved from it, by name, once it is
+    station_id: str | None = None
+    invite: "HostInvite | None" = None   # the latest welcome link sent for it, if any
+
+
+@dataclass(frozen=True)
+class HostInvite:
+    """A welcome link sent to an approved host (public.host_invites): it reveals the station's line and the Host key
+    once, until it expires. Only the link's SHA-256 is stored; the token and the key are made when it is used."""
+    id: int
+    station_id: str
+    country: str
+    screened_at: datetime
+    created_at: datetime
+    expires_at: datetime
+    used_at: datetime | None
+
+
+@dataclass(frozen=True)
+class Revealed:
+    """What using a welcome link did: "ok" (the station has its new token and the key is issued), or why not:
+    "unknown", "used" (at: when) or "expired" (at: when)."""
+    state: str
+    at: datetime | None = None
+    station: str | None = None
+    area: str | None = None
+    key_id: str | None = None
+    station_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -254,6 +282,11 @@ class Database(Protocol):
     async def stations_list(self) -> list[StationListing]: ...
     async def waitlist(self) -> list[WaitlistRow]: ...
     async def host_applications(self) -> list[HostApplication]: ...   # newest first, each with its station if approved
+    # The host's welcome link (aiswire/hosts.py): sent from /admin, used once from aiswire.com/host/welcome.
+    async def host_invite_add(self, application_id: int, station_id: str, token_hash: str, *, country: str,
+                              screened_at: datetime, expires_at: datetime) -> int: ...   # ends earlier unused links
+    async def host_invite_use(self, token_hash: str, *, station_token_hash: str, key: NewKey,
+                              at: datetime) -> Revealed: ...
     # The public list.
     async def stations_public(self) -> list[PublicStation]: ...
     async def hosts_offered(self) -> int: ...   # waitlist answers that said they could host a station
@@ -513,7 +546,11 @@ class PgDatabase:
 
     # -- /admin --------------------------------------------------------------------------------------------------------
     async def key_issue(self, new: NewKey) -> str:
-        r = await self._p().fetchval(
+        return await self._key_insert(self._p(), new)
+
+    @staticmethod
+    async def _key_insert(con, new: NewKey) -> str:
+        r = await con.fetchval(
             "insert into public.stream_keys (key_hash, label, email, name, port, max_connections, per_ip_connections, "
             "max_session_seconds, connects_per_ip_per_hour, demo, terms_version, terms_accepted_at, use_kind, "
             "free_until, country, screened_at) "
@@ -675,14 +712,64 @@ class PgDatabase:
 
     async def host_applications(self) -> list[HostApplication]:
         rows = await self._p().fetch(
-            "select h.*, (select s.name from public.station_acceptances a join public.stations s on s.id = a.station_id "
-            "where a.application_id = h.id order by a.id limit 1) as station "
-            "from public.host_applications h order by h.created_at desc, h.id desc")
+            "select h.*, st.id as station_id, st.name as station, i.id as i_id, i.station_id as i_station, "
+            "i.country as i_country, i.screened_at as i_screened, i.created_at as i_created, "
+            "i.expires_at as i_expires, i.used_at as i_used "
+            "from public.host_applications h "
+            "left join lateral (select s.id, s.name from public.station_acceptances a join public.stations s "
+            "on s.id = a.station_id where a.application_id = h.id order by a.id limit 1) st on true "
+            "left join lateral (select * from public.host_invites x where x.application_id = h.id "
+            "order by x.id desc limit 1) i on true "
+            "order by h.created_at desc, h.id desc")
         return [HostApplication(id=r["id"], created_at=r["created_at"], name=r["name"], email=r["email"],
                                 station_name=r["station_name"], harbor=r["harbor"], town=r["town"],
                                 location=r["location"], equipment=r["equipment"], terms_version=r["terms_version"],
-                                stream_use=r["stream_use"], range_shown=r["range_shown"], station=r["station"])
+                                stream_use=r["stream_use"], range_shown=r["range_shown"], station=r["station"],
+                                station_id=str(r["station_id"]) if r["station_id"] else None,
+                                invite=HostInvite(id=r["i_id"], station_id=str(r["i_station"]), country=r["i_country"],
+                                                  screened_at=r["i_screened"], created_at=r["i_created"],
+                                                  expires_at=r["i_expires"], used_at=r["i_used"])
+                                if r["i_id"] is not None else None)
                 for r in rows]
+
+    async def host_invite_add(self, application_id: int, station_id: str, token_hash: str, *, country: str,
+                              screened_at: datetime, expires_at: datetime) -> int:
+        async with self._p().acquire() as con:
+            async with con.transaction():
+                await con.execute(
+                    "update public.host_invites set expires_at = least(expires_at, now()) "
+                    "where application_id = $1 and used_at is null", application_id)
+                return int(await con.fetchval(
+                    "insert into public.host_invites (application_id, station_id, token_hash, country, screened_at, "
+                    "expires_at) values ($1, $2, $3, $4, $5, $6) returning id",
+                    application_id, station_id, token_hash, country, utc(screened_at), utc(expires_at)))
+
+    async def host_invite_use(self, token_hash: str, *, station_token_hash: str, key: NewKey,
+                              at: datetime) -> Revealed:
+        """One transaction: the link (locked), then the station's new token, the Host key, and the link marked used.
+        The key's email, name, country and screening come from the application and the link, not from the caller."""
+        async with self._p().acquire() as con:
+            async with con.transaction():
+                r = await con.fetchrow(
+                    "select i.id, i.station_id, i.country, i.screened_at, i.expires_at, i.used_at, h.email, h.name, "
+                    "s.name as station, s.area from public.host_invites i "
+                    "join public.host_applications h on h.id = i.application_id "
+                    "join public.stations s on s.id = i.station_id where i.token_hash = $1 for update of i",
+                    token_hash)
+                if r is None:
+                    return Revealed("unknown")
+                if r["used_at"] is not None:
+                    return Revealed("used", at=r["used_at"])
+                if r["expires_at"] <= at:
+                    return Revealed("expired", at=r["expires_at"])
+                await con.execute("update public.stations set token_hash = $2 where id = $1",
+                                  r["station_id"], station_token_hash)
+                key_id = await self._key_insert(con, dataclasses.replace(
+                    key, email=r["email"], name=r["name"], country=r["country"], screened_at=r["screened_at"]))
+                await con.execute("update public.host_invites set used_at = $2, key_id = $3 where id = $1",
+                                  r["id"], utc(at), key_id)
+                return Revealed("ok", at=at, station=r["station"], area=r["area"], key_id=key_id,
+                                station_id=str(r["station_id"]))
 
     async def hosts_offered(self) -> int:
         return int(await self._p().fetchval("select count(*) from public.waitlist where can_host"))
