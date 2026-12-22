@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from aiswire.db import (Acceptance, DuplicateName, HostApplication, HostInvite, KeyCheckout, KeyInvite, KeyRevealed, KeyListing, KeyRow, KeyStatus, NewKey, NewRequest,
-                        approved_key, PublicStation, Revealed, StationListing, StationRow, Subscription, WaitlistRow, utc)
+                        approved_key, PublicStation, ReminderDue, Revealed, StationListing, StationRow, Subscription, WaitlistRow, utc)
 from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
 
@@ -29,6 +29,7 @@ class _Key:
     created_at: datetime
     revoked_at: datetime | None = None
     last_seen_at: datetime | None = None
+    reminded_at: datetime | None = None
 
 
 @dataclass
@@ -251,6 +252,22 @@ class MemoryDatabase:
                                   active_hours_7d=sum(1 for (kid, h), (_c, m) in self.usage.items()
                                                       if kid == k.id and h >= since7 and m > 0)))
         return out
+
+    async def reminders_due(self, after, before) -> list[ReminderDue]:
+        self._call("reminders_due")
+        return [ReminderDue(k.id, k.new.email, k.new.name, k.new.free_until)
+                for k in sorted(self.keys.values(), key=lambda k: (k.new.free_until or now(), k.created_at, k.id))
+                if k.new.use_kind == "commercial" and not k.new.demo and k.revoked_at is None and k.reminded_at is None
+                and k.new.email and after < k.new.free_until <= before
+                and not any(s["key_id"] == k.id for s in self.subs.values())]
+
+    async def reminded_since(self, since) -> int:
+        self._call("reminded_since")
+        return sum(1 for k in self.keys.values() if k.reminded_at is not None and k.reminded_at > since)
+
+    async def key_reminded(self, key_id: str, at) -> None:
+        self._call("key_reminded", key_id)
+        self.keys[key_id].reminded_at = utc(at)
 
     async def key_status(self, key_id: str) -> KeyStatus | None:
         self._call("key_status", key_id)

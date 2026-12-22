@@ -40,6 +40,9 @@ class Names(unittest.TestCase):
         self.assertIn("GRIMWALD TRADING COMPANY LIMITED", near("Grimwald Trading LLC"), "the kind of company is ignored")
         self.assertIn("QUXAS", near("Quxas Group"), "an organization of one word")
         self.assertIn("PLIMSOLL HOLDINGS", near("Jane Doe", "a map for Plimsoll Holdings"), "named in the project")
+        self.assertEqual(near("Quxas Rivera"), [], "a person who shares a word with a company")
+        for a, b in (("Mohamed", "MUHAMMAD"), ("Yusuf", "Youssef"), ("Hussein", "Husayn")):
+            self.assertEqual(sc.frame(a.upper()), sc.frame(b.upper()), "two spellings of one name")
         for name in ("Ana Rivera", "John Smith", "Viktor Larsen", "Sea Quokka"):
             self.assertEqual(near(name), [], name)
         [alias] = [h for h in lists().hits("Wiktor Zorbanoff") if h.alias_of]

@@ -189,6 +189,15 @@ class KeyInvite:
 
 
 @dataclass(frozen=True)
+class ReminderDue:
+    """A commercial key whose free period is ending and whose holder has never subscribed (aiswire/reminders.py)."""
+    id: str
+    email: str
+    name: str | None
+    free_until: datetime
+
+
+@dataclass(frozen=True)
 class KeyRevealed:
     """What using a key link did: "ok" (the key is issued), or "unknown", "used" or "expired" (at: when)."""
     state: str
@@ -320,6 +329,10 @@ class Database(Protocol):
                              terms_version: str, stream_use: bool, range_shown: bool = False,
                              application_id: int | None = None) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
+    # The one email before a commercial key's free period ends (aiswire/reminders.py).
+    async def reminders_due(self, after: datetime, before: datetime) -> list[ReminderDue]: ...   # the soonest first
+    async def reminded_since(self, since: datetime) -> int: ...
+    async def key_reminded(self, key_id: str, at: datetime) -> None: ...
     async def waitlist(self) -> list[WaitlistRow]: ...           # newest first, each with its latest key link
     # The link that shows an approved request's key (aiswire/key_invites.py): sent from /admin, used once.
     async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str,
@@ -795,6 +808,21 @@ class PgDatabase:
                                   r["id"], utc(at), key_id)
                 return KeyRevealed("ok", at=at, key_id=key_id, use_kind=new.use_kind, email=new.email,
                                    max_connections=new.max_connections, free_until=new.free_until)
+
+    async def reminders_due(self, after: datetime, before: datetime) -> list[ReminderDue]:
+        rows = await self._p().fetch(
+            "select k.id, k.email, k.name, k.free_until from public.stream_keys k where k.use_kind = 'commercial' "
+            "and not k.demo and k.revoked_at is null and k.reminded_at is null and k.email is not null "
+            "and k.free_until > $1 and k.free_until <= $2 "
+            "and not exists (select 1 from public.stripe_subscriptions s where s.key_id = k.id) "
+            "order by k.free_until, k.created_at, k.id", after, before)
+        return [ReminderDue(id=str(r["id"]), email=r["email"], name=r["name"], free_until=r["free_until"]) for r in rows]
+
+    async def reminded_since(self, since: datetime) -> int:
+        return int(await self._p().fetchval("select count(*) from public.stream_keys where reminded_at > $1", since))
+
+    async def key_reminded(self, key_id: str, at: datetime) -> None:
+        await self._p().execute("update public.stream_keys set reminded_at = $2 where id = $1", key_id, utc(at))
 
     async def requests_since(self, since: datetime) -> list[NewRequest]:
         rows = await self._p().fetch(

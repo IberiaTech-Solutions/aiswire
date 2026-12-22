@@ -329,6 +329,30 @@ class Contract:
         self.assertIsNotNone(h.invite.used_at)
 
 
+    async def test_reminders(self):
+        t = datetime.now(timezone.utc)
+
+        async def key(h, days, **kw):
+            commercial = kw.get("use_kind", "commercial") == "commercial"
+            return await self.db.key_issue(NewKey(**{**dict(
+                key_hash=h * 64, label=h, email=f"{h}@example.org", name="Ana", port="Savannah", max_connections=2,
+                per_ip_connections=None, max_session_seconds=None, connects_per_ip_per_hour=None, demo=False,
+                terms_version="2", use_kind="commercial", free_until=t + timedelta(days=days) if commercial else None,
+                country="US", screened_at=t), **kw}))
+        late, soon, revoked = await key("a", 6), await key("b", 5), await key("c", 5)
+        await key("d", 30)
+        await key("e", 0.5)
+        await key("f", 5, use_kind="personal")
+        await self.db.key_revoke(revoked)
+        window = (t + timedelta(days=1), t + timedelta(days=10))
+        due = await self.db.reminders_due(*window)
+        self.assertEqual([(k.id, k.email, k.name) for k in due],
+                         [(soon, "b@example.org", "Ana"), (late, "a@example.org", "Ana")], "the soonest first")
+        await self.db.key_reminded(soon, t)
+        self.assertEqual([k.id for k in await self.db.reminders_due(*window)], [late], "once each")
+        self.assertEqual(await self.db.reminded_since(t - timedelta(hours=24)), 1)
+        self.assertEqual(await self.db.reminded_since(t + timedelta(seconds=1)), 0)
+
     async def test_key_invites(self):
         """A key link: stored by hash, used once (the key made in the same step, its holder and screening taken from the
         request and the approval), refused when used, run out or unknown; a new link ends the unused one."""

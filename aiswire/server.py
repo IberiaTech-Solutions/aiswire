@@ -21,7 +21,7 @@ One listener, PORT (8080), behind the host's TLS proxy:
 Configuration comes only from the environment: STREAM_DATABASE_URL (required; no default), ADMIN_PASSWORD_HASH and
 ADMIN_SESSION_SECRET (both or neither), PORT, HOST, TRUST_FLY_CLIENT_IP, STRIPE_WEBHOOK_SECRET, STRIPE_API_KEY, and
 the links /admin hands out: AISWIRE_PUBLIC_URL (where checkout links point) and AISWIRE_BILLING_PORTAL (https:// URLs,
-or unset), and the host's welcome email and the operator's alerts: RESEND_API_KEY and AISWIRE_MAIL_FROM (aiswire/hosts.py,
+or unset), and the host's welcome email, the key emails and the operator's alerts: RESEND_API_KEY and AISWIRE_MAIL_FROM (aiswire/hosts.py,
 aiswire/alerts.py).
 
 A slow subscriber loses messages rather than holding back anyone else, and one that stays behind is closed.
@@ -46,6 +46,7 @@ from aiohttp import WSMsgType, web
 from . import hosts, key_invites
 from . import key_status as ks
 from .alerts import Alerts
+from .reminders import Reminders
 from .admin import (ENV_PASSWORD_HASH, ENV_SESSION_SECRET, STATION_TOKEN_PREFIX, Admin, AdminHooks, Signer,
                     parse_password_hash)
 from .billing import (ENV_API_KEY, ENV_WEBHOOK_SECRET, MAX_BODY as STRIPE_MAX_BODY, PATH as STRIPE_PATH,
@@ -375,6 +376,7 @@ class StreamServer:
         self.reveals = ConnectLimiter(window_s=60.0)         # POST /v1/host/reveal, per client address
         self.bad_keys = Failures(BAD_KEYS_PER_MINUTE)         # invalid keys on the stream, per client address
         self.usage = Usage()
+        self.reminders = Reminders(db, mailer, links, clock=clock, log=log) if mailer is not None else None
         self.alerts = Alerts(db, mailer, clock=clock, log=log) if mailer is not None else None   # the operator's
         self.admin = None
         if admin is not None:
@@ -992,6 +994,8 @@ class StreamServer:
         self._tasks = [asyncio.create_task(self._drain_feed()), asyncio.create_task(self._chores())]
         if self.alerts is not None:
             self._tasks.append(asyncio.create_task(self.alerts.run()))   # its own task: a slow send holds nothing up
+        if self.reminders is not None:
+            self._tasks.append(asyncio.create_task(self.reminders.run()))
         if self.screener is not None:
             self._tasks.append(asyncio.create_task(self.screener.run()))
         log("listening", address=f"{host}:{port}", stream=STREAM_PATH, intake=STATION_PATH,

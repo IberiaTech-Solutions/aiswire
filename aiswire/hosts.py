@@ -109,6 +109,45 @@ IberiaTech Solutions LLC, Charleston, SC</p>
 </td></tr>"""
 
 
+def email_html(*, title: str, preview: str, heading: str, body: str, why: str) -> str:
+    """The frame of an email to a customer: the logo, the heading, the body, the signature, and why they got it. `body`
+    and `why` are HTML, already escaped."""
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>{escape(title)}</title>
+</head>
+<body style="margin:0;padding:0;background:{PAPER};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">{escape(preview)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAPER};">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid {RULE};border-radius:6px;">
+<tr><td style="background:{NIGHT};padding:22px 32px;border-radius:6px 6px 0 0;">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+<td style="padding:0 12px 0 0;"><img src="{LOGO_URL}" width="36" height="36" alt="" style="display:block;border:0;"></td>
+<td style="font:700 20px/1 {FONT};color:#f5f1e9;letter-spacing:0.01em;">AISWire</td>
+</tr></table>
+</td></tr>
+<tr><td style="padding:36px 32px 12px;">
+<h1 style="margin:0 0 20px;font:700 24px/1.25 {FONT};color:{INK};">{escape(heading)}</h1>
+{body}
+</td></tr>
+{signature_html()}
+<tr><td style="padding:18px 32px 24px;border-top:1px solid {RULE};">
+<p style="margin:0;font:13px/1.5 {FONT};color:{QUIET};">{why}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
 def welcome_email(*, to: str, name: str, station: str, area: str, token: str, expires_at: datetime) -> Email:
     """The welcome: who it's for, the button, what happens next. It holds the link and nothing else secret."""
     url = welcome_url(token)

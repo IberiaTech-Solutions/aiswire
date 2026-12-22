@@ -46,7 +46,7 @@ from .intake import PATH as STATION_PATH, token_hash
 from .keys import DEFAULT_MAX_CONNECTIONS, key_hash, new_key
 from .plans import free_until as plans_free_until
 from .plans import (FIRST_CHARGE, FREE_DAYS, OFAC_SEARCH, looks_like_service, PLANS, REFUSED_COUNTRIES, REFUSED_REGIONS_NOTE, USE_CONNECTIONS, USES)
-from .screening import Screen, Screener
+from .screening import Screen, Screener, words
 from .terms import HOST_LICENCE_VERSION, INTERIM_NOTICE, TERMS_VERSION
 
 ENV_PASSWORD_HASH = "ADMIN_PASSWORD_HASH"
@@ -321,6 +321,35 @@ class AdminHooks:
     key_revoked: Callable[[str], Awaitable[None]]
     stations_changed: Callable[[], Awaitable[None]]
     key_changed: Callable[[str], None] = lambda key_id: None   # a key's paid state changed: drop its cached answer
+
+
+def mailbox(email: str) -> str:
+    """The inbox an address reaches: without a +tag, and for Gmail without its dots."""
+    user, _, host = email.strip().lower().rpartition("@")
+    user = user.split("+")[0]
+    if host in ("gmail.com", "googlemail.com"):
+        user, host = user.replace(".", ""), "gmail.com"
+    return f"{user}@{host}"
+
+
+def asked_before(r, rows, keys) -> list[str]:
+    """Earlier requests and keys that look like the same person or company, for the operator to weigh: the same inbox,
+    or the same name in any order. Two people can share a name, so it never blocks anything."""
+    def same(email: str | None, name: str | None) -> str:
+        if email and mailbox(email) == mailbox(r.email):
+            return "same inbox"
+        return "same name" if r.name and name and sorted(words(r.name)) == sorted(words(name)) else ""
+    out = []
+    for o in rows:
+        if o.id != r.id and o.created_at <= r.created_at and (why := same(o.email, o.name)):
+            state = ("not approved" if o.invite is None else "key shown" if o.invite.used_at else "link unused")
+            out.append(f"{why}: {o.email} asked for a {o.plan} key on {hosts.day(o.created_at)} ({state})")
+    listed = {o.email for o in rows}
+    for k in keys:
+        if not k.demo and k.email not in listed and (why := same(k.email, k.name)):
+            out.append(f"{why}: a {k.use_kind or 'earlier'} key was issued to {k.email or k.name} on "
+                       f"{hosts.day(k.created_at)}{' (revoked)' if k.revoked_at else ''}")
+    return out
 
 
 class FormError(ValueError):
@@ -1124,9 +1153,11 @@ class Admin:
                 options = "".join(f'<option value="{u}"{" selected" if r.plan == u else ""}>{u}</option>'
                                   for u in ("personal", "commercial"))
                 blank = "" if r.plan in ("personal", "commercial") else '<option value="" selected>choose</option>'
+                earlier = "".join(f"<li>{esc(x)}</li>" for x in asked_before(r, rows, keys))
+                before = f'<p class="before"><strong>Asked before?</strong></p><ul>{earlier}</ul>' if earlier else ""
                 region = f'<p class="err">{esc(REFUSED_REGIONS_NOTE)} Ask before approving.</p>' if r.country == "UA" else ""
                 action = (f'<form class="approve" method="post" action="/admin/waitlist/{esc(r.id)}"><input type="hidden" name="csrf" '
-                          f'value="{csrf}">{self._screen_html(await self._screened(r))}{region}<div class="row">'
+                          f'value="{csrf}">{before}{self._screen_html(await self._screened(r))}{region}<div class="row">'
                           f'<label>Use <select name="use_kind" required>{blank}{options}</select></label>'
                           f'<label>Country <input type="text" name="country" maxlength="2" size="3" '
                           f'pattern="[A-Za-z]{{2}}" value="{esc(r.country or "")}" required></label>'

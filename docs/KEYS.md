@@ -20,6 +20,13 @@ asked when the name is one word or not in Latin letters, or when the lists are m
 is made again when Approve is pressed, and its result is recorded with the approval (`screen_note`). It is a help to the
 operator, not legal advice, and it can miss a name.
 
+**Asked before?** A waiting request lists earlier requests and keys with the same name, or the same inbox (a `+tag`, and
+Gmail's dots, ignored). Only the operator sees it, and it blocks nothing: two people can share a name.
+
+**The reminder** ([aiswire/reminders.py](../aiswire/reminders.py)). A commercial key's holder who has never subscribed
+gets one email about 7 days before the free period ends, with the subscribe links. At most 50 go out in 24 hours; when
+more are waiting, sending starts up to 10 days before. `stream_keys.reminded_at` records it.
+
 ## Issuing by hand and revoking (operators)
 
 `/admin` → **Keys**. The form takes a label, the holder's name, email and
@@ -157,6 +164,6 @@ it; any limit left blank takes the demo's:
 
 ## What the server's database login can do
 
-`aiswire_server` reads the twelve tables; inserts stations, keys, links, minutes and usage; updates a key's `revoked_at` and
-`last_seen_at`, a station's switches, its point and last post, and adds to the counts. It deletes nothing and can touch no other
+`aiswire_server` reads the twelve tables; inserts stations, keys, links, minutes and usage; updates a key's `revoked_at`,
+`reminded_at` and `last_seen_at`, a station's switches, its point and last post, and adds to the counts. It deletes nothing and can touch no other
 table. The public (publishable) key can only insert into the waitlist. `tests/test_migration.py` checks all of it.

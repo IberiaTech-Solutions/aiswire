@@ -119,7 +119,8 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         server = {(r["table_name"], r["column_name"], r["privilege_type"]) for r in cols
                   if r["grantee"] == "aiswire_server"}
         self.assertIn(("stream_keys", "revoked_at", "UPDATE"), server)
-        self.assertNotIn(("stream_keys", "key_hash", "UPDATE"), server, "a key's hash never changes")
+        self.assertEqual({c for t, c, p in server if (t, p) == ("stream_keys", "UPDATE")},
+                         {"revoked_at", "last_seen_at", "reminded_at"}, "a key's hash and limits never change")
         self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage",
                                                      "station_hours", "station_days", "station_acceptances",
                                                      "stripe_subscriptions", "host_invites", "key_invites"})

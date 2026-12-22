@@ -13,9 +13,10 @@ The check clears a name or asks the operator to look; it never refuses one, and 
 - "manual": the name is one word, or not in Latin letters, which these comparisons can't be trusted with;
 - "unavailable": no list yet, or none fetched for STALE_S.
 
-Anything but "clear" needs the operator's own search and tick (aiswire/admin.py). Names are compared word by word, in
+A person's name inside a company's needs a closer match than inside a person's, or ordinary names would be flagged by the
+hundred and nobody would read the flags. Anything but "clear" needs the operator's own search and tick (aiswire/admin.py). Names are compared word by word, in
 any order, without accents, by Jaro-Winkler similarity: "Mohamed" meets "MUHAMMAD", "Núñez" meets "NUNEZ". It leans
-toward showing too much.
+toward showing too much, and can still miss a name.
 """
 from __future__ import annotations
 
@@ -37,13 +38,18 @@ STALE_S = 4 * 24 * 3600.0
 MAX_BYTES = 40_000_000
 MAX_HITS = 8
 
-WORD = 0.80                  # two words this alike may be the same word
+WORD = 0.84                  # two words this alike may be the same word
+SPELT = 0.90                 # what two spellings of one name count as
 NOT_LETTERS = str.maketrans({"ı": "i", "ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ß": "ss",
                              "æ": "ae", "Æ": "AE", "œ": "oe", "Œ": "OE", "ð": "d", "þ": "th",
                              "'": "", "’": "", "‘": "", "`": "", "ʼ": ""})
 # Words that say what kind of company it is, not which one.
 FORMS = frozenset("LTD LIMITED INC INCORPORATED LLC LLP PLC CORP CORPORATION CO COMPANY SA SL SRL GMBH AG BV NV OY AB AS "
-                  "LIABILITY JOINT STOCK JSC PJSC OJSC OOO THE OF AND FOR DE LA EL Y".split())
+                  "LIABILITY JOINT STOCK JSC PJSC OJSC OOO OAO ZAO PAO AO THE OF AND FOR DE LA EL Y".split())
+
+# Words many companies share: beside a listed one-word name they don't make it another name ("Quxas Group").
+COMMON = frozenset("GROUP HOLDING HOLDINGS TRADING TRADE SHIPPING MARINE MARITIME LOGISTICS SERVICES SERVICE SOLUTIONS "
+                   "INTERNATIONAL GLOBAL ENERGY INDUSTRIES ENTERPRISES FOUNDATION BANK SYSTEMS TECHNOLOGY TECHNOLOGIES".split())
 
 
 def words(text: str) -> tuple[str, ...]:
@@ -58,6 +64,15 @@ def latin(text: str) -> bool:
     """Whether every letter survives as A to Z: Cyrillic, Arabic or Chinese letters don't."""
     flat = unicodedata.normalize("NFKD", text.translate(NOT_LETTERS))
     return all(c.isascii() for c in flat if c.isalpha())
+
+
+def frame(word: str) -> str:
+    """The first letter and the consonants after it, doubled ones once: MOHAMED and MUHAMMAD are both MHMD."""
+    out = word[:1]
+    for c in word[1:]:
+        if c not in "AEIOUY" and c != out[-1]:
+            out += c
+    return out
 
 
 def similarity(a: str, b: str) -> float:
@@ -139,6 +154,7 @@ class SanctionsList:
                 if len(r) >= 4 and (of := listed.get(r[0].strip())):
                     self._add(r[3].strip(), of[1], of[2], of[0])
         self.vocabulary = list(self._ids)
+        self.frames = [frame(w) for w in self.vocabulary]
         self._ids = {}
 
     def _add(self, name: str, person: bool, program: str, alias_of: str | None) -> None:
@@ -148,26 +164,29 @@ class SanctionsList:
                                  tuple(self._ids.setdefault(w, len(self._ids)) for w in ws)))
 
     def _alike(self, word: str) -> dict[int, float]:
-        out = {}
+        out, mine = {}, frame(word)
         for i, v in enumerate(self.vocabulary):
             short, long = sorted((len(word), len(v)))
-            if short * 2 < long or (short < 3 and word != v):   # too different in length, or too short to tell
+            if short < 0.7 * long or (short < 3 and word != v):   # too different in length, or too short to tell
                 continue
             s = similarity(word, v)
+            if s < SPELT and len(mine) >= 3 and mine == self.frames[i]:   # the same name, spelt from another alphabet
+                s = SPELT
             if s >= WORD:
                 out[i] = s
         return out
 
     def hits(self, name: str, about: str = "") -> list[Hit]:
         """Entries near the name, or named outright in what they say they're building; the nearest first."""
-        asked = [self._alike(w) for w in dict.fromkeys(words(name))]
+        named = tuple(dict.fromkeys(words(name)))
+        asked = [self._alike(w) for w in named]
         said = {w for w in words(about)}
         said_ids = {i for i, v in enumerate(self.vocabulary) if v in said} if said else set()
         found: dict[tuple[str, str | None], Hit] = {}
         for listed, person, program, alias_of, ids in self.entries:
-            score = self._score(asked, ids)
-            if not score and not person and len(ids) == 1 and any(a.get(ids[0]) == 1.0 for a in asked) \
-                    and len(self.vocabulary[ids[0]]) >= 4:
+            score = self._score(asked, ids, person)
+            if not score and not person and len(ids) == 1 and self.vocabulary[ids[0]] in named \
+                    and all(w in COMMON or w == self.vocabulary[ids[0]] for w in named):
                 score = 1.0                              # an organization of one word, named in what was asked
             if score < 0.85 and said_ids and len(ids) >= 2 and all(i in said_ids for i in ids):
                 score = 1.0
@@ -179,7 +198,7 @@ class SanctionsList:
         return sorted(found.values(), key=lambda h: (-h.score, h.name))
 
     @staticmethod
-    def _score(asked: list[dict[int, float]], ids: tuple[int, ...]) -> float:
+    def _score(asked: list[dict[int, float]], ids: tuple[int, ...], person: bool) -> float:
         """How near one listed name is, or 0. Each asked word takes its best listed word, each listed word once."""
         left, total, matched, close = list(ids), 0.0, 0, 0
         for alike in asked:
@@ -198,7 +217,7 @@ class SanctionsList:
         of_asked, of_listed = total / len(asked), total / len(ids)
         if len(asked) == 1:
             return of_listed if len(ids) == 1 and of_listed >= 0.9 else 0.0
-        if matched >= 2 and of_asked >= 0.85:          # everything asked is in the listed name
+        if matched >= 2 and of_asked >= (0.88 if person else 0.94):          # everything asked is in the listed name
             return of_asked
         if len(ids) >= 2 and of_listed >= 0.90:        # the whole listed name is in what was asked
             return of_listed

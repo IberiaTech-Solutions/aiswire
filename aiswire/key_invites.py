@@ -15,7 +15,7 @@ import secrets
 from datetime import datetime
 from html import escape as e
 
-from .hosts import BUTTON, FONT, INK, LINK_DAYS, LOGO_URL, NIGHT, PAPER, QUIET, RULE, SITE, Email, day, signature_html, signature_text
+from .hosts import BUTTON, FONT, INK, LINK_DAYS, QUIET, RULE, SITE, Email, day, email_html, signature_text
 from .plans import FIRST_CHARGE, FREE_DAYS, PLANS
 from .terms import TERMS_VERSION
 
@@ -94,29 +94,7 @@ def key_email(*, to: str, name: str, use: str, token: str, expires_at: datetime,
     keep = (f'<h2 {h2}>Keeping it after the free period</h2><table role="presentation" width="100%" cellpadding="0" '
             f'cellspacing="0" border="0" style="margin:0 0 16px;border-top:1px solid {RULE};">{plan_rows}</table>'
             + "".join(f"<p {p}>{linked(x)}</p>" for x in paying)) if plans else ""
-    html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="supported-color-schemes" content="light">
-<title>{SUBJECT}</title>
-</head>
-<body style="margin:0;padding:0;background:{PAPER};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Open your link when you can save the key: it's shown once.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAPER};">
-<tr><td align="center" style="padding:32px 16px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid {RULE};border-radius:6px;">
-<tr><td style="background:{NIGHT};padding:22px 32px;border-radius:6px 6px 0 0;">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="padding:0 12px 0 0;"><img src="{LOGO_URL}" width="36" height="36" alt="" style="display:block;border:0;"></td>
-<td style="font:700 20px/1 {FONT};color:#f5f1e9;letter-spacing:0.01em;">AISWire</td>
-</tr></table>
-</td></tr>
-<tr><td style="padding:36px 32px 12px;">
-<h1 style="margin:0 0 20px;font:700 24px/1.25 {FONT};color:{INK};">Your key is ready</h1>
-<p {p}>Hi {e(first)},</p>
+    body = f"""<p {p}>Hi {e(first)},</p>
 <p {p}>Your AISWire key is behind the button. It&#8217;s shown once, so open it when you can save the key somewhere safe.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px;"><tr>
 <td style="background:{BUTTON};border-radius:6px;"><a href="{e(url)}" style="display:inline-block;padding:14px 24px;font:600 16px/1 {FONT};color:#ffffff;text-decoration:none;">Show my key</a></td>
@@ -129,16 +107,9 @@ def key_email(*, to: str, name: str, use: str, token: str, expires_at: datetime,
 <p {p}>{linked(covers)}</p>
 <h2 {h2}>Terms</h2>
 <p {p}>{linked(terms)}</p>
-<p {p}>Questions? Reply to this email.</p>
-</td></tr>
-{signature_html()}
-<tr><td style="padding:18px 32px 24px;border-top:1px solid {RULE};">
-<p style="margin:0;font:13px/1.5 {FONT};color:{QUIET};">You&#8217;re getting this because you asked for a key at <a href="{SITE}/key" style="color:{QUIET};">aiswire.com/key</a>. If that wasn&#8217;t you, ignore it: no key is made unless the link is used.</p>
-</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-"""
+<p {p}>Questions? Reply to this email.</p>"""
+    why = (f'You&#8217;re getting this because you asked for a key at <a href="{SITE}/key" style="color:{QUIET};">'
+           "aiswire.com/key</a>. If that wasn&#8217;t you, ignore it: no key is made unless the link is used.")
+    html = email_html(title=SUBJECT, preview="Open your link when you can save the key: it's shown once.",
+                      heading="Your key is ready", body=body, why=why)
     return Email(to=to, subject=SUBJECT, html=html, text=text)
