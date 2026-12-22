@@ -240,6 +240,12 @@ class WebhookAndKeys(unittest.TestCase):
         rec, err = asyncio.run(keys.check(k))
         self.assertIsNone(err)
         self.assertEqual((rec.max_connections, rec.plan), (plans.PLANS["coast"].max_connections, "coast"))
+        # Cancelled, its free days long over: refused as a plan that ended, not as free days that did.
+        asyncio.run(self.db.subscription_status("sub_C1", "cus_C1", "coast", "canceled",
+                                                datetime.fromtimestamp(now + 30 * 86400, timezone.utc),
+                                                datetime.fromtimestamp(now + 1, timezone.utc)))
+        keys.forget(rec.id)
+        self.assertEqual(asyncio.run(keys.check(k)), (None, p.ERR_KEY_PLAN_ENDED))
 
     def test_personal_and_old_keys_never_lapse(self):
         keys = Keys(self.db, wall=lambda: time.time() + 10 * 365 * 86400)

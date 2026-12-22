@@ -38,6 +38,7 @@ class KeyRow:
     use_kind: str | None = None          # personal, host or commercial; none for keys issued before plans
     free_until: datetime | None = None   # a commercial key's free period's end
     plan: str | None = None              # the paid plan in force (port or coast), from its Stripe subscription
+    had_plan: bool = False               # a Stripe subscription on record for it (lapsed: its plan ended, not its free days)
 
 
 @dataclass(frozen=True)
@@ -348,14 +349,15 @@ class PgDatabase:
     # -- keys ----------------------------------------------------------------------------------------------------------
     async def key_lookup(self, key_hash: str) -> KeyRow | None:
         r = await self._p().fetchrow(
-            f"select {_KEY_COLS}, revoked_at is not null as revoked, use_kind, free_until, {_paid_plan(2, 3)} as plan "
+            f"select {_KEY_COLS}, revoked_at is not null as revoked, use_kind, free_until, {_paid_plan(2, 3)} as plan, "
+            "exists (select 1 from public.stripe_subscriptions s where s.key_id = k.id) as had_plan "
             "from public.stream_keys k where key_hash = $1", key_hash, list(PAID_STATUSES), PAID_GRACE_S)
         if r is None:
             return None
         return KeyRow(id=str(r["id"]), max_connections=r["max_connections"],
                       per_ip_connections=r["per_ip_connections"], max_session_seconds=r["max_session_seconds"],
                       connects_per_ip_per_hour=r["connects_per_ip_per_hour"], demo=r["demo"], revoked=r["revoked"],
-                      use_kind=r["use_kind"], free_until=r["free_until"], plan=r["plan"])
+                      use_kind=r["use_kind"], free_until=r["free_until"], plan=r["plan"], had_plan=r["had_plan"])
 
     async def key_checkout(self, key_id: str) -> KeyCheckout | None:
         r = await self._p().fetchrow(

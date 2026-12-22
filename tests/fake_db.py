@@ -94,7 +94,8 @@ class MemoryDatabase:
                               max_session_seconds=n.max_session_seconds,
                               connects_per_ip_per_hour=n.connects_per_ip_per_hour, demo=n.demo,
                               revoked=k.revoked_at is not None, use_kind=n.use_kind, free_until=n.free_until,
-                              plan=self._paid_plan(k.id))
+                              plan=self._paid_plan(k.id),
+                              had_plan=any(s["key_id"] == k.id for s in self.subs.values()))
         return None
 
     async def key_checkout(self, key_id: str) -> KeyCheckout | None:

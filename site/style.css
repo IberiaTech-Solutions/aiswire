@@ -341,17 +341,10 @@ form .button[disabled] { opacity: .6; cursor: default; }
                  font-size: 15px; color: var(--ink); }
 .stations-note[hidden] { display: none; }
 .stations.stale .state, .stations.stale .num { opacity: .7; }
-/* /key (Dec 21, 2026, Luis: "more visual"): the request form beside the plans on a wide screen, so the page's job is
-   in view from the start; the plans as tiles grouped Free and Commercial, prices set large, and a tile chosen fills
-   in the form's answer (key.js). One accent, the existing cyan ink, marks the chosen tile and nothing else. */
-.keypage .key-head { max-width: 46rem; }
-.keypage .lede { margin-bottom: var(--s7); }
-.key-grid { display: grid; gap: var(--s8); }
-@media (min-width: 1000px) {
-  .key-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: var(--s8); align-items: start; }
-}
+/* /key (Dec 21, 2026, Luis: "make it simple"): one column, one choice. The plans live in the form's "What it's for",
+   each a card: its name and price on one line, a sentence under it; Commercial lists its two paid plans. */
+.keypage .lede { margin-bottom: var(--s6); }
 .keypage h2 { font-size: 26px; font-stretch: 108%; line-height: 1.15; margin: 0 0 var(--s3); }
-.keypage h3 { font: 600 15px/1.4 var(--body); letter-spacing: 0; color: var(--quiet); margin: 0 0 var(--s3); }
 
 .holder { margin: 0 0 var(--s7); }
 .holder h2 { font-size: 17px; font-stretch: 100%; margin: 0 0 var(--s3); }
@@ -361,34 +354,29 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .holder-link span { color: var(--quiet); font-weight: 400; font-size: 15px; }
 .holder-link:hover { border-color: var(--ink); }
 
-.tiers { margin: 0 0 var(--s7); }
-.tiers-note { color: var(--quiet); font-size: 15px; margin: 0 0 var(--s5); }
-.tier-group + .tier-group { margin-top: var(--s5); }
-.tier-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5em, 1fr)); gap: var(--s3); }
-.tier { display: grid; grid-template-rows: auto auto auto 1fr; gap: 2px; height: 100%; padding: var(--s4) var(--s5) var(--s5);
-        border: 1px solid var(--rule); border-radius: 6px; color: var(--ink); text-decoration: none;
-        transition: border-color .12s, box-shadow .12s; }
-.tier:hover { border-color: var(--ink); }
-.tier[aria-current="true"] { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
-.tier-name { font-weight: 650; }
-.tier-price { font: 700 40px/1.05 var(--display); font-stretch: 112%; letter-spacing: -0.03em; margin: var(--s2) 0 0; }
-.tier-price small { font: 400 15px/1 var(--body); letter-spacing: 0; color: var(--quiet); }
-.tier-conn { font: 500 13px/1.6 var(--mono); color: var(--quiet); margin-bottom: var(--s3); }
-.tier-for { font-size: 15px; line-height: 1.5; color: var(--quiet); }
-.tier-more { font-size: 15px; color: var(--quiet); margin: var(--s4) 0 0; }
-.tier-more strong { color: var(--ink); }
-
-.paying ul { margin: 0 0 var(--s3); padding: 0; list-style: none; display: grid; gap: var(--s3); }
-.paying li { position: relative; padding-left: var(--s5); font-size: 15px; line-height: 1.6; color: var(--quiet); }
-.paying li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; border-radius: 50%;
-                     border: 1.5px solid var(--quiet); }
-
-.request { padding: var(--s6); background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; scroll-margin-top: 88px; }
+.request { padding: var(--s6); background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 var(--s7); }
 .request h2 { margin-bottom: 0; }
 .request form { margin-top: var(--s5); gap: var(--s5); }
 .request input[type=email], .request input[type=text] { background: var(--paper); }
-@media (max-width: 560px) { .request { padding: var(--s5) var(--s4); margin: 0 calc(var(--s4) * -1); border-radius: 0; border-inline: 0; } }
-@media (prefers-reduced-motion: reduce) { .tier, .holder-link { transition: none; } }
+@media (max-width: 560px) { .request { padding: var(--s5) var(--s4); margin-inline: calc(var(--s4) * -1); border-radius: 0; border-inline: 0; } }
+
+.plan-options { display: grid; gap: var(--s2); }
+.plan-option { display: grid; grid-template-columns: 20px 1fr auto; column-gap: var(--s3); row-gap: 4px; align-items: baseline;
+               margin: 0; padding: var(--s4); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px;
+               font-weight: 400; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.plan-option:hover { border-color: color-mix(in oklch, var(--ink) 45%, transparent); }
+.plan-option:has(input:checked) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.plan-option input { accent-color: var(--accent-ink); width: 18px; height: 18px; margin: 0; align-self: center; }
+.po-name { font-weight: 650; font-size: 17px; }
+.po-price { font: 700 17px/1.2 var(--display); font-stretch: 108%; text-align: right; }
+.po-body { grid-column: 2 / -1; font-size: 15px; line-height: 1.5; color: var(--quiet); }
+.po-tiers { display: grid; margin-top: var(--s2); border-top: 1px solid var(--rule); }
+.po-tiers > span { display: grid; grid-template-columns: 5em 1fr auto; gap: var(--s3); padding: 6px 0; border-bottom: 1px solid var(--rule); }
+.po-tiers b { color: var(--ink); font-weight: 600; }
+.po-tiers > span > span:first-of-type { color: var(--ink); }
+.po-tiers > span > span:last-child { font: 500 13px/1.9 var(--mono); }
+.po-more { margin-top: var(--s3); }
+@media (prefers-reduced-motion: reduce) { .plan-option, .holder-link { transition: none; } }
 .key-status { margin: var(--s6) 0 var(--s7); }
 .key-status .fine { margin-top: var(--s3); }
 .key-status[hidden] { display: none; }

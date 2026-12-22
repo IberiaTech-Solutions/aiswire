@@ -38,6 +38,7 @@ AISSTREAM_TYPES = frozenset({
 ERR_KEY = "Api Key Is Not Valid"
 ERR_KEY_UNVERIFIED = "Api Key could not be verified right now, try again shortly"
 ERR_KEY_LAPSED = "Api Key's free period has ended: subscribe at aiswire.com/key to keep using it"
+ERR_KEY_PLAN_ENDED = "Api Key's plan has ended: subscribe at aiswire.com/key to keep using it"
 ERR_TIMEOUT = "Subscription message not received within 3 seconds of connecting"
 ERR_TOO_MANY = "Too many connections for this Api Key"
 ERR_TOO_MANY_IP = "Too many connections for this Api Key from this address"

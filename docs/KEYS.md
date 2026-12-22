@@ -55,8 +55,9 @@ key's oldest connections stay up to its new limit, and the newest beyond it are 
 `Too many connections for this Api Key`.
 
 **Lapsing.** A commercial key past `free_until` with no plan in force is refused with
-`Api Key's free period has ended: subscribe at aiswire.com/key to keep using it`. Its open connections close at the
-next re-check, within about a minute. Subscribing brings it back within a minute: the webhook drops its cached answer
+`Api Key's free period has ended: subscribe at aiswire.com/key to keep using it`, or, once it has had a plan that has
+since ended (cancelled or unpaid), `Api Key's plan has ended: subscribe at aiswire.com/key to keep using it`. Its open
+connections close at the next re-check, within about a minute. Subscribing brings it back within a minute: the webhook drops its cached answer
 at once. Keys issued before uses existed have none, and never lapse.
 
 ## Limits

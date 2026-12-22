@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Callable, Protocol
 
 from .plans import PLANS
-from .protocol import ERR_KEY, ERR_KEY_LAPSED, ERR_KEY_UNVERIFIED
+from .protocol import ERR_KEY, ERR_KEY_LAPSED, ERR_KEY_PLAN_ENDED, ERR_KEY_UNVERIFIED
 
 KEY_PREFIX = "aw_"
 KEY_CACHE_S = 60.0             # a key's answer, re-asked at most once a minute per key
@@ -49,9 +49,15 @@ class KeyRecord:
     demo: bool = False
     lapses_at: float | None = None                # a commercial key with no paid plan: its free period's end (epoch)
     plan: str | None = None                       # the paid plan in force, if any
+    had_plan: bool = False                        # a plan was recorded for it once (lapsed: that plan has ended)
 
     def lapsed(self, now: float) -> bool:
         return self.lapses_at is not None and now >= self.lapses_at
+
+    @property
+    def lapsed_error(self) -> str:
+        """What a lapsed key is told: its plan ended (cancelled or unpaid), or its free days did."""
+        return ERR_KEY_PLAN_ENDED if self.had_plan else ERR_KEY_LAPSED
 
 
 class KeyStore(Protocol):
@@ -77,7 +83,8 @@ def record_from_row(row) -> KeyRecord:
                      max_session_seconds=_positive_int(row.max_session_seconds),
                      revoked=bool(row.revoked),
                      connects_per_ip_per_hour=_positive_int(row.connects_per_ip_per_hour),
-                     demo=bool(row.demo), lapses_at=lapses_at, plan=plan.slug if plan else None)
+                     demo=bool(row.demo), lapses_at=lapses_at, plan=plan.slug if plan else None,
+                     had_plan=bool(getattr(row, "had_plan", False)))
 
 
 class Keys:
@@ -126,7 +133,7 @@ class Keys:
         if rec is None or rec.revoked:
             return None, ERR_KEY
         if rec.lapsed(self.wall()):
-            return None, ERR_KEY_LAPSED
+            return None, rec.lapsed_error
         return rec, None
 
     def forget(self, key_id: str) -> None:

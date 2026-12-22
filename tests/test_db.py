@@ -61,7 +61,8 @@ class Contract:
                       country="US", screened_at=t)
         kid = await self.db.key_issue(nk)
         row = await self.db.key_lookup(key_hash(key))
-        self.assertEqual((row.use_kind, row.free_until, row.plan), ("commercial", t + timedelta(days=30), None))
+        self.assertEqual((row.use_kind, row.free_until, row.plan, row.had_plan),
+                         ("commercial", t + timedelta(days=30), None, False))
         c = await self.db.key_checkout(kid)
         self.assertEqual((c.id, c.email, c.use_kind, c.free_until, c.revoked, c.plan),
                          (kid, "ops@shipco.example", "commercial", t + timedelta(days=30), False, None))
@@ -89,7 +90,8 @@ class Contract:
         self.assertEqual((await self.db.key_lookup(key_hash(key))).plan, "coast", "an older event is ignored")
         for sub in ("sub_E1", "sub_E2"):
             await self.db.subscription_status(sub, None, None, "canceled", end, t + timedelta(seconds=5))
-        self.assertIsNone((await self.db.key_lookup(key_hash(key))).plan)
+        row = await self.db.key_lookup(key_hash(key))
+        self.assertEqual((row.plan, row.had_plan), (None, True), "a plan ended: none in force, one on record")
         # A link never moves a subscription to another key, and a key id that names no key links nothing.
         _, other = new("Other", use_kind="personal", country="US", screened_at=t)
         other_id = await self.db.key_issue(other)

@@ -636,7 +636,7 @@ class StreamServer:
                 for s in list(live):
                     self.counts["lapsed_closed" if lapsed else "revoked_closed"] += 1
                     log("lapsed_closed" if lapsed else "revoked_closed", key=kid)
-                    await self.close(s, ERR_KEY_LAPSED if lapsed else ERR_KEY)
+                    await self.close(s, rec.lapsed_error if lapsed else ERR_KEY)
                 continue
             if known and rec is not None:
                 for s in live:

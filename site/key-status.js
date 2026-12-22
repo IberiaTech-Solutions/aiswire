@@ -27,7 +27,8 @@
   }
   function show(k) {
     rows.replaceChildren(); links.replaceChildren();
-    if (k.state === "lapsed") row("State", "Not working: its free period has ended. Subscribe below to turn it back on.", "lapsed");
+    if (k.state === "lapsed") row("State", k.plan ? "Not working: its plan has ended. Subscribe below to turn it back on."
+                                             : "Not working: its free period has ended. Subscribe below to turn it back on.", "lapsed");
     else row("State", "Working");
     row("Use", USES[k.use] || "Not set");
     if (k.plan) {
@@ -36,7 +37,7 @@
     } else {
       row("Plan", k.use === "commercial" ? "None yet" : "None needed");
     }
-    if (k.free_until && !(k.plan && k.plan.in_force)) row("Free until", when(k.free_until));
+    if (k.free_until && !k.plan) row("Free until", when(k.free_until));   // once a plan exists, its dates are what count
     const c = k.connections || {};
     row("Connections", num(c.open_now) + " open now, of " + num(c.allowed) + " allowed" +
         (c.per_address ? "; " + num(c.per_address) + " per address" : ""));
