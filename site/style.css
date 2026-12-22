@@ -394,12 +394,34 @@ fieldset[aria-invalid=true] .plan-option, fieldset[aria-invalid=true] .choices l
 .key-status th { width: 38%; }
 .key-status .links { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s4); }
 .key-status .lapsed { color: var(--alarm); font-weight: 600; }
+/* The key-status audit (Dec 21, 2026): working or not as the result's heading, with a dot; the reason under it. */
+.ks-state { display: flex; align-items: center; gap: 12px; margin: 0 0 var(--s2); font-size: 32px; scroll-margin-top: 90px; }
+.ks-state:focus { outline: none; }
+.ks-state:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.ks-state .state-dot { width: 14px; height: 14px; border-width: 3px; }
+.ks-state.on .state-dot { background: var(--online); border-color: var(--online); }
+.ks-state.off { color: var(--alarm); }
+.ks-state.off .state-dot { border-color: var(--alarm); }
+.ks-why { margin: 0 0 var(--s4); font-weight: 600; color: var(--alarm); }
+.ks-why[hidden] { display: none; }
+.ks-state + table, .ks-why + table { margin-top: var(--s4); }
+.ks-code { margin-top: var(--s7); }
+.page .button.button-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.page .button.button-ghost:hover { background: color-mix(in oklch, var(--ink) 8%, transparent); opacity: 1; }
 pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) var(--s4); background: var(--paper-2); border-radius: 4px; font-size: 14px; }
 .subscribed { display: none; scroll-margin-top: 240px; margin: 0 0 var(--s4); padding: var(--s4); border: 1px solid var(--online); font-weight: 600; }
 .subscribed:target { display: block; }
 .plans { margin: 0 0 var(--s7); }
 .plans .fine { margin: var(--s3) 0; }
 .prose h2 { margin: var(--s7) 0 var(--s3); font-size: 22px; font-stretch: 105%; }
+/* Long legal pages (the terms/privacy audit, Dec 21, 2026): a contents list under the lede; every clause can be linked
+   to, and lands clear of the sticky header. */
+.prose [id] { scroll-margin-top: 84px; }
+.toc { display: block; font-size: 17px; margin: 0 0 var(--s6); padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-radius: 6px; }
+.prose .toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.toc li { margin: 0; }
+.toc a, .toc a:hover { color: var(--accent-ink); font-weight: 600; text-decoration: underline; }   /* not the header's nav links */
+.toc .quiet { font-size: 15px; }
 .prose p, .prose li { color: var(--ink); }
 .prose ul { padding-left: 20px; margin: 0 0 var(--s4); }
 .prose li { margin: 0 0 var(--s2); }

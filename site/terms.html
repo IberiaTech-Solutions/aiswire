@@ -35,13 +35,23 @@
       change takes effect for existing keys no sooner than 30 days after it is published, and we email every key holder
       when it is.</p>
 
-    <h2>The service</h2>
-    <p><strong>0. What the stream carries.</strong> Only AIS that stations' own receivers hear, each message tagged
+    <nav class="toc" aria-label="On this page">
+      <ul>
+        <li><a href="#service">The service</a> <span class="quiet">0–4: plans, free days, paying</span></li>
+        <li><a href="#stream">Using the stream</a> <span class="quiet">5–9: what you may build, credit, navigation</span></li>
+        <li><a href="#rest">The rest</a> <span class="quiet">10–13: who may use it, ending, law</span></li>
+        <li><a href="#hosting">Hosting a station</a> <span class="quiet">H1–H6</span></li>
+        <li><a href="#questions">Questions</a></li>
+      </ul>
+    </nav>
+
+    <h2 id="service">The service</h2>
+    <p id="s0"><strong>0. What the stream carries.</strong> Only AIS that stations' own receivers hear, each message tagged
       with its station (<code>MetaData.Station</code>). Never data from AISHub, the Coast Guard's NAIS or aisstream.io
       (<a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SOURCES.md">the source register</a>).</p>
-    <p><strong>1. Your key.</strong> A key is for the person or company it was issued to, and for one use: personal,
+    <p id="s1"><strong>1. Your key.</strong> A key is for the person or company it was issued to, and for one use: personal,
       hosting or commercial. Don't share it, sell it or lend it.</p>
-    <p><strong>2. Plans.</strong> All plans carry the same stream. Prices are in US dollars a month, before any tax
+    <p id="s2"><strong>2. Plans.</strong> All plans carry the same stream. Prices are in US dollars a month, before any tax
       Stripe adds at checkout.</p>
     <table>
       <thead><tr><th>Plan</th><th>Price</th><th>Connections at once</th><th>For</th></tr></thead>
@@ -53,12 +63,12 @@
         <tr><td>Business</td><td>From $499</td><td>By agreement</td><td>Talk to us. Not sold through checkout.</td></tr>
       </tbody>
     </table>
-    <p><strong>3. Thirty free days, then you choose.</strong> Every commercial key is free for 30 days from the day it
+    <p id="s3"><strong>3. Thirty free days, then you choose.</strong> Every commercial key is free for 30 days from the day it
       is issued, or until February 1, 2027 if that is later. The email with your key gives that date and the plans and prices above: that email is our 30 days'
       notice before anything costs money. At the end of the free period you subscribe through the checkout link in that
       email, or the key stops working. We never hold a card for you, so nothing is ever charged unless you
       subscribe.</p>
-    <p><strong>4. Paying, renewing, cancelling.</strong></p>
+    <p id="s4"><strong>4. Paying, renewing, cancelling.</strong></p>
     <ul>
       <li><strong>Who sells it to you.</strong> Link, Stripe's checkout service, sells you the subscription as merchant
         of record: Link charges you, collects and pays any sales tax or VAT, sends your receipts, and handles questions
@@ -73,28 +83,28 @@
         the month you paid for, then stops.</li>
       <li><strong>Refunds.</strong> We don't refund part of a month when you cancel, except where the law where you
         live requires it (Stripe applies cooling-off periods where they apply). We refund in full what you paid for
-        time you didn't get if we refuse your key under section 10, or end a plan under section 12.</li>
+        time you didn't get if we refuse your key under <a href="#s10">section 10</a>, or end a plan under <a href="#s12">section 12</a>.</li>
       <li><strong>A failed payment.</strong> Stripe retries it for a while. The key keeps working while it retries and
         stops if the subscription ends.</li>
     </ul>
 
-    <h2>Using the stream</h2>
-    <p><strong>5. What you may build.</strong> You may build anything on the stream, free or paid, including
-      commercial products, and share what you build. A personal key is for personal use only (section 2).</p>
-    <p><strong>6. No passing on the raw messages.</strong> Don't pass the messages on as a feed or a file, live or
+    <h2 id="stream">Using the stream</h2>
+    <p id="s5"><strong>5. What you may build.</strong> You may build anything on the stream, free or paid, including
+      commercial products, and share what you build. A personal key is for personal use only (<a href="#s2">section 2</a>).</p>
+    <p id="s6"><strong>6. No passing on the raw messages.</strong> Don't pass the messages on as a feed or a file, live or
       recorded, free or for money, and don't offer an archive of them. You may share what you make from them: maps,
       alerts, counts, statistics, analysis and anything else from which the messages themselves can't be rebuilt in
       bulk.</p>
-    <p><strong>7. Credit.</strong> Wherever the public or your customers see data from AISWire, show "Data: AISWire
+    <p id="s7"><strong>7. Credit.</strong> Wherever the public or your customers see data from AISWire, show "Data: AISWire
       hosts" with a link to https://aiswire.com. Use inside your own organization needs no credit.</p>
-    <p><strong>8. As is, and never for navigation.</strong> AIS is broadcast by ships themselves. It can be wrong,
+    <p id="s8"><strong>8. As is, and never for navigation.</strong> AIS is broadcast by ships themselves. It can be wrong,
       incomplete or late, and a station can go quiet. The stream comes as is, with no warranty of any kind, on every
       plan, paid or free. You carry the risk of relying on it. Never use it for navigation or safety. To the fullest
       extent the law allows, IberiaTech Solutions LLC is not liable for any indirect, incidental, special or
       consequential loss, or for lost profits or data, arising from the stream or these terms. Its total liability for
       anything arising from them is limited to the greater of what you paid for AISWire in the 12 months before the
       claim and 100 US dollars.</p>
-    <p><strong>9. What the stream leaves out.</strong> Before any subscriber sees a message, AISWire applies one
+    <p id="s9"><strong>9. What the stream leaves out.</strong> Before any subscriber sees a message, AISWire applies one
       <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SUPPRESSION.md">published rule</a>, the same for every key. It leaves out messages from MMSIs in
       the blocks used by US federal government vessels and by search and rescue aircraft, from ships declaring a
       military or law-enforcement type, and from ships on a named list of government vessels. Ships go on that list
@@ -102,19 +112,19 @@
       and an ordinary type until it is added to the list. We publish every change to the rule. (Warships and
       government vessels need not carry AIS at all, and many don't: this rule covers those that do.)</p>
 
-    <h2>The rest</h2>
-    <p><strong>10. Who may use it.</strong> You may not use the stream, or pass a key, the stream or anything you can
+    <h2 id="rest">The rest</h2>
+    <p id="s10"><strong>10. Who may use it.</strong> You may not use the stream, or pass a key, the stream or anything you can
       rebuild it from, to anyone in or ordinarily resident in China (including Hong Kong and Macau), Cuba, Iran, North
       Korea, Russia, Syria or Venezuela, or the Crimea, Donetsk or Luhansk regions of Ukraine. The same goes for anyone
       on a US sanctions list, or a company owned or controlled by any of them. We check every request for a key against
       these before we issue it. We may refuse a key, or revoke one, under this section.</p>
-    <p><strong>11. If a key breaks these terms.</strong> We tell the key holder and give 7 days to stop, then revoke
+    <p id="s11"><strong>11. If a key breaks these terms.</strong> We tell the key holder and give 7 days to stop, then revoke
       the key. Abuse that harms the service (overload, a shared key) can be stopped at once. A key revoked for breaking
       these terms is not refunded.</p>
-    <p><strong>12. Ending.</strong> You can stop using the stream at any time, and cancel as in section 4. We can end
+    <p id="s12"><strong>12. Ending.</strong> You can stop using the stream at any time, and cancel as in <a href="#s4">section 4</a>. We can end
       a plan, or the service, telling key holders 30 days ahead by the email on their key, and we refund any paid time
       after the end.</p>
-    <p><strong>13. Governing law.</strong> These terms are governed by the laws of the State of South Carolina, United
+    <p id="s13"><strong>13. Governing law.</strong> These terms are governed by the laws of the State of South Carolina, United
       States, without regard to its conflict-of-law rules. Any dispute goes to the state or federal courts in
       Charleston County, South Carolina.</p>
 
@@ -123,7 +133,7 @@
       <a href="https://www.fiveblasts.com/stations/terms">fiveblasts.com/stations/terms</a>. A host signs it once, and
       it covers both services IberiaTech Solutions runs. What it grants AISWire, in short:</p>
     <ul>
-      <li><strong>H1. No claim to the messages; a licence by consent.</strong> IberiaTech Solutions doesn't claim to
+      <li id="h1"><strong>H1. No claim to the messages; a licence by consent.</strong> IberiaTech Solutions doesn't claim to
         own the AIS messages a station hears. In the US, carrying what a receiver hears needs no licence: the host
         licence records what the host agrees to and what we promise in return. The host grants a worldwide,
         non-exclusive, royalty-free, perpetual and irrevocable licence, which can be sublicensed. It can be assigned
@@ -132,25 +142,25 @@
         else, needs each host's agreement again before their station's data is used. It covers carrying the
         station's messages in the stream, selling access to them, and letting key holders use them under these terms.
         The host may feed the same data to any other network.</li>
-      <li><strong>H2. Two uses, each ticked.</strong> The Five Blasts app, and the AISWire stream, each ticked on its own and
+      <li id="h2"><strong>H2. Two uses, each ticked.</strong> The Five Blasts app, and the AISWire stream, each ticked on its own and
         each switchable per station. A station's messages enter the stream only once its host has ticked the stream
         use.</li>
-      <li><strong>H3. Stopping.</strong> A host can stop at any time by switching the station or the stream use off.
+      <li id="h3"><strong>H3. Stopping.</strong> A host can stop at any time by switching the station or the stream use off.
         Stopping works from then on: messages already received stay licensed, and the licence for them survives the
         end of hosting.</li>
-      <li><strong>H4. What a host gets.</strong> Access, never money: an AISWire key and Five Blasts Pro, free
+      <li id="h4"><strong>H4. What a host gets.</strong> Access, never money: an AISWire key and Five Blasts Pro, free
         while the station is on watch (sending at least 90% of the time over the last 30 days). There's no payment and
         no revenue share.</li>
-      <li><strong>H5. Real reception only.</strong> The host promises it sends only what its own receiver hears, live:
+      <li id="h5"><strong>H5. Real reception only.</strong> The host promises it sends only what its own receiver hears, live:
         nothing made up, replayed or altered, and nothing relayed from another network or service (AISHub, NAIS,
         aisstream.io or any other). AISWire can stop taking a station's messages at any time.</li>
-      <li><strong>H6. What is public.</strong> A station is listed by its public name and area, with its health:
+      <li id="h6"><strong>H6. What is public.</strong> A station is listed by its public name and area, with its health:
         online or not, uptime, messages and ships heard. A station's data is not confidential. Its station page shows
         how far it hears, measured from a neighbourhood about 2 km across, only if the host ticks that. The station's
         precise point is never published, and neither are the host's address, name or contact.</li>
     </ul>
 
-    <h2>Questions</h2>
+    <h2 id="questions">Questions</h2>
     <p>Ask on <a href="https://github.com/IberiaTech-Solutions/aiswire/issues">GitHub issues</a>. For anything
       private, write to the address on the <a href="/privacy">Privacy</a> page.</p>
   </div>

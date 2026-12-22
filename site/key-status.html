@@ -49,7 +49,8 @@
     </form>
 
     <section class="key-status" id="status" hidden aria-labelledby="status-title">
-      <h2 id="status-title">Your key</h2>
+      <h2 id="status-title" class="ks-state" tabindex="-1"><span class="state-dot" aria-hidden="true"></span><span id="state-text"></span></h2>
+      <p class="ks-why" id="state-why" hidden></p>
       <table>
         <tbody id="rows"></tbody>
       </table>
@@ -57,7 +58,7 @@
       <p class="fine" id="checked"></p>
     </section>
 
-    <h2>From code</h2>
+    <h2 class="ks-code">From code</h2>
     <p>The same answer, as JSON, for your own scripts and monitoring. Send the key in the Authorization header, never in
       the URL:</p>
     <pre class="curl"><code>curl -H "Authorization: Bearer $AISWIRE_KEY" https://stream.aiswire.com/v1/key</code></pre>
