@@ -104,3 +104,26 @@ class PagesMatchTheRule(unittest.TestCase):
                 for sentence in parts:
                     if re.search(r"\b(government|navy)\b", sentence, re.I):
                         self.assertRegex(sentence, r"\brule\b", f"{page.name}: {sentence.strip()[:120]}")
+
+    def test_status_page_reads_the_status_text(self):
+        """/status: a browser is shown status-page.html (vercel.json, by its Accept header) and everything else gets the
+        server's text. The browser rule comes before the proxy, no status.html shadows the address for everyone, and
+        the page's script knows every label the server writes."""
+        import inspect
+        import json
+        site = DOCS.parent / "site"
+        rewrites = json.loads((site / "vercel.json").read_text("utf-8"))["rewrites"]
+        status = [r for r in rewrites if r["source"] == "/status"]
+        self.assertEqual(len(status), 2)
+        browser, proxy = status
+        self.assertEqual(browser["destination"], "/status-page")
+        self.assertEqual([(h["type"], h["key"]) for h in browser["has"]], [("header", "accept")])
+        self.assertTrue(re.fullmatch(browser["has"][0]["value"], "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"))
+        self.assertFalse(re.fullmatch(browser["has"][0]["value"], "*/*"), "curl's default gets the text")
+        self.assertEqual(proxy["destination"], "https://stream.aiswire.com/status")
+        self.assertLess(rewrites.index(browser), rewrites.index(proxy))
+        self.assertTrue((site / "status-page.html").is_file())
+        self.assertFalse((site / "status.html").exists(), "a status.html would answer /status for curl too")
+        script = (site / "status.js").read_text("utf-8")
+        for label in re.findall(r'f"([a-z ,]+) \{st\[', inspect.getsource(server.StreamServer.handle_status)):
+            self.assertIn(f'"{label}"', script, label)

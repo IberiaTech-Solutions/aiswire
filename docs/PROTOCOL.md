@@ -144,6 +144,10 @@ messages sent on the stream, last hour 940
 subscribers connected 2
 ```
 
+A browser asking for `aiswire.com/status` (its `Accept` header names `text/html`) is shown a page instead: the same
+figures with a verdict and the stations, read from this text and `/stations.json`. Everything else, `curl` and monitors
+included, gets the text above.
+
 A station is connected when it has sent a sentence into the stream in the last 5 minutes (a station whose stream is
 off is not counted). The two hourly counts measure different things, and each is labelled:
 

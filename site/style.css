@@ -406,6 +406,15 @@ fieldset[aria-invalid=true] .plan-option, fieldset[aria-invalid=true] .choices l
 .ks-why[hidden] { display: none; }
 .ks-state + table, .ks-why + table { margin-top: var(--s4); }
 .ks-code { margin-top: var(--s7); }
+/* /status for people (the /status audit, Dec 21, 2026): the verdict on top, as on /key-status; a station not sending
+   makes it a warning, no station or no server an alarm. */
+.sp-verdict { font-size: clamp(30px, 4vw, 40px); margin-top: var(--s5); }
+.sp-verdict.warn .state-dot { border-color: var(--alarm); }
+.sp-why { margin: 0 0 var(--s2); font-size: 18px; }
+.sp-verdict.off + .sp-why { color: var(--alarm); font-weight: 600; }
+#sp-asof { margin: 0 0 var(--s7); }
+.sp .st-facts { max-width: 34em; }
+.sp .stations { margin-top: var(--s2); }
 .page .button.button-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .page .button.button-ghost:hover { background: color-mix(in oklch, var(--ink) 8%, transparent); opacity: 1; }
 pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) var(--s4); background: var(--paper-2); border-radius: 4px; font-size: 14px; }

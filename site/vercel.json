@@ -4,6 +4,17 @@
   "rewrites": [
     {
       "source": "/status",
+      "has": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/html.*"
+        }
+      ],
+      "destination": "/status-page"
+    },
+    {
+      "source": "/status",
       "destination": "https://stream.aiswire.com/status"
     },
     {
