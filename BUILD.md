@@ -906,6 +906,10 @@ days later (Luis: "Approve as written"); email 2 says January 20; the README say
   form (Luis: "Approve the wording"). Live: aiswire.com's CSP allows no inline script, and the station page runs
   under it in Chrome; the key form's endpoint answers 403 to a request from no page. Dependabot opened its first
   two pull requests (actions/checkout 7, actions/setup-python 7), left for Luis to review.
+- Offsite backups running (Luis: "1 and 2 done"): he created the Keychain item `aiswire-backup`; the nightly job
+  com.aiswire.backup is installed (23:45 local, iCloud Drive "AISWire backups", 30 nightly and 12 monthly). The
+  first dump, all nine tables, encrypted, restored into a throwaway Postgres: every row count matched the manifest
+  (restore test PASSED). He has also logged in to /admin since v15, so his browser carries the device cookie.
 
 ## The operator's notes, off the repo (Dec 20, 2026, the operator's decision)
 
