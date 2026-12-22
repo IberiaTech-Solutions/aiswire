@@ -191,7 +191,24 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .sub { color: var(--quiet); max-width: 40em; margin: 0 0 var(--s7); font-size: 18px; }
 .caption { color: var(--quiet); font-size: 14px; margin: var(--s4) 0 0; }
 
+/* Hosts first (Luis, Dec 22, 2026: "we basically need people to host"): the harbors wanted, and what hosting is */
+.price-line a { color: inherit; font-weight: 600; }
+.harbor-list { list-style: none; margin: 0 0 var(--s7); padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.harbor-list a { display: flex; flex-direction: column; gap: 2px; height: 100%; padding: var(--s4); border: 1px dashed color-mix(in oklch, var(--ink) 40%, transparent);
+                 border-radius: 6px; color: var(--ink); text-decoration: none; transition: border-color .12s; }
+.harbor-list a:hover { border-color: var(--ink); }
+.harbor-list span { color: var(--quiet); font-size: 15px; }
+.harbor-list .have a { border: 1px solid var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.host-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s6) var(--s8); }
+.host-pair ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s2); color: var(--quiet); }
+.host-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); margin: var(--s6) 0 0; }
+.host-go .button { background: var(--ink); color: var(--paper); }
+.host-go .button:hover { background: var(--ink); opacity: .9; }
+@media (max-width: 860px) { .harbor-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .host-pair { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { .harbor-list { grid-template-columns: 1fr; } }
+
 /* Code */
+.diff.in-code { margin: 0; max-width: none; padding: var(--s3); }
 #code .sheet-inner { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: var(--s8); align-items: start; }
 .code-intro p { color: var(--quiet); font-size: 18px; margin: 0; }
 .code { background: var(--night); color: var(--on-night); border-radius: 6px; overflow: hidden; }

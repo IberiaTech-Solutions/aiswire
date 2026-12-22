@@ -48,20 +48,16 @@
   <section class="hero" aria-labelledby="h-hero">
     <canvas id="harbor" aria-label="Charleston Harbor: ships moving on a chart, replayed from NOAA's AIS record of October 12, 2024" role="img"></canvas>
     <div class="hero-words">
-      <p class="deadline" id="countdown">AISStream closes on December 31, 2026.</p>
-      <h1 id="h-hero">Live AIS from real stations, over one websocket.</h1>
-      <p class="lede">It speaks AISStream's protocol: same subscription, same messages, same errors. Change the URL and the key, and your client keeps running.</p>
-      <div class="diff" role="group" aria-label="The one change">
-        <div class="del"><span aria-hidden="true">−</span> <span class="url"><span>wss://stream.aisstream.io</span><wbr><span>/v0/stream</span></span></div>
-        <div class="add"><span aria-hidden="true">+</span> <span id="new-url" class="url"><span>wss://stream.aiswire.com</span><wbr><span>/v0/stream</span></span>
-          <button type="button" id="copy"><span class="copy-label">Copy</span><span class="visually-hidden"> the AISWire address</span></button>
-          <span class="visually-hidden" id="copy-status" role="status"></span></div>
-      </div>
+      <h1 id="h-hero">Put your harbor on the map.</h1>
+      <p class="lede">AISWire is live ship data from small receivers near the water. Charleston Harbor is on the stream.
+        We're looking for people to host the next US harbors.</p>
       <div class="ctas">
-        <a class="button" href="/key">Get a free key</a>
-        <a class="quiet-link" href="#code">See the code</a>
+        <a class="button" href="/host">Host a station</a>
+        <a class="quiet-link" href="/key">Get a free key</a>
       </div>
-      <p class="price-line">Personal use free. Commercial from $19 a month, after 30 days free.</p>
+      <p class="price-line">Already run an AIS receiver? Joining is one more line in AIS-catcher. Your other feeds keep working.</p>
+      <p class="price-line">Building with AIS? <span id="countdown">AISStream closes on December 31, 2026.</span>
+        <a href="#code">Move your client in one line</a>.</p>
       <p class="live-line" id="live-line" hidden></p>
     </div>
     <aside class="tape-wrap" aria-label="Messages as a client receives them">
@@ -75,14 +71,58 @@
     </p>
   </section>
 
+  <section id="harbors" class="sheet" aria-labelledby="h-harbors">
+    <div class="sheet-inner">
+      <h2 id="h-harbors">The harbors we want next</h2>
+      <p class="sub">One station can cover a harbor. These are first on our list, and any other US harbor is just as welcome.</p>
+      <ul class="harbor-list">
+        <li class="have"><a href="#coverage"><strong>Charleston, SC</strong><span>On the stream</span></a></li>
+        <li><a href="/host"><strong>Georgetown, SC</strong><span>Needs a host</span></a></li>
+        <li><a href="/host"><strong>Beaufort and Port Royal, SC</strong><span>Needs a host</span></a></li>
+        <li><a href="/host"><strong>Savannah, GA</strong><span>Needs a host</span></a></li>
+        <li><a href="/host"><strong>Wilmington, NC</strong><span>Needs a host</span></a></li>
+        <li><a href="/host"><strong>Jacksonville, FL</strong><span>Needs a host</span></a></li>
+        <li><a href="/host"><strong>Norfolk, VA</strong><span>Needs a host</span></a></li>
+        <li><a href="/host"><strong>Your harbor</strong><span>Tell us where</span></a></li>
+      </ul>
+      <div class="host-pair">
+        <div>
+          <h3>What it takes</h3>
+          <ul>
+            <li>A place with a clear view of the water: a home, an office, a marina or a yacht club.</li>
+            <li>A VHF antenna, an AIS receiver and a small computer. New, the parts for ours cost about $320.</li>
+            <li>Power and internet. It only sends: nothing connects in to your network.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>What you get</h3>
+          <ul>
+            <li>A free key to the whole stream, with 2 connections, while your station is on watch.</li>
+            <li>A public page for your station, and its name on every message it adds.</li>
+            <li>Your address is never published, and you can stop at any time.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="host-go"><a class="button" href="/host">Host a station</a> <a class="quiet-link" href="/host/setup">How to set one up</a></p>
+      <p class="caption">The same station can also feed <a href="https://www.fiveblasts.com/stations">Five Blasts</a>, our free
+        iPhone app. That's a separate application, with its own terms.</p>
+    </div>
+  </section>
+
   <section id="code" class="sheet tint" aria-labelledby="h-code">
     <div class="sheet-inner">
       <div class="code-intro">
-        <h2 id="h-code">One line changes</h2>
+        <h2 id="h-code">Coming from AISStream? One line changes</h2>
         <p>The highlighted line is the only difference from a client written for AISStream. The subscription, the
           bounding boxes and the JSON you parse stay as they are.</p>
       </div>
       <div class="code">
+      <div class="diff in-code" role="group" aria-label="The one change">
+        <div class="del"><span aria-hidden="true">−</span> <span class="url"><span>wss://stream.aisstream.io</span><wbr><span>/v0/stream</span></span></div>
+        <div class="add"><span aria-hidden="true">+</span> <span id="new-url" class="url"><span>wss://stream.aiswire.com</span><wbr><span>/v0/stream</span></span>
+          <button type="button" id="copy"><span class="copy-label">Copy</span><span class="visually-hidden"> the AISWire address</span></button>
+          <span class="visually-hidden" id="copy-status" role="status"></span></div>
+      </div>
         <div class="tabs" role="tablist" aria-label="Language">
           <button role="tab" id="t-py" aria-controls="p-py" aria-selected="true">Python</button>
           <button role="tab" id="t-js" aria-controls="p-js" aria-selected="false" tabindex="-1">JavaScript</button>
@@ -299,9 +339,9 @@ func main() {
 
   <section class="closing" aria-labelledby="h-close">
     <div class="sheet-inner">
-      <h2 id="h-close">Move before December 31.</h2>
-      <p>Your AISStream client can keep running. It takes one line.</p>
-      <a class="button" href="/key">Get a free key</a>
+      <h2 id="h-close">Near the water?</h2>
+      <p>Your station could be the next harbor on the stream.</p>
+      <div class="ctas"><a class="button" href="/host">Host a station</a> <a class="quiet-link" href="/key">Get a free key</a></div>
     </div>
   </section>
 </main>

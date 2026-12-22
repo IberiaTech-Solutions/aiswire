@@ -77,9 +77,9 @@
   setInterval(stations, 60000);
 
   // Days left on AISStream, in Eastern time.
-  const end = new Date("2027-01-01T00:00:00-05:00"), days = Math.ceil((end - Date.now()) / 86400000);
+  const end = new Date("2027-01-01T00:00:00-05:00"), days = Math.floor((end - Date.now()) / 86400000);
   document.getElementById("countdown").textContent = days > 1 ? `AISStream closes in ${days} days, on December 31.`
-    : days === 1 ? "AISStream closes today." : "AISStream has closed. AISWire is running.";
+    : days === 1 ? "AISStream closes tomorrow, on December 31." : days === 0 ? "AISStream closes today." : "AISStream has closed. AISWire is running.";
 
   const copy = document.getElementById("copy");
   // The button's words change for the eye; the status line says it to a screen reader (the home page audit).
