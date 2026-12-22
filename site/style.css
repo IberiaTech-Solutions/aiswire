@@ -312,10 +312,23 @@ thead th { font: 600 13px/1.3 var(--body); color: var(--quiet); }
 .closing h2 { font-size: clamp(36px, 5vw, 64px); font-stretch: 118%; margin-bottom: var(--s3); }
 .closing p { color: var(--on-night-quiet); margin: 0 0 var(--s6); font-size: 19px; }
 
+/* The footer: every page's way around, in four groups (the footer audit, Dec 21, 2026). The same on every page
+   (tests/test_site_footer.py); on a phone, where the header hides its links, it is the way to them. */
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; width: 100%; }   /* a short page keeps its footer at the bottom of the screen */
 footer { background: var(--night); color: var(--on-night-quiet); border-top: 1px solid oklch(1 0 0 / 0.08);
-         padding: var(--s5) var(--gutter) var(--s6); display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) var(--s5); font-size: 14px; }
-footer a { color: var(--on-night); }
-footer .credits { flex-basis: 100%; font-size: 12.5px; }
+         padding: var(--s7) var(--gutter) var(--s6); font-size: 15px; }
+/* .foot-nav is a nav: it resets the header nav's flex centring */
+.foot-nav { display: grid; align-items: start; font-size: 15px; grid-template-columns: repeat(4, minmax(0, max-content)); gap: var(--s5) clamp(32px, 6vw, 88px); }
+.foot-h { margin: 0 0 var(--s2); font-size: 13px; font-weight: 600; color: var(--on-night-quiet); }
+.foot-nav ul { list-style: none; margin: 0; padding: 0; }
+.foot-nav a { display: inline-block; padding: 4px 0; color: var(--on-night); text-decoration: none; }
+.foot-nav a:hover, .foot-nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 3px; }
+.foot-nav a[aria-current="page"] { text-decoration-thickness: 2px; }
+.foot-note { margin: var(--s7) 0 0; font-size: 14px; max-width: 72ch; }
+footer .credits { margin: var(--s2) 0 0; font-size: 12.5px; max-width: 72ch; }
+@media (pointer: coarse) { .foot-nav a { padding: 10px 0; } }   /* 44px, a thumb's size */
+@media (max-width: 640px) { .foot-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s5) var(--s5); } }
 
 /* The other pages (/key, /privacy): the same header and footer, a reading column on chart paper */
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 var(--gutter); }
@@ -588,6 +601,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 .st-rules .st-facts { max-width: 34em; }
 .st-facts dt .quiet { display: block; font-size: 13px; }
 .st-foot { margin-top: var(--s7); }
+.st-host { margin-top: var(--s3); }   /* the station page's line to /host (Luis, Dec 21, 2026) */
 @media (max-width: 760px) { .st-two, .st-range { grid-template-columns: minmax(0, 1fr); } }
 .hint-inline { font-weight: 400; color: var(--quiet); }
 

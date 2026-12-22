@@ -61,11 +61,15 @@
         add("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle", class: "ch-label" }, labels[i]);
     });
     add("text", { x: 0, y: 12, class: "ch-label" }, opts.unit ? `${max}${opts.unit}` : fmt(max));
+    // The chart's figures for a screen reader. The table sits in a hidden div: a table itself ignores the 1px size and
+    // would take its full size in the layout, unseen (the footer audit, Dec 21, 2026).
+    const hidden = document.createElement("div");
+    hidden.className = "visually-hidden";
     const table = document.createElement("table");
-    table.className = "visually-hidden";
+    hidden.appendChild(table);
     table.innerHTML = `<caption>${esc(opts.label || "")}</caption><tbody>` + values.map((v, i) =>
       `<tr><th scope="row">${esc(names[i] || "")}</th><td>${v === null ? "no data" : opts.unit ? esc(v + opts.unit) : fmt(v)}</td></tr>`).join("") + "</tbody>";
-    el.replaceChildren(svg, table);
+    el.replaceChildren(svg, hidden);
   }
 
   function empty(el, text) { el.innerHTML = `<p class="st-empty">${esc(text)}</p>`; }
