@@ -49,8 +49,8 @@
     <h2>Using the stream</h2>
     <ul>
       <li>For each key we count connections and messages sent, by the hour, to run the limits and plan capacity.</li>
-      <li>The address a connection or a key check comes from is held in memory only, to apply the per-address limits. It is not
-        written to the database or the logs.</li>
+      <li>The address a connection, a key check, a checkout link or a sent key form comes from is held in memory only, to
+        apply the per-address limits. It is not written to the database or the logs.</li>
       <li>The stream carries AIS: messages that ships broadcast publicly by radio. Government and Navy vessels are
         left out by <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SUPPRESSION.md">a published rule</a>.</li>
     </ul>
