@@ -373,6 +373,8 @@ form .button[disabled] { opacity: .6; cursor: default; }
 /* /key (Dec 21, 2026, Luis: "make it simple"; the UI/UX audit): one column, one choice. The form sits on the page under
    its heading, not in a box, so the plan cards are the only boxes in it: name and price on one line, a sentence under. */
 .keypage .lede { margin-bottom: var(--s6); }
+/* What a key hears today, and where hosts can join (Luis, Dec 22, 2026) */
+.live-now { padding: var(--s3) var(--s4); border-left: 3px solid var(--accent-ink); background: var(--paper-2); border-radius: 0 6px 6px 0; margin: 0 0 var(--s6); max-width: 36em; }
 .keypage h2 { font-size: 26px; font-stretch: 108%; line-height: 1.15; margin: 0 0 var(--s3); }
 
 .holder { margin: 0 0 var(--s7); }
