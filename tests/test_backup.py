@@ -5,6 +5,7 @@ scratch keyring, the manifest's row counts and sha256, every table asked for, th
 printed. The passphrase is made at runtime."""
 from __future__ import annotations
 
+import datetime
 import os
 import re
 import secrets
@@ -46,6 +47,82 @@ class Syntax(unittest.TestCase):
         self.assertEqual(len(TABLES), 11)
         listed = re.search(r"\nTABLES=\(\n(.*?)\n\)", dump, re.S).group(1).split()
         self.assertEqual(sorted(listed), TABLES, "the backup takes every table the migrations make, and only those")
+
+
+class Due(unittest.TestCase):
+    """The nightly job's catch-up: due when nothing has succeeded since the last 23:45. `date` is a stand-in."""
+
+    def due(self, now: str, last: str | None) -> bool:
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            logs = home / "Library" / "Logs" / "aiswire"
+            logs.mkdir(parents=True)
+            if last is not None:
+                (logs / "backup.last-success").write_text(last + "\n")
+            # The script sets its own PATH, so `date` is replaced by an exported shell function.
+            fake = """date() { case "$*" in
+              +%H%M) echo "${NOW:11:2}${NOW:14:2}" ;;
+              +%Y-%m-%d) echo "${NOW:0:10}" ;;
+              *) echo "$YESTERDAY" ;;
+            esac; }; export -f date; exec bash "$0" due"""
+            yesterday = str(datetime.date.fromisoformat(now[:10]) - datetime.timedelta(days=1))
+            r = subprocess.run(["bash", "-c", fake, str(SCRIPTS / "backup_nightly.sh")], capture_output=True, text=True,
+                               env={**os.environ, "HOME": d, "NOW": now, "YESTERDAY": yesterday}, timeout=30)
+            self.assertIn(r.returncode, (0, 1), r.stderr)
+            self.assertEqual(r.stderr, "")
+            return r.returncode == 0
+
+    def test_due(self):
+        for now, last, want, why in (
+            ("2026-12-22 09:00", "2026-12-21 19:40:26 EST", True, "the Mac was off at 23:45"),
+            ("2026-12-22 09:00", "2026-12-21 23:46:10 EST", False, "last night's ran"),
+            ("2026-12-22 23:44", "2026-12-22 09:05:00 EST", False, "made up this morning; tonight's not yet"),
+            ("2026-12-22 23:45", "2026-12-22 09:05:00 EST", True, "tonight's, after a morning catch-up"),
+            ("2026-12-22 23:59", "2026-12-22 23:46:00 EST", False, "tonight's ran"),
+            ("2027-01-01 08:09", "2026-12-31 22:00:00 EST", True, "across a year"),
+            ("2026-12-22 09:00", None, True, "never"),
+        ):
+            self.assertEqual(self.due(now, last), want, why)
+
+    def test_the_job_catches_up(self):
+        nightly = (SCRIPTS / "backup_nightly.sh").read_text("utf-8")
+        for part in ("<string>catchup</string>", "<key>RunAtLoad</key><true/>",
+                     "<key>StartInterval</key><integer>3600</integer>", "<key>StartCalendarInterval</key>"):
+            self.assertIn(part, nightly)
+
+
+class Copy(unittest.TestCase):
+    """The copy to iCloud Drive: the newest dump and its manifest, then the retention there."""
+
+    def copy(self, home: Path):
+        return subprocess.run(["bash", str(SCRIPTS / "backup_nightly.sh"), "copy"], capture_output=True, text=True,
+                              timeout=30, env={**os.environ, "HOME": str(home), "AISWIRE_BACKUP_DIR": str(home / "mac"),
+                                               "AISWIRE_BACKUP_OFFSITE_DIR": str(home / "cloud"),
+                                               "AISWIRE_BACKUP_KEEP_NIGHTLY": "2", "AISWIRE_BACKUP_KEEP_MONTHLY": "0"})
+
+    def test_newest_is_copied_and_the_copies_pruned(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            for folder, stamps in (("mac", ("20261221T044500Z", "20261222T044500Z")),
+                                   ("cloud", ("20261219T044500Z", "20261220T044500Z"))):
+                (home / folder).mkdir()
+                for s in stamps:
+                    (home / folder / f"aiswire-{s}.sql.gz.gpg").write_text(s)
+                    (home / folder / f"aiswire-{s}.manifest").write_text("m" + s)
+            r = self.copy(home)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual(sorted(p.name for p in (home / "cloud").iterdir()),
+                             ["aiswire-20261220T044500Z.manifest", "aiswire-20261220T044500Z.sql.gz.gpg",
+                              "aiswire-20261222T044500Z.manifest", "aiswire-20261222T044500Z.sql.gz.gpg"])
+            self.assertEqual((home / "cloud" / "aiswire-20261222T044500Z.sql.gz.gpg").read_text(), "20261222T044500Z")
+
+    def test_a_failed_copy_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / "mac").mkdir()
+            self.assertEqual(self.copy(home).returncode, 1, "nothing to copy")
+            (home / "mac" / "aiswire-20261222T044500Z.sql.gz.gpg").write_text("x")
+            self.assertEqual(self.copy(home).returncode, 1, "no manifest")
 
 
 @unittest.skipUnless(shutil.which("gpg") and shutil.which("bash") and shutil.which("shasum"),

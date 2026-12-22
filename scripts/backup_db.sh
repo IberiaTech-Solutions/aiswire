@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # AISWire: the backup outside Supabase (docs/BACKUPS.md).
 #
-# A logical, data-only dump of AISWire's nine tables, encrypted, written outside
+# A logical, data-only dump of AISWire's tables, encrypted, written outside
 # Supabase. Runs on the operator's Mac, never on the Fly machine.
 #
 #   scripts/backup_db.sh dump      dump, encrypt, write <dest>/aiswire-<UTC stamp>.sql.gz.gpg
@@ -21,8 +21,8 @@
 # gpg, symmetric AES-256; the passphrase comes from AISWIRE_BACKUP_PASSPHRASE_CMD
 # (default: the macOS Keychain item "aiswire-backup"). Destination and retention:
 # AISWIRE_BACKUP_DIR, AISWIRE_BACKUP_KEEP_NIGHTLY and AISWIRE_BACKUP_KEEP_MONTHLY, all
-# required (the nightly job, scripts/backup_nightly.sh, sets them: iCloud Drive, 30
-# nightly and 12 monthly).
+# required (the nightly job, scripts/backup_nightly.sh, sets them: a folder on
+# the Mac, copied to iCloud Drive, 30 nightly and 12 monthly).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
