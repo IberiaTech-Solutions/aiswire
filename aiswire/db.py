@@ -171,6 +171,24 @@ class WaitlistRow:
 
 
 @dataclass(frozen=True)
+class HostApplication:
+    """An application to host a station, from aiswire.com/host (public.host_applications, insert only)."""
+    id: int
+    created_at: datetime
+    name: str
+    email: str
+    station_name: str | None
+    harbor: str
+    town: str
+    location: str | None                 # where the antenna is: private, for the station's point
+    equipment: str | None
+    terms_version: str
+    stream_use: bool                     # always ticked: the sign-up requires it
+    range_shown: bool
+    station: str | None = None           # the station approved from it, by name, once it is
+
+
+@dataclass(frozen=True)
 class NewKey:
     key_hash: str
     label: str
@@ -231,9 +249,11 @@ class Database(Protocol):
     async def station_set(self, station_id: str, *, active: bool | None = None, stream_on: bool | None = None) -> bool: ...
     async def station_point(self, station_id: str, lat: float | None, lon: float | None) -> bool: ...
     async def station_accept(self, station_id: str, *, accepted_at: datetime, accepted_by: str, email: str | None,
-                             terms_version: str, stream_use: bool, range_shown: bool = False) -> bool: ...
+                             terms_version: str, stream_use: bool, range_shown: bool = False,
+                             application_id: int | None = None) -> bool: ...
     async def stations_list(self) -> list[StationListing]: ...
     async def waitlist(self) -> list[WaitlistRow]: ...
+    async def host_applications(self) -> list[HostApplication]: ...   # newest first, each with its station if approved
     # The public list.
     async def stations_public(self) -> list[PublicStation]: ...
     async def hosts_offered(self) -> int: ...   # waitlist answers that said they could host a station
@@ -598,13 +618,15 @@ class PgDatabase:
         return status.endswith(" 1")
 
     async def station_accept(self, station_id: str, *, accepted_at: datetime, accepted_by: str, email: str | None,
-                             terms_version: str, stream_use: bool, range_shown: bool = False) -> bool:
+                             terms_version: str, stream_use: bool, range_shown: bool = False,
+                             application_id: int | None = None) -> bool:
         import asyncpg
         try:
             await self._p().execute(
                 "insert into public.station_acceptances (station_id, accepted_at, accepted_by, email, terms_version, "
-                "stream_use, range_shown) values ($1, $2, $3, $4, $5, $6, $7)",
-                station_id, utc(accepted_at), accepted_by, email, terms_version, stream_use, range_shown)
+                "stream_use, range_shown, application_id) values ($1, $2, $3, $4, $5, $6, $7, $8)",
+                station_id, utc(accepted_at), accepted_by, email, terms_version, stream_use, range_shown,
+                application_id)
         except asyncpg.ForeignKeyViolationError:
             return False
         return True
@@ -649,6 +671,17 @@ class PgDatabase:
         return [PublicStation(name=r["name"], area=r["area"], created_at=r["created_at"],
                               last_post_at=r["last_post_at"], minutes_7d=int(r["n7"]), messages_24h=int(r["m24"]),
                               first_minute=r["first"])
+                for r in rows]
+
+    async def host_applications(self) -> list[HostApplication]:
+        rows = await self._p().fetch(
+            "select h.*, (select s.name from public.station_acceptances a join public.stations s on s.id = a.station_id "
+            "where a.application_id = h.id order by a.id limit 1) as station "
+            "from public.host_applications h order by h.created_at desc, h.id desc")
+        return [HostApplication(id=r["id"], created_at=r["created_at"], name=r["name"], email=r["email"],
+                                station_name=r["station_name"], harbor=r["harbor"], town=r["town"],
+                                location=r["location"], equipment=r["equipment"], terms_version=r["terms_version"],
+                                stream_use=r["stream_use"], range_shown=r["range_shown"], station=r["station"])
                 for r in rows]
 
     async def hosts_offered(self) -> int:

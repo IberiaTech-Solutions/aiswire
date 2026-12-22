@@ -184,6 +184,24 @@ class ScratchDatabase:
             await con.close()
         return True
 
+    async def host_apply(self, *, name: str, email: str, harbor: str, town: str, terms_version: str = "1",
+                         stream_use: bool = True, range_shown: bool = False, station_name: str | None = None,
+                         location: str | None = None, equipment: str | None = None) -> int:
+        """The host sign-up's insert, as the anon role, which reads nothing back: the new row's id is read as the
+        superuser after."""
+        con = await self.admin()
+        try:
+            async with con.transaction():
+                await con.execute("set local role anon")
+                await con.execute(
+                    "insert into public.host_applications (name, email, station_name, harbor, town, location, "
+                    "equipment, terms_version, stream_use, range_shown) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, "
+                    "$10)", name, email, station_name, harbor, town, location, equipment, terms_version, stream_use,
+                    range_shown)
+            return await con.fetchval("select max(id) from public.host_applications")
+        finally:
+            await con.close()
+
     async def __aexit__(self, *exc) -> None:
         import asyncpg
         con = await asyncpg.connect(self.root)

@@ -385,6 +385,54 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertIn("&lt;b&gt;shipco&lt;/b&gt;.example", page, "the website or project, escaped")
         self.assertNotIn("<form method=\"post\" action=\"/admin/waitlist", page, "read only")
 
+    async def test_hosts_approve_from_the_application(self):
+        """aiswire.com/host's applications on /admin → Hosts: Approve adds the station and records the acceptance from
+        the application itself (its time, version and ticks, and its id), shows the line once, and can't run twice."""
+        b = self.browser()
+        await b.login(self.password)
+        first = await self.db.host_apply(name="Ana <b>Host</b>", email="ana@example.org", harbor="Shem Creek",
+                                         town="Mount Pleasant, SC", location="<i>12 Pier Rd</i>", range_shown=True)
+        second = await self.db.host_apply(name="Ben", email="ben@example.org", harbor="Cooper River",
+                                          town="Charleston, SC", station_name="Cooper 1")
+        status, page, _ = await b.get("/admin/hosts")
+        self.assertEqual(status, 200)
+        self.assertIn("Ana &lt;b&gt;Host&lt;/b&gt;", page, "escaped")
+        self.assertIn("&lt;i&gt;12 Pier Rd&lt;/i&gt;", page, "the antenna's place, escaped, on /admin only")
+        self.assertLess(page.index("ben@example.org"), page.index("ana@example.org"), "newest first")
+        self.assertIn('value="Cooper 1"', page, "the name the host gave is the suggestion")
+        csrf = b.csrf(page)
+        self.assertEqual((await b.post(f"/admin/hosts/{first}", {"csrf": csrf, "name": ""}))[0], 400)
+        self.assertEqual((await b.post("/admin/hosts/999", {"csrf": csrf, "name": "X"}))[0], 404)
+        self.assertEqual(self.db.stations_, {})
+        status, page, _ = await b.post(f"/admin/hosts/{first}", {"csrf": csrf, "name": "Shem Creek 1",
+                                                                  "area": "Shem Creek"},
+                                       headers={"Host": "aiswire.example"})
+        self.assertEqual(status, 200)
+        m = re.search(r"-H https://(st_[A-Za-z0-9_-]{43})@aiswire\.example/v1/station gzip on interval 15 "
+                      r"response off", page)
+        self.assertIsNotNone(m, "the station's line, once")
+        self.secrets_seen = [m.group(1)]
+        [st] = self.db.stations_.values()
+        self.assertEqual((st.name, st.area, st.stream_on), ("Shem Creek 1", "Shem Creek", False))
+        [a] = st.acceptances
+        [h] = [h for h in await self.db.host_applications() if h.id == first]
+        self.assertEqual((a.accepted_by, a.email, a.terms_version, a.stream_use, a.range_shown, a.accepted_at),
+                         (h.name, h.email, "1", True, True, h.created_at), "copied from the application, not typed")
+        self.assertEqual(h.station, "Shem Creek 1")
+        self.assertEqual(self.db.approved, {first: "Shem Creek 1"})
+        status, _, _ = await b.post(f"/admin/stations/{st.id}", {"csrf": csrf, "stream_on": "on"})
+        self.assertEqual(status, 303, "the recorded acceptance lets its stream be turned on")
+        self.assertTrue(self.server.intake.by_hash[st.token_hash].stream_on)
+        status, page, _ = await b.post(f"/admin/hosts/{first}", {"csrf": csrf, "name": "Shem Creek 2"})
+        self.assertEqual(status, 400, "approved once")
+        self.assertIn("Already approved, as Shem Creek 1.", page)
+        self.assertEqual(len(self.db.stations_), 1)
+        status, page, _ = await b.post(f"/admin/hosts/{second}", {"csrf": csrf, "name": "Shem Creek 1"})
+        self.assertEqual(status, 400, "names are unique")
+        _, page, _ = await b.get("/admin/hosts")
+        self.assertIn("Approved: <strong>Shem Creek 1</strong>", page)
+        self.assertNotIn(m.group(1), page, "the token is never shown again")
+
 
 if __name__ == "__main__":
     unittest.main()

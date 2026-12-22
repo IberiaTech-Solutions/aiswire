@@ -265,6 +265,7 @@ LOGO = ('<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width
         '<path d="M24 19.5V42M12 42H36"/></svg>')
 NAV = (("Keys", "/admin/keys", {"Keys", "Key issued", "Revoke a key"}),
        ("Stations", "/admin/stations", {"Stations", "Station added"}),
+       ("Hosts", "/admin/hosts", {"Hosts", "Host approved"}),
        ("Waitlist", "/admin/waitlist", {"Waitlist"}))
 ONLINE_S = 600
 
@@ -352,6 +353,7 @@ class Admin:
             web.post("/admin/stations/{id}", self.station_set),
             web.post("/admin/stations/{id}/point", self.station_point),
             web.get("/admin/waitlist", self.waitlist_page),
+            web.get("/admin/hosts", self.hosts_page), web.post("/admin/hosts/{id}", self.host_approve),
         ]
 
     # -- sessions -------------------------------------------------------------------------------------------------------
@@ -786,9 +788,10 @@ class Admin:
                 f'<option value="yes">Ticked</option><option value="no">Not ticked</option></select></label>'
                 f'<label>Range on the station page <select name="range_shown" required><option value=""></option>'
                 f'<option value="yes">Ticked</option><option value="no">Not ticked</option></select></label></div>'
-                f'<button>Record it</button><p class="note">Copy these from the host\'s own acceptance '
-                f'record (its timestamp, version and ticks). Each record is kept; the latest counts. A '
-                f'station\'s messages enter the stream only while its stream is on and its latest record has the '
+                f'<button>Record it</button><p class="note">A new host\'s acceptance is recorded from their '
+                f'application, on <a href="/admin/hosts">Hosts</a>. Use this for a change a host asks for in writing '
+                f'(a tick switched off or on): its time, the version and the ticks. Each record is kept; the latest '
+                f'counts. A station\'s messages enter the stream only while its stream is on and its latest record has the '
                 f'stream use ticked, and its page shows range only while that record has range ticked, even with '
                 f'its point set. A switch off is recorded the same way, as not ticked.</p></fieldset></form>'
                 + table('<th>Name</th><th>Area</th><th>Station</th><th>Stream</th><th>Acceptance</th><th>Last post</th>'
@@ -895,6 +898,84 @@ class Admin:
         self.log("station_point", station=station_id, point="set" if lat is not None else "cleared")
         await self.hooks.stations_changed()
         return redirect("/admin/stations")
+
+    # -- hosts: applications from aiswire.com/host --------------------------------------------------------------------
+    async def hosts_page(self, request: web.Request) -> web.Response:
+        nonce, _ = await self._guard(request, post=False)
+        return await self._hosts(nonce)
+
+    async def _hosts(self, nonce: str, error: str = "", status: int = 200) -> web.Response:
+        csrf = esc(self._csrf(nonce))
+        apps = await self.db.host_applications()
+        rows = []
+        for h in apps:
+            if h.station is not None:
+                action = f'Approved: <strong>{esc(h.station)}</strong>'
+            else:
+                action = (f'<form method="post" action="/admin/hosts/{h.id}"><input type="hidden" name="csrf" '
+                          f'value="{csrf}"><label>Public name <input type="text" name="name" maxlength="{MAX_NAME}" '
+                          f'value="{esc(h.station_name or "")}" required></label><label>Area <input type="text" '
+                          f'name="area" maxlength="{MAX_AREA}" value="{esc(h.harbor)}"></label>'
+                          f'<button>Approve</button></form>')
+            rows.append(f'<tr><td><strong>{esc(h.name)}</strong><br>{esc(h.email)}</td>'
+                        f'<td>{esc(h.station_name or "(none given)")}<br>{esc(h.harbor)}, {esc(h.town)}</td>'
+                        f'<td>{esc(h.location or "")}</td><td>{esc(h.equipment or "")}</td>'
+                        f'<td>version {esc(h.terms_version)}<br>Stream use ticked<br>'
+                        f'{"Range ticked" if h.range_shown else "Range not ticked"}</td>'
+                        f'<td>{when(h.created_at)}</td><td>{action}</td></tr>')
+        waiting = sum(1 for h in apps if h.station is None)
+        body = (f'{f"<p class=err>{esc(error)}</p>" if error else ""}'
+                + figs([("Applications", len(apps)), ("Waiting", waiting)])
+                + '<p class="note">From the sign-up at aiswire.com/host, newest first. Approve adds the station '
+                  '(stream off) and records the host\'s acceptance from the application itself: its time, version '
+                  'and ticks. The station\'s AIS-catcher line is then shown once. Where the antenna is stays private: '
+                  'use it for the station\'s point, on Stations, only when range is ticked.</p>'
+                + table('<th>Host</th><th>Station</th><th>Antenna (private)</th><th>Equipment</th>'
+                        '<th>Accepted</th><th>Applied</th><th></th>', "".join(rows),
+                        "No applications yet. Hosts apply at aiswire.com/host."))
+        return self._page("Hosts", body, nonce, status)
+
+    async def host_approve(self, request: web.Request) -> web.Response:
+        """Add the station and record the acceptance from the application, in one step: nothing copied by hand."""
+        nonce, form = await self._guard(request, post=True)
+        try:
+            app_id = int(request.match_info["id"])
+        except ValueError:
+            raise web.HTTPNotFound(text="No such application.", headers=SECURITY_HEADERS) from None
+        match = [h for h in await self.db.host_applications() if h.id == app_id]
+        if not match:
+            raise web.HTTPNotFound(text="No such application.", headers=SECURITY_HEADERS)
+        h = match[0]
+        if h.station is not None:
+            return await self._hosts(nonce, f"Already approved, as {h.station}.", 400)
+        name = " ".join(str(form.get("name", "")).split())
+        area = " ".join(str(form.get("area", "")).split())
+        if not 1 <= len(name) <= MAX_NAME:
+            return await self._hosts(nonce, f"Public name: 1 to {MAX_NAME} characters", 400)
+        if len(area) > MAX_AREA:
+            return await self._hosts(nonce, f"Area: at most {MAX_AREA} characters", 400)
+        token = STATION_TOKEN_PREFIX + secrets.token_urlsafe(32)
+        try:
+            station_id = await self.db.station_add(name, area, token_hash(token))
+        except DuplicateName:
+            return await self._hosts(nonce, "A station already has that public name.", 400)
+        await self.db.station_accept(station_id, accepted_at=h.created_at, accepted_by=h.name, email=h.email,
+                                     terms_version=h.terms_version, stream_use=h.stream_use,
+                                     range_shown=h.range_shown, application_id=h.id)
+        self.log("host_approved", application=h.id, station=station_id, range_shown=h.range_shown,
+                 version=h.terms_version)
+        await self.hooks.stations_changed()
+        line = f"-H https://{token}@{request.host}{STATION_PATH} gzip on interval 15 response off"
+        body = (f'<p>Station <strong>{esc(name)}</strong>{f" ({esc(area)})" if area else ""} added for '
+                f'{esc(h.name)}, stream off, with their acceptance recorded (version {esc(h.terms_version)}, '
+                f'{"range ticked" if h.range_shown else "range not ticked"}). Copy its line now: the token in it is '
+                f'shown this once and cannot be shown again. Only its SHA-256 is stored.</p>'
+                f'<p>The line for the host\'s AIS-catcher, beside any other <code>-H</code> outputs, which stay:</p>'
+                f'<code class="once">{esc(line)}</code>'
+                f'<p>Next: email it to {esc(h.email)}. Turn its stream on, on Stations, once it is heard. Issue the '
+                f'host\'s key on Keys, use hosting.</p>'
+                f'<p><a href="/admin/hosts">Back to hosts</a></p>')
+        return self._page("Host approved", body, nonce)
 
     # -- the waitlist ---------------------------------------------------------------------------------------------------
     async def waitlist_page(self, request: web.Request) -> web.Response:

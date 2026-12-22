@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="canonical" href="https://aiswire.com/host">
+<title>Host a station · AISWire</title>
+<meta name="description" content="Host an AISWire station: an AIS receiver near the water that sends what it hears to the stream. Hosts get a free key while their station is on watch.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0d1420">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+  <nav aria-label="Main">
+      <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
+      <a class="hide-xs" href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <button class="theme-toggle" type="button" hidden><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+      <a class="key-link" href="/key">Get a key</a>
+    </nav>
+</header>
+
+<main class="wrap">
+  <div class="page col keypage hostpage">
+    <h1>Host a station</h1>
+    <p class="lede">An AIS receiver near the water that sends what it hears to AISWire. Every station adds a harbor to
+      the stream, and its host gets a free key while it's on watch.</p>
+
+    <section class="host-what" aria-labelledby="h-what">
+      <h2 id="h-what">What it takes</h2>
+      <ul>
+        <li>A VHF antenna with a clear view of the water, an AIS receiver, and a small computer such as a Raspberry Pi
+          running <a href="https://github.com/jvde-github/AIS-catcher">AIS-catcher</a>.
+          <a href="/#coverage">Charleston 1</a>, our own, is one.</li>
+        <li>It only sends: no port opened on your router, and nothing connects in to your network.</li>
+        <li>We email you one line for AIS-catcher. It goes beside any other network's line, which keep working.</li>
+        <li>Your station is shown by its harbor and town, never your address. Its page shows how far it hears only if
+          you tick that below.</li>
+        <li>While it's on watch (sending at least 90% of the time), your Host key is free: the whole stream, with 2
+          connections.</li>
+      </ul>
+    </section>
+
+    <section class="request" aria-labelledby="h-apply">
+    <h2 id="h-apply">Apply</h2>
+    <form id="host-form" data-terms-version="1" novalidate>
+      <div>
+        <label for="name">Your name</label>
+        <span class="hint" id="name-hint">Never published.</span>
+        <input id="name" name="name" type="text" autocomplete="name" required maxlength="120" aria-describedby="name-hint">
+      </div>
+      <div>
+        <label for="email">Email</label>
+        <span class="hint" id="email-hint">Where we send your station's line and your key.</span>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="email-hint">
+      </div>
+      <div>
+        <label for="harbor-name">Harbor or waterway</label>
+        <span class="hint" id="harbor-hint">Shown publicly with the station.</span>
+        <input id="harbor-name" name="harbor" type="text" required maxlength="120" placeholder="For example, Charleston Harbor" aria-describedby="harbor-hint">
+      </div>
+      <div>
+        <label for="town">Town</label>
+        <span class="hint" id="town-hint">Shown publicly with the station.</span>
+        <input id="town" name="town" type="text" autocomplete="address-level2" required maxlength="120" placeholder="For example, Mount Pleasant, SC" aria-describedby="town-hint">
+      </div>
+      <div>
+        <label for="station_name">Station name <span class="hint-inline">(optional)</span></label>
+        <span class="hint" id="station-hint">Its public name, carried in every message it sends. Leave it empty and we'll suggest one.</span>
+        <input id="station_name" name="station_name" type="text" autocomplete="off" maxlength="80" placeholder="For example, Shem Creek 1" aria-describedby="station-hint">
+      </div>
+      <div>
+        <label for="location">Where the antenna is <span class="hint-inline">(optional, private)</span></label>
+        <span class="hint" id="location-hint">An address or coordinates. Never published: we use it only to draw how far your station hears, if you tick that below.</span>
+        <input id="location" name="location" type="text" autocomplete="off" maxlength="200" aria-describedby="location-hint">
+      </div>
+      <div>
+        <label for="equipment">Your equipment <span class="hint-inline">(optional)</span></label>
+        <span class="hint" id="equipment-hint">The receiver and antenna, if you have them already. If not, we'll help you choose.</span>
+        <input id="equipment" name="equipment" type="text" autocomplete="off" maxlength="200" aria-describedby="equipment-hint">
+      </div>
+      <fieldset>
+        <legend>The terms</legend>
+        <div class="ticks">
+          <label><input type="checkbox" name="accept" required> <span>I accept the <a href="/host/terms">station host terms</a>, version 1,
+            and my station's messages going to the AISWire stream.</span></label>
+          <label><input type="checkbox" name="range_shown"> <span>Show how far my station hears on its AISWire page,
+            drawn from a neighbourhood about 2 km across. <span class="hint-inline">(optional)</span></span></label>
+        </div>
+      </fieldset>
+      <div class="trap" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="send">
+        <button class="button" type="submit" id="send">Apply to host</button>
+        <p class="result" id="result" role="status" aria-live="polite"></p>
+        <p class="fine">We keep what you send here to set up your station and to write to you about it.
+          <a href="/privacy">Privacy</a>.</p>
+      </div>
+    </form>
+    </section>
+
+    <p class="fine">Hosting for the Five Blasts app is separate, with its own terms, at
+      <a href="https://www.fiveblasts.com/stations">fiveblasts.com/stations</a>.</p>
+  </div>
+</main>
+
+<footer>
+  <span>Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by IberiaTech Solutions LLC, Charleston, SC</span>
+</footer>
+<script src="/host.js"></script>
+</body>
+</html>

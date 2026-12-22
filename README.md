@@ -16,8 +16,8 @@ change the address and the key, and that's the switch. One field is added:
 ## Where it stands
 
 - **Coverage:** Charleston Harbor, South Carolina, today, from our own
-  station, Charleston 1. More US harbors as hosts put stations up, once the
-  host licence is final. It is not a global feed, and this page
+  station, Charleston 1. More US harbors as hosts put stations up
+  (aiswire.com/host). It is not a global feed, and this page
   won't pretend it is. If your port isn't covered yet, the options at the
   bottom of this page are what else there is.
 - **Live:** Charleston 1 has been on the stream since December 20, 2026.
@@ -44,9 +44,10 @@ differs from AISStream, and the limits on a key: docs/PROTOCOL.md.
 ## Host a station
 
 If you already run an AIS station, or you would put one up in a US port, that
-is how AISWire grows. Hosts sign up once, at fiveblasts.com/stations, under
-one host licence that covers Five Blasts and AISWire, and get the stream and
-Five Blasts Pro free while their station is on watch.
+is how AISWire grows. Hosts apply at aiswire.com/host, under AISWire's own
+station host terms (aiswire.com/host/terms), and get a free Host key while
+their station is on watch. Hosting for the Five Blasts app is separate, at
+fiveblasts.com/stations; a station can feed both, with one line for each.
 
 Every station on the stream is listed on aiswire.com with its state, 7-day uptime and the
 ships only it hears (docs/STATIONS.md, which also sets the host standard). The terms, with

@@ -127,3 +127,16 @@ class PagesMatchTheRule(unittest.TestCase):
         script = (site / "status.js").read_text("utf-8")
         for label in re.findall(r'f"([a-z ,]+) \{st\[', inspect.getsource(server.StreamServer.handle_status)):
             self.assertIn(f'"{label}"', script, label)
+
+    def test_host_terms_version_in_step(self):
+        """The station host terms' version is one number in four places: aiswire/terms.py, the sign-up's function,
+        the sign-up page (what it sends and what it says) and the terms page. (That the pages send hosts here, not
+        to another project's terms, is test_repo's.)"""
+        from aiswire import terms
+        site = DOCS.parent / "site"
+        v = terms.HOST_LICENCE_VERSION
+        self.assertIn(f'const HOST_TERMS_VERSION = "{v}";', (site / "api" / "host.mjs").read_text("utf-8"))
+        page = (site / "host.html").read_text("utf-8")
+        self.assertIn(f'data-terms-version="{v}"', page)
+        self.assertIn(f"station host terms</a>, version {v},", page)
+        self.assertIn(f"Version {v}, effective", (site / "host" / "terms.html").read_text("utf-8"))

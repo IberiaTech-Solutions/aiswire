@@ -7,11 +7,12 @@ FlakyDatabase wraps either one: `down` makes every call fail as a lost connectio
 shortens a key's session limit for the end-to-end run (the schema allows 60 seconds at the least)."""
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from aiswire.db import (Acceptance, DuplicateName, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey,
+from aiswire.db import (Acceptance, DuplicateName, HostApplication, KeyCheckout, KeyListing, KeyRow, KeyStatus, NewKey,
                         PublicStation, StationListing, StationRow, Subscription, WaitlistRow, utc)
 from aiswire.plans import PAID_GRACE_S, PAID_STATUSES, PLANS
 from aiswire.station_page import StationPageData
@@ -77,6 +78,8 @@ class MemoryDatabase:
         self.ship_days: dict[tuple[str, object], int] = {}
         self.usage: dict[tuple[str, datetime], list[int]] = {}
         self.waitlist_: list[WaitlistRow] = []
+        self.hosts_: list[HostApplication] = []
+        self.approved: dict[int, str] = {}   # application id -> the station approved from it
         self.subs: dict[str, dict] = {}     # sub id -> its stripe_subscriptions row
         self.calls: list[tuple[str, tuple]] = []
         self.closed = False
@@ -338,11 +341,15 @@ class MemoryDatabase:
         return True
 
     async def station_accept(self, station_id: str, *, accepted_at, accepted_by: str, email, terms_version: str,
-                             stream_use: bool, range_shown: bool = False) -> bool:
+                             stream_use: bool, range_shown: bool = False, application_id: int | None = None) -> bool:
         self._call("station_accept", station_id, accepted_at, accepted_by, email, terms_version, stream_use)
         s = self.stations_.get(station_id)
         if s is None:
             return False
+        if application_id is not None:
+            if not any(h.id == application_id for h in self.hosts_):
+                return False   # a foreign key violation, read as the station's is (aiswire/db.py)
+            self.approved[application_id] = self.approved.get(application_id, s.name)
         if not (1 <= len(accepted_by) <= 120 and accepted_by == accepted_by.strip()):
             raise ValueError("check: accepted_by")
         if not (1 <= len(terms_version) <= 20):
@@ -381,6 +388,26 @@ class MemoryDatabase:
             out.append(PublicStation(name=s.name, area=s.area, created_at=s.created_at, last_post_at=s.last_post_at,
                                      minutes_7d=n7, messages_24h=m24, first_minute=first))
         return out
+
+    async def host_applications(self) -> list[HostApplication]:
+        self._call("host_applications")
+        return [dataclasses.replace(h, station=self.approved.get(h.id))
+                for h in sorted(self.hosts_, key=lambda h: (h.created_at, h.id), reverse=True)]
+
+    async def host_apply(self, *, name: str, email: str, harbor: str, town: str, terms_version: str = "1",
+                         stream_use: bool = True, range_shown: bool = False, station_name: str | None = None,
+                         location: str | None = None, equipment: str | None = None) -> int:
+        """The public sign-up's insert (anon), for the tests, with the migration's checks."""
+        if not stream_use:
+            raise ValueError("check: stream_use")
+        if email != email.strip().lower() or "@" not in email:
+            raise ValueError("check: email")
+        hid = len(self.hosts_) + 1
+        self.hosts_.append(HostApplication(id=hid, created_at=now(), name=name, email=email, station_name=station_name,
+                                           harbor=harbor, town=town, location=location, equipment=equipment,
+                                           terms_version=terms_version, stream_use=stream_use,
+                                           range_shown=range_shown))
+        return hid
 
     async def hosts_offered(self) -> int:
         self._call("hosts_offered")

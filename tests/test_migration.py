@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The schema's grants (supabase/migrations): the public (anon) role may only insert into the waitlist, authenticated
+"""The schema's grants (supabase/migrations): the public (anon) role may only insert into the waitlist and the host
+applications (the two public forms), authenticated
 may do nothing, and aiswire_server may touch only the eight tables and delete nothing. Checked in the SQL itself, and
 against a real Postgres with Supabase's default grants in place when one is reachable (tests/pg.py)."""
 from __future__ import annotations
@@ -10,8 +11,13 @@ import unittest
 from tests import pg
 
 TABLES = {"public.stations", "public.station_minutes", "public.stream_keys", "public.key_usage", "public.waitlist",
-          "public.station_hours", "public.station_days", "public.station_acceptances", "public.stripe_subscriptions"}
+          "public.station_hours", "public.station_days", "public.station_acceptances", "public.stripe_subscriptions",
+          "public.host_applications"}
 ANON_COLUMNS = {"email", "port", "plan", "can_host", "name", "project"}
+# The host sign-up (aiswire.com/host): everything but its id and its time, which the database sets.
+HOST_COLUMNS = {"name", "email", "station_name", "harbor", "town", "location", "equipment", "terms_version",
+                "stream_use", "range_shown"}
+ANON = {"waitlist": ANON_COLUMNS, "host_applications": HOST_COLUMNS}
 
 
 def statements() -> list[str]:
@@ -28,18 +34,19 @@ class StaticGrants(unittest.TestCase):
     def test_anon_and_authenticated(self):
         grants = [s for s in statements() if s.startswith("grant ")]
         to_anon = [s for s in grants if re.search(r"\bto\b.*\banon\b", s)]
-        columns = set()
+        columns: dict[str, set] = {}
         for s in to_anon:
-            m = re.fullmatch(r"grant insert \(([a-z_, ]+)\) on public\.waitlist to anon", s)
-            self.assertIsNotNone(m, f"anon: inserts into the waitlist's columns, nothing else: {s}")
-            columns |= {c.strip() for c in m.group(1).split(",")}
-        self.assertEqual(columns, ANON_COLUMNS, "anon: the waitlist's form columns, nothing else")
+            m = re.fullmatch(r"grant insert \(([a-z_, ]+)\) on public\.(waitlist|host_applications) to anon", s)
+            self.assertIsNotNone(m, f"anon: inserts into the two forms' columns, nothing else: {s}")
+            columns.setdefault(m.group(2), set()).update(c.strip() for c in m.group(1).split(","))
+        self.assertEqual(columns, ANON, "anon: the two public forms' columns, nothing else")
         self.assertFalse([s for s in grants if "authenticated" in s], "authenticated: nothing")
         self.assertFalse([s for s in grants if re.search(r"\bto\b.*\bpublic\b", s)], "nothing to PUBLIC")
         policies = [s for s in statements() if s.startswith("create policy")]
         anon_policies = [s for s in policies if re.search(r"\bto anon\b", s)]
-        self.assertEqual(len(anon_policies), 1)
-        self.assertIn("on public.waitlist for insert to anon", anon_policies[0])
+        self.assertEqual(len(anon_policies), 2)
+        self.assertEqual({re.search(r"on (public\.[a-z_]+) for insert to anon with check \(true\)$", s).group(1)
+                          for s in anon_policies}, {"public.waitlist", "public.host_applications"})
 
     def test_server_role(self):
         grants = [s for s in statements() if s.startswith("grant ") and "aiswire_server" in s]
@@ -100,13 +107,13 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
                          {("stations", "SELECT"), ("station_minutes", "SELECT"), ("stream_keys", "SELECT"),
                           ("key_usage", "SELECT"), ("waitlist", "SELECT"), ("station_hours", "SELECT"),
                           ("station_days", "SELECT"), ("station_acceptances", "SELECT"),
-                          ("stripe_subscriptions", "SELECT")})
+                          ("stripe_subscriptions", "SELECT"), ("host_applications", "SELECT")})
         cols = await self.con.fetch(
             "select grantee, table_name, column_name, privilege_type from information_schema.column_privileges "
             "where table_schema = 'public' and grantee in ('anon', 'authenticated', 'aiswire_server') "
             "and privilege_type <> 'SELECT'")
         anon = {(r["table_name"], r["column_name"], r["privilege_type"]) for r in cols if r["grantee"] == "anon"}
-        self.assertEqual(anon, {("waitlist", c, "INSERT") for c in ANON_COLUMNS})
+        self.assertEqual(anon, {(t, c, "INSERT") for t, cs in ANON.items() for c in cs})
         self.assertFalse([r for r in cols if r["grantee"] == "authenticated"])
         server = {(r["table_name"], r["column_name"], r["privilege_type"]) for r in cols
                   if r["grantee"] == "aiswire_server"}
@@ -122,6 +129,8 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("stations", "lat", "UPDATE"), server)
         self.assertFalse({c for tb, c, pv in server if tb == "station_acceptances" and pv == "UPDATE"},
                          "an acceptance is never changed")
+        self.assertFalse({c for tb, c, pv in server if tb == "host_applications"}, "the server only reads applications")
+        self.assertIn(("station_acceptances", "application_id", "INSERT"), server)
         self.assertIn(("stream_keys", "terms_version", "INSERT"), server)
         self.assertNotIn(("stations", "token_hash", "UPDATE"), server, "a token's hash never changes")
         for role in ("anon", "authenticated", "aiswire_server"):
@@ -141,7 +150,20 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
             await self.con.execute("set local role anon")
             await self.con.execute("insert into public.waitlist (email, port, plan, can_host) "
                                    "values ('someone@example.org', 'Charleston', 'personal', false)")
-        for sql in ("select count(*) from public.waitlist", "select count(*) from public.stream_keys",
+        async with self.con.transaction():
+            await self.con.execute("set local role anon")
+            await self.con.execute("insert into public.host_applications (name, email, harbor, town, terms_version, "
+                                   "stream_use, range_shown) values ('Ana', 'ana@example.org', 'Shem Creek', "
+                                   "'Mount Pleasant, SC', '1', true, false)")
+        for bad in ("stream_use, range_shown) values ('Ana', 'ana@example.org', 'x', 'y', '1', false, false)",
+                    "stream_use, range_shown) values ('Ana', 'ANA@example.org', 'x', 'y', '1', true, false)"):
+            with self.subTest(bad=bad), self.assertRaises(asyncpg.CheckViolationError):
+                async with self.con.transaction():
+                    await self.con.execute("set local role anon")
+                    await self.con.execute("insert into public.host_applications (name, email, harbor, town, "
+                                           "terms_version, " + bad)
+        for sql in ("select count(*) from public.host_applications", "update public.host_applications set town = 'x'",
+                    "select count(*) from public.waitlist", "select count(*) from public.stream_keys",
                     "insert into public.stations (name, token_hash) values ('x', repeat('a', 64))",
                     "update public.waitlist set port = 'x'", "delete from public.waitlist"):
             with self.subTest(sql=sql):
@@ -164,6 +186,7 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         import asyncpg
         await self.con.execute("insert into public.stream_keys (key_hash, label) values (repeat('b', 64), 'k')")
         for sql in ("delete from public.stream_keys", "delete from public.waitlist",
+                    "update public.host_applications set town = 'x'", "delete from public.host_applications",
                     "update public.stream_keys set key_hash = repeat('c', 64)", "truncate public.key_usage",
                     "select count(*) from pg_catalog.pg_authid"):
             with self.subTest(sql=sql):

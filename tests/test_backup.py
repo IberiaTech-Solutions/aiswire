@@ -43,7 +43,7 @@ class Syntax(unittest.TestCase):
         self.assertIn("aiswire-backup", dump)
         self.assertIn("AISWire backups", nightly)
         self.assertIn("supabase db dump --linked", dump)
-        self.assertEqual(len(TABLES), 9)
+        self.assertEqual(len(TABLES), 10)
         listed = re.search(r"\nTABLES=\(\n(.*?)\n\)", dump, re.S).group(1).split()
         self.assertEqual(sorted(listed), TABLES, "the backup takes every table the migrations make, and only those")
 

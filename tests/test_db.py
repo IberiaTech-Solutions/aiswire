@@ -29,7 +29,8 @@ def new(label="Test key", **kw) -> tuple[str, NewKey]:
 
 
 class Contract:
-    """The checks; a subclass gives self.db (the interface) and self.waitlist_insert (the public form's insert)."""
+    """The checks; a subclass gives self.db (the interface), and self.waitlist_insert and self.host_apply (the two
+    public forms' inserts)."""
 
     async def test_keys(self):
         key, nk = new("Alpha", email="a@example.org", name="Ana Example", port="Charleston Harbor", max_connections=3,
@@ -242,11 +243,37 @@ class Contract:
         self.assertEqual((rows[0].project, rows[1].project), ("shipco.example", None), "the website, when given")
         self.assertEqual(await self.db.hosts_offered(), 1, "only the answers that said they could host")
 
+    async def test_host_applications(self):
+        first = await self.host_apply(name="Ana", email="ana@example.org", harbor="Shem Creek", town="Mount Pleasant, SC",
+                                      location="12 Pier Rd", range_shown=True)
+        second = await self.host_apply(name="Ben", email="ben@example.org", harbor="Cooper River", town="Charleston, SC",
+                                       station_name="Cooper 1", equipment="dAISy HAT")
+        apps = await self.db.host_applications()
+        self.assertEqual([h.id for h in apps], [second, first], "newest first")
+        self.assertEqual((apps[1].location, apps[1].range_shown, apps[1].stream_use, apps[1].terms_version,
+                          apps[1].station), ("12 Pier Rd", True, True, "1", None))
+        self.assertEqual((apps[0].station_name, apps[0].equipment, apps[0].range_shown), ("Cooper 1", "dAISy HAT", False))
+        sid = await self.db.station_add("Shem Creek 1", "Shem Creek", "e" * 64)
+        self.assertTrue(await self.db.station_accept(sid, accepted_at=apps[1].created_at, accepted_by="Ana",
+                                                     email="ana@example.org", terms_version="1", stream_use=True,
+                                                     range_shown=True, application_id=first))
+        apps = await self.db.host_applications()
+        self.assertEqual({h.id: h.station for h in apps}, {first: "Shem Creek 1", second: None},
+                         "an application is approved once an acceptance names it")
+        [listing] = await self.db.stations_list()
+        self.assertTrue(listing.accepted.stream_use and listing.accepted.range_shown)
+        self.assertFalse(await self.db.station_accept(sid, accepted_at=apps[1].created_at, accepted_by="Ana",
+                                                      email=None, terms_version="1", stream_use=True,
+                                                      application_id=999), "no such application: nothing recorded")
+        [listing] = await self.db.stations_list()
+        self.assertEqual(listing.accepted.accepted_by, "Ana")
+
 
 class MemoryContract(Contract, unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.db = MemoryDatabase()
         self.waitlist_insert = self.db.waitlist_insert
+        self.host_apply = self.db.host_apply
 
 
 @unittest.skipUnless(pg.admin_url(), "no Postgres reachable: the in-process stand-in ran alone")
@@ -255,6 +282,7 @@ class PostgresContract(Contract, unittest.IsolatedAsyncioTestCase):
         self.scratch = await pg.ScratchDatabase().__aenter__()
         self.db = await dbm.PgDatabase(self.scratch.server_url).connect()
         self.waitlist_insert = self.scratch.waitlist_insert
+        self.host_apply = self.scratch.host_apply
 
     async def asyncTearDown(self):
         await self.db.close()

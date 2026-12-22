@@ -369,6 +369,17 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .request h2 { margin-bottom: 0; }
 .request form { margin-top: var(--s5); gap: var(--s5); }
 .host-more { margin-top: var(--s5); }
+/* /host (Dec 21, 2026: AISWire's own station sign-up). As /key; the two terms ticks are full-width boxes, the box
+   outlined when ticked, and never ticked in advance. */
+.host-what { margin: 0 0 var(--s7); }
+.host-what ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s2); }
+.hostpage > .fine { margin-top: calc(-1 * var(--s4)); }
+.ticks { display: grid; gap: 10px; }
+.ticks label { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 16px; font-weight: 500; line-height: 1.45;
+  border: 1px solid color-mix(in oklch, var(--ink) 30%, transparent); border-radius: 6px; cursor: pointer; }
+.ticks label:has(input:checked) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.ticks input { accent-color: var(--accent-ink); width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+fieldset[aria-invalid=true] .ticks label:first-child { border-color: var(--alarm); }
 
 .plan-options { display: grid; gap: var(--s2); }
 .plan-option { display: grid; grid-template-columns: 20px 1fr auto; column-gap: var(--s3); row-gap: 4px; align-items: baseline;
@@ -426,6 +437,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 /* Long legal pages (the terms/privacy audit, Dec 21, 2026): a contents list under the lede; every clause can be linked
    to, and lands clear of the sticky header. */
 .prose [id] { scroll-margin-top: 84px; }
+.prose .notice { padding: var(--s4) var(--s5); border-left: 3px solid var(--accent-ink); background: var(--paper-2); border-radius: 0 6px 6px 0; }
 .toc { display: block; font-size: 17px; margin: 0 0 var(--s6); padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-radius: 6px; }
 .prose .toc ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .toc li { margin: 0; }

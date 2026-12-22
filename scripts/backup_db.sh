@@ -35,6 +35,7 @@ TABLES=(
   public.waitlist
   public.station_hours
   public.station_days
+  public.host_applications
   public.station_acceptances
   public.stripe_subscriptions
 )

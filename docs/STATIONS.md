@@ -5,6 +5,28 @@ posts what it hears to this server, directly, over HTTPS. Its sentences go throu
 ([SUPPRESSION.md](SUPPRESSION.md)) and out to subscribers, tagged with its public name in `MetaData.Station`, but only
 while its stream is on.
 
+## Hosts
+
+A host applies at [aiswire.com/host](https://aiswire.com/host) under AISWire's station host terms
+([aiswire.com/host/terms](https://aiswire.com/host/terms), version `HOST_LICENCE_VERSION` in `aiswire/terms.py`). The
+sign-up (`site/api/host.mjs`) inserts the application into `public.host_applications`, which the public may insert into
+and read nothing from: who applied, the station's name if given, its harbor and town, where the antenna is (private)
+and the equipment if given, the terms version, the stream use (required) and the range tick (optional, never ticked in
+advance).
+
+On `/admin` → **Hosts**, **Approve** adds the station (stream off) and records the host's acceptance from the
+application itself, naming it (`station_acceptances.application_id`): nothing is copied by hand. The station's line is
+then shown once, to email to the host. Its stream is turned on, on **Stations**, once it is heard, and the host's key
+is issued on **Keys** with the use hosting. A later change a host asks for in writing (a tick off or on) is recorded
+on **Stations**; the latest record counts.
+
+A host's key is free while their station is on watch: sending at least 90% of the time since its first day, counted
+over at most the last 30 days (the station host terms, "What you get").
+
+Hosting for the Five Blasts app is a separate program with its own terms (fiveblasts.com/stations), and AISWire reads
+nothing from it. A station that feeds both runs two `-H` lines in AIS-catcher, one per service, each with its own
+token.
+
 ## The line
 
 Each station is added on `/admin` → **Stations**, which shows its token once, inside the exact line for its
@@ -121,8 +143,8 @@ by the server (`aiswire/station_page.py`); none is typed in.
 ## The host standard
 
 What a station should reach before its stream is turned on, measured on the public list over 7 days. These are the
-bar for a host's free access, not a promise the service makes; the host licence (fiveblasts.com/stations/terms) is the binding
-text.
+bar for a host's free access, not a promise the service makes; the station host terms (aiswire.com/host/terms) are the
+binding text (the Five Blasts host licence no longer covers AISWire, since December 21, 2026).
 
 | Measure | Minimum |
 |---|---|

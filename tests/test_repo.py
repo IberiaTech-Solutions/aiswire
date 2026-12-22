@@ -74,6 +74,20 @@ class RepoTests(unittest.TestCase):
                 + [ROOT / "fly.toml", ROOT / "Dockerfile"]
                 + sorted(ROOT.glob("supabase/migrations/*.sql")))
 
+    def test_hosts_sign_up_here(self):
+        """Since Dec 21, 2026 AISWire's hosts apply at aiswire.com/host under its own terms: the pages send them there,
+        never to Five Blasts' host terms, which no longer cover AISWire. /terms keeps version 2's hosting section as
+        published, under the dated notice that says so."""
+        site = ROOT / "site"
+        for name in ("index.html", "key.html", "terms.html", "privacy.html"):
+            text = (site / name).read_text("utf-8")
+            self.assertTrue('href="/host' in text, f"{name}: hosts are sent to aiswire.com/host")
+            old = text.find("fiveblasts.com/stations/terms")
+            if name == "terms.html":
+                self.assertTrue(0 < text.find('id="hosting-notice"') < old, "the notice comes before the old text")
+            else:
+                self.assertTrue(old == -1, f"{name}: hosts aren't sent to Five Blasts' terms")
+
     def test_separate_from_any_other_project(self):
         """The server is its own: it imports, calls and reads nothing of another project's code, database or private
         network. Only its own package, the standard library and its declared dependencies."""
@@ -96,8 +110,8 @@ class RepoTests(unittest.TestCase):
             if path == Path(__file__) or path.name == "BUILD.md":
                 continue
             for n, line in enumerate(path.read_text("utf-8").splitlines(), 1):
-                # Hosts sign up at one public page (Dec 20, 2026: "One licence at /stations"). A doc may name that
-                # address for people to visit; nothing here ever calls or reads it.
+                # Hosting for the Five Blasts app has its own public page, which a doc may name for people to visit
+                # (Dec 21, 2026: the programs split); nothing here ever calls or reads it.
                 if path.suffix == ".md":
                     line = line.replace("fiveblasts.com/stations", "")
                 self.assertIsNone(pattern.search(line), f"{path.relative_to(ROOT)}:{n} names another project")

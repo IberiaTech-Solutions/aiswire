@@ -68,6 +68,29 @@ never leads with the station count; the station list and map still show every st
 host's own receiver) is in docs/STATIONS.md; the terms, with the credit line "Data: AISWire hosts" and no relaying
 of the feed, are a draft for counsel (docs/TERMS-DRAFT.md), not in force.
 
+**Hosts split from Five Blasts (Dec 21, 2026: "each platform should do their own thing and not confuse people").**
+Five Blasts' host terms (version 3) cover the Five Blasts app and fiveblasts.com only: no AISWire tick, range or key.
+AISWire's own program, drafted on the branch aiswire-hosts (nothing published until Luis's yes on the wording):
+- **The station host terms**, version 1, at aiswire.com/host/terms (`site/host/terms.html`): built from the AISWire
+  parts of Five Blasts' version 2 (its record: five_blasts docs/stream/host-licence-draft.md). One use, the stream; the
+  licence to store, carry, sell access and let key holders use the messages under AISWire's terms (never pass them
+  on), sublicensable only to key holders; range on the station page its own tick; a free Host key while on watch (90%
+  since the first day, over at most 30 days, as Five Blasts' rule); stopping; real reception only; what is public; a
+  new version binds a station only once its host accepts it.
+- **The sign-up** at aiswire.com/host (`site/host.html`, `host.js`, `api/host.mjs`), into `public.host_applications`
+  (migration `20261222010000_hosts`, applied by hand): insert only for the public, read by the server.
+- **/admin → Hosts:** Approve adds the station and records the acceptance from the application
+  (`station_acceptances.application_id`), then shows the station's line once.
+- **The pages and docs** send hosts to aiswire.com/host; /terms keeps version 2's hosting section under a dated
+  notice that points to the new terms; /privacy says what the sign-up keeps.
+- **Charleston 1** needs nothing: the gating reads the latest acceptance's stream tick, not its version, and its row
+  (version "2", the operator's own station) stands.
+Decided (Luis, Dec 21, 2026): on watch as Five Blasts' rule; the antenna's place kept as an optional, private field;
+the release in order: the migration (Luis, in Supabase), the server, then the site. The terms' grant names IberiaTech
+Solutions LLC (Luis's edit); the footer stays as every page's. Luis approved the station host terms as written
+("approve the host terms as written"); the effective date is filled in the commit that publishes the page.
+The entry below is superseded.
+
 **Hosts sign up once (Dec 20, 2026: "One licence at /stations").** A host signs up at fiveblasts.com/stations under
 one host licence with two uses, Five Blasts and AISWire; aiswire.com's hosting links go there, and the key form still
 asks whether someone could host, which is the count `/stations.json` gives. AISWire still reads nothing from Five
