@@ -27,39 +27,66 @@
 </header>
 
 <main class="wrap">
-  <div class="page col">
-    <h1>Get a key</h1>
-    <p class="subscribed" id="subscribed" role="status">You're subscribed. Your key keeps working on its plan, and Link
-      has emailed your receipt. <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage or cancel your plan</a>.</p>
-    <p class="lede">Personal use is free, and so is hosting a station. Commercial keys are free for 30 days, and nobody pays
-      before February 1, 2027; then Port or Coast. Every key is issued by hand, so tell us what you need.</p>
+  <div class="page keypage">
+    <div class="key-head">
+      <h1>Get a key</h1>
+      <p class="subscribed" id="subscribed" role="status">You're subscribed. Your key keeps working on its plan, and Link
+        has emailed your receipt. <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage or cancel your plan</a>.</p>
+      <p class="lede">Personal use is free, and so is hosting a station. Commercial keys are free for 30 days, and nobody pays
+        before February 1, 2027; then Port or Coast. Every key is issued by hand, so tell us what you need.</p>
+    </div>
 
-    <section class="plans" aria-labelledby="h-plans">
-      <h2 id="h-plans">Plans</h2>
-      <table class="compare">
-        <thead><tr><th scope="col">Plan</th><th scope="col">Price</th><th scope="col">Connections</th><th scope="col">For</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Personal</th><td>Free</td><td>1</td><td>Your own projects, learning, research. Not for a business.</td></tr>
-          <tr><th scope="row">Host</th><td>Free</td><td>2</td><td>While your station is on watch.</td></tr>
-          <tr><th scope="row">Port</th><td>$19 a month</td><td>2</td><td>Commercial use.</td></tr>
-          <tr><th scope="row">Coast</th><td>$49 a month</td><td>10</td><td>Commercial use at more scale.</td></tr>
-          <tr><th scope="row">Business</th><td>From $499 a month</td><td>By agreement</td><td>Not open yet. <a href="mailto:support@aiswire.com?subject=AISWire%20Business">Write to us</a>.</td></tr>
-        </tbody>
-      </table>
-      <p class="manage"><strong>Already have a key?</strong> <a href="/key-status">Check its status</a>: its plan, free period, connections and use. <strong>Already subscribed?</strong> <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00" id="billing-portal">Manage or cancel your plan</a>.</p>
-      <p class="fine">Every plan carries the same stream. Prices are in US dollars, before any tax added at checkout.</p>
-      <p>A commercial key is free for 30 days from the day we issue it, or until February 1, 2027 if that is later. Then you subscribe with the link in your key
-        email, or the key stops working. We never hold a card for you, so nothing is charged unless you subscribe.</p>
-      <p class="fine">A plan renews every month at the same price until you cancel. Cancel in one click in Stripe's
-        customer portal (the link above, also in your key email) or in your Link account at link.com, which Link's
-        receipts point to: it stops the next renewal, and your key works to the end of the month
-        you paid for. Link, Stripe's checkout, sells the subscription as merchant of record and adds any sales tax or
-        VAT; your card statement shows it as "LINK.COM*" followed by AISWire. The links to
-        subscribe come in your key email, so the plan attaches to your key.
-        <a href="/terms">Terms</a>.</p>
+    <div class="key-grid">
+    <div class="key-info">
+    <section class="holder" aria-labelledby="h-holder">
+      <h2 id="h-holder">Already have a key?</h2>
+      <div class="holder-actions">
+        <a class="holder-link" href="/key-status"><strong>Check your key</strong><span>Plan, free days left, connections, use</span></a>
+        <a class="holder-link" href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00"><strong>Manage your plan</strong><span>Change it, cancel it, receipts</span></a>
+      </div>
     </section>
 
-    <h2>Request a key</h2>
+    <section class="tiers" aria-labelledby="h-plans">
+      <h2 id="h-plans">Plans</h2>
+      <p class="tiers-note">Every plan carries the same stream. Pick one to start the request with it.</p>
+      <div class="tier-group">
+        <h3>For yourself, or your station</h3>
+        <ul class="tier-list">
+          <li><a class="tier" href="#key-form" data-plan="personal"><span class="tier-name">Personal</span><span class="tier-price">Free</span><span class="tier-conn">1 connection</span><span class="tier-for">Your own projects, learning, research. Not for a business.</span></a></li>
+          <li><a class="tier" href="#key-form" data-host="yes"><span class="tier-name">Host</span><span class="tier-price">Free</span><span class="tier-conn">2 connections</span><span class="tier-for">While your station is on watch.</span></a></li>
+        </ul>
+      </div>
+      <div class="tier-group">
+        <h3>For a business</h3>
+        <ul class="tier-list">
+          <li><a class="tier" href="#key-form" data-plan="commercial"><span class="tier-name">Port</span><span class="tier-price">$19<small> a month</small></span><span class="tier-conn">2 connections</span><span class="tier-for">Commercial use.</span></a></li>
+          <li><a class="tier" href="#key-form" data-plan="commercial"><span class="tier-name">Coast</span><span class="tier-price">$49<small> a month</small></span><span class="tier-conn">10 connections</span><span class="tier-for">Commercial use at more scale.</span></a></li>
+        </ul>
+        <p class="tier-more"><strong>Business</strong>, from $499 a month, connections by agreement. Not open yet.
+          <a href="mailto:support@aiswire.com?subject=AISWire%20Business">Write to us</a>.</p>
+      </div>
+    </section>
+
+    <section class="paying" aria-labelledby="h-paying">
+      <h2 id="h-paying">How paying works</h2>
+      <ul>
+        <li>A commercial key is free for 30 days from the day we issue it, or until February 1, 2027 if that is later.
+          Then you subscribe with the link in your key email, or the key stops working.</li>
+        <li>We never hold a card for you, so nothing is charged unless you subscribe. The links to subscribe come in
+          your key email, so the plan attaches to your key.</li>
+        <li>A plan renews every month at the same price until you cancel. Cancel in one click in Stripe's customer
+          portal (the link above, also in your key email) or in your Link account at link.com, which Link's receipts
+          point to: it stops the next renewal, and your key works to the end of the month you paid for.</li>
+        <li>Link, Stripe's checkout, sells the subscription as merchant of record and adds any sales tax or VAT; your
+          card statement shows it as "LINK.COM*" followed by AISWire. Prices are in US dollars, before any tax added
+          at checkout.</li>
+      </ul>
+      <p class="fine"><a href="/terms">Terms</a></p>
+    </section>
+    </div>
+
+    <section class="request" aria-labelledby="h-request">
+    <h2 id="h-request">Request a key</h2>
 
     <form id="key-form" novalidate>
       <div>
@@ -106,6 +133,8 @@
           <a href="/privacy">Privacy</a>.</p>
       </div>
     </form>
+    </section>
+    </div>
   </div>
 </main>
 
