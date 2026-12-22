@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up your station · AISWire</title>
+<meta name="description" content="How to set up an AISWire station: where the line goes in AIS-catcher, what to buy if you're starting out, and how to check it's working.">
+<link rel="canonical" href="https://aiswire.com/host/setup">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0d1420">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="AISWire, home"><svg width="28" height="28" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.11 23.39A5.5 5.5 0 1 1 27.89 23.39"/><path d="M16.22 27.28A11 11 0 1 1 31.78 27.28"/><path d="M12.33 31.17A16.5 16.5 0 1 1 35.67 31.17"/><path d="M24 19.5V42M12 42H36"/></svg>AISWire</a>
+  <nav aria-label="Main">
+      <a class="hide-sm" href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/PROTOCOL.md">Protocol</a>
+      <a class="hide-xs" href="https://github.com/IberiaTech-Solutions/aiswire">GitHub</a>
+      <button class="theme-toggle" type="button" hidden><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+      <a class="key-link" href="/key">Get a key</a>
+    </nav>
+</header>
+
+<main class="wrap">
+  <div class="page col setup">
+    <h1>Set up your station</h1>
+    <p class="lede">A station is an antenna, a receiver and a small computer running AIS-catcher. One line in
+      AIS-catcher then sends what it hears to AISWire. Here's where that line goes, what to get if you're starting out,
+      and how to check it's working.</p>
+
+    <nav class="setup-toc" aria-label="On this page">
+      <a href="#line">Add your line</a> · <a href="#scratch">Starting from scratch</a> · <a href="#working">Is it working?</a>
+    </nav>
+
+    <h2 id="line">Add your line</h2>
+    <p>Your line comes with your welcome email, once your application is approved. It looks like this, with your
+      station's own token in it:</p>
+    <pre><code>-H https://st_…@stream.aiswire.com/v1/station gzip on interval 15 response off</code></pre>
+    <p>It goes beside any other network's line you already have, which keep working. Use your line exactly as given:
+      <code>interval 15</code> sends what you hear every 15 seconds, and <code>gzip on</code> keeps it small.</p>
+
+    <h3>AIS-catcher installed as a service (Raspberry Pi, Linux)</h3>
+    <p>Add the line on a row of its own in <code>/etc/AIS-catcher/config.cmd</code>, then restart AIS-catcher:</p>
+    <pre><code>sudo nano /etc/AIS-catcher/config.cmd
+sudo systemctl restart ais-catcher.service</code></pre>
+
+    <h3>The web dashboard</h3>
+    <p>If you set AIS-catcher up with its dashboard (port 8118), add an HTTP output there: the address is the part of
+      your line that starts with <code>https://</code> and ends with <code>/v1/station</code>; turn gzip on, set the
+      interval to 15 and the response off.</p>
+
+    <h3>From the command line</h3>
+    <p>Add the line to the end of the command you start AIS-catcher with.</p>
+
+    <h3>Docker</h3>
+    <p>Add the line at the end of your <code>docker run</code> command, after the image name
+      (<code>ghcr.io/jvde-github/ais-catcher</code>).</p>
+
+    <p class="fine">AIS-catcher's own guide covers each of these in full:
+      <a href="https://jvde-github.github.io/AIS-catcher-docs/configuration/output/HTTP/">HTTP output</a>,
+      <a href="https://jvde-github.github.io/AIS-catcher-docs/usage/service/">running it as a service</a> and
+      <a href="https://jvde-github.github.io/AIS-catcher-docs/installation/docker/">Docker</a>.</p>
+
+    <h2 id="scratch">Starting from scratch</h2>
+    <ul class="parts">
+      <li><strong>An antenna</strong> for marine VHF (around 162 MHz), as high as you can put it, with a clear view of
+        the water. Height matters more than anything else you buy.</li>
+      <li><strong>A receiver:</strong> an RTL-SDR USB dongle (an AIS one, such as the ShipXplorer dongle, or the RTL-SDR
+        Blog V4), or a dAISy AIS receiver.</li>
+      <li><strong>A small computer</strong> that stays on: a Raspberry Pi works well (any but the very first Pi and the
+        first Pi Zero), or any Linux, Mac or Windows machine.</li>
+    </ul>
+    <p>Then install AIS-catcher with its <a href="https://jvde-github.github.io/AIS-catcher-docs/installation/overview/">installation guide</a>, which ends with
+      a setup wizard. Once it hears ships, <a href="/host">apply to host</a>, and add your line when it arrives.</p>
+
+    <h2 id="working">Is it working?</h2>
+    <ol class="next">
+      <li><strong>Check that AIS-catcher hears ships.</strong> Its web viewer, or its statistics
+        (<code>-v 10</code>), show the messages it receives.</li>
+      <li><strong>Check that AISWire takes them.</strong> In your line, change <code>response off</code> to
+        <code>response on</code> and restart: AIS-catcher then shows our answer to each send.
+        <code>{"ok": true, "messages": 12}</code> means we're receiving. Set it back to <code>response off</code>
+        afterwards.</li>
+      <li><strong>Wait for your stream.</strong> When we hear your station, we turn its stream on, and it appears in
+        the <a href="/#coverage">station list</a> with its own page.</li>
+    </ol>
+
+    <h3>If something's wrong</h3>
+    <table class="answers">
+      <thead><tr><th scope="col">AIS-catcher shows</th><th scope="col">What it means</th></tr></thead>
+      <tbody>
+        <tr><td><code>401</code></td><td>The token in your line isn't one we know. Copy the whole line again.</td></tr>
+        <tr><td><code>403</code></td><td>Your station is switched off on our side. Write to us.</td></tr>
+        <tr><td><code>429</code></td><td>It's sending more than once a second. Use <code>interval 15</code>, as in your line.</td></tr>
+        <tr><td>Nothing at all</td><td>Check the computer can reach the internet over HTTPS, and that AIS-catcher hears
+          ships.</td></tr>
+      </tbody>
+    </table>
+    <p>Still stuck, or lost your line? <a href="mailto:support@aiswire.com?subject=Setting%20up%20my%20AISWire%20station">Write
+      to support@aiswire.com</a>. Never post your line in public: the token in it lets anyone send as your station.</p>
+  </div>
+</main>
+
+<footer>
+  <span>Personal keys free; plans from $19. Not for navigation.</span>
+    <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by IberiaTech Solutions LLC, Charleston, SC</span>
+</footer>
+</body>
+</html>

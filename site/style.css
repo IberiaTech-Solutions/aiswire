@@ -612,3 +612,19 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 .applied .next { padding-left: 1.3em; margin: 0 0 var(--s5); }
 .applied .next li { margin: 0 0 var(--s2); }
 .applied .fine { margin-top: var(--s5); }
+
+/* /host/setup: the station setup guide (Luis, Dec 21, 2026: "build it yes") */
+.setup h2 { margin: var(--s8) 0 var(--s3); font-size: clamp(24px, 3vw, 30px); line-height: 1.2; scroll-margin-top: 80px; }
+.setup h3 { margin: var(--s6) 0 var(--s2); font-size: 19px; }
+.setup p { margin: 0 0 var(--s4); }
+.setup pre { margin: 0 0 var(--s4); padding: 14px 16px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 4px;
+  white-space: pre-wrap; word-break: break-all; font: 15px/1.55 var(--mono); }
+.setup code { font-family: var(--mono); font-size: .9em; }
+.setup pre code { font-size: inherit; }
+.setup .setup-toc { margin: 0 0 var(--s6); font-size: 15px; color: var(--quiet); }
+.setup .parts, .setup .next { padding-left: 1.3em; margin: 0 0 var(--s4); }
+.setup .parts li, .setup .next li { margin: 0 0 var(--s3); }
+.setup .answers { width: 100%; border-collapse: collapse; margin: 0 0 var(--s5); font-size: 16px; }
+.setup .answers th, .setup .answers td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+.setup .answers th { font-size: 14px; color: var(--quiet); font-weight: 600; }
+.setup .answers td:first-child { white-space: nowrap; }
