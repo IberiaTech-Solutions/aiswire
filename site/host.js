@@ -53,7 +53,7 @@
           terms_version: form.dataset.termsVersion, website: v("website") }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || "That didn't go through. Try again in a minute.");
-      form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
-      say("Thanks. We'll write to " + email + " with your station's line for AIS-catcher.");
+      // Its own page, so the applicant knows what happens next (Luis, Dec 21, 2026). The address stays out of the URL.
+      location.assign("/host/applied");
     } catch (err) { send.disabled = false; say(err.message, true); }
   });
