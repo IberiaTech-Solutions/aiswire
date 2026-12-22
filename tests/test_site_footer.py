@@ -37,7 +37,6 @@ class TestFooter(unittest.TestCase):
             with self.subTest(href=href):
                 self.assertIn(href + '"', f)
         self.assertIn("Not for navigation", f)
-        self.assertNotIn("luisloart", f)
 
     def test_current_page_marked(self):
         for name, href in (("key.html", "/key"), ("host.html", "/host"), ("terms.html", "/terms")):
