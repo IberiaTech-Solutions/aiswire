@@ -32,7 +32,7 @@
       <h1>Get a key</h1>
       <p class="subscribed" id="subscribed" role="status">You're subscribed. Your key keeps working on its plan, and Link
         has emailed your receipt. <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage or cancel your plan</a>.</p>
-      <p class="lede">Every key is issued by hand. Pick a plan, tell us what you need, and we'll email you the key.</p>
+      <p class="lede">Every key is issued by hand. Tell us who you are and what it's for, and we'll email you your key.</p>
     </div>
 
     <section class="holder" aria-labelledby="h-holder">
@@ -62,32 +62,29 @@
         <input id="port" name="port" type="text" required maxlength="120" placeholder="For example, Port of Savannah" aria-describedby="port-hint">
       </div>
       <div>
-        <label for="project">Website or project <span class="hint-inline">(optional)</span></label>
-        <span class="hint" id="project-hint">Where the data will show up, if it has a home yet.</span>
-        <input id="project" name="project" type="text" autocomplete="url" maxlength="200" placeholder="example.com" aria-describedby="project-hint">
+        <label for="project">What you're building <span class="hint-inline">(optional)</span></label>
+        <span class="hint" id="project-hint">A sentence, and its website if it has one.</span>
+        <input id="project" name="project" type="text" autocomplete="off" maxlength="200" placeholder="For example, a harbor traffic page at example.com" aria-describedby="project-hint">
       </div>
       <fieldset>
         <legend>What it's for</legend>
         <div class="plan-options">
           <label class="plan-option">
-            <input type="radio" name="plan" value="personal" required>
-            <span class="po-name">Personal</span><span class="po-price">Free</span>
-            <span class="po-body">One connection, for your own projects, learning and research. Not for a business.</span>
+            <input type="radio" name="plan" value="personal" required aria-labelledby="po-personal" aria-describedby="po-personal-d">
+            <span class="po-name" id="po-personal">Personal</span><span class="po-price">Free</span>
+            <span class="po-body" id="po-personal-d">One connection, for your own projects, learning and research. Not for a business.</span>
           </label>
           <label class="plan-option">
-            <input type="radio" name="plan" value="commercial">
-            <span class="po-name">Commercial</span><span class="po-price">30 days free</span>
-            <span class="po-body">Then one of two plans, chosen when you subscribe:
-              <span class="po-tiers">
-                <span><b>Port</b><span>$19 a month</span><span>2 connections</span></span>
-                <span><b>Coast</b><span>$49 a month</span><span>10 connections</span></span>
-              </span>
+            <input type="radio" name="plan" value="commercial" aria-labelledby="po-commercial" aria-describedby="po-commercial-d">
+            <span class="po-name" id="po-commercial">Commercial</span><span class="po-price">30 days free</span>
+            <span class="po-body" id="po-commercial-d">No card needed, and nobody pays before February 1, 2027. Then a plan, chosen when you subscribe:
+              <span class="po-tiers"><span><b>Port</b>, $19 a month: 2 connections</span><span><b>Coast</b>, $49 a month: 10 connections</span></span>
             </span>
           </label>
           <label class="plan-option">
-            <input type="radio" name="plan" value="unsure">
-            <span class="po-name">Not sure yet</span>
-            <span class="po-body">Say what you're building in the box above, and we'll suggest a plan.</span>
+            <input type="radio" name="plan" value="unsure" aria-labelledby="po-unsure" aria-describedby="po-unsure-d">
+            <span class="po-name" id="po-unsure">Not sure yet</span>
+            <span class="po-body" id="po-unsure-d">Tell us what you're building, above, and we'll suggest a plan.</span>
           </label>
         </div>
         <p class="fine po-more">Every plan carries the same stream. More than 10 connections?
@@ -95,7 +92,7 @@
       </fieldset>
       <fieldset>
         <legend>Could you host a station?</legend>
-        <span class="hint">An AIS receiver near the water. Hosts sign up once, at <a href="https://www.fiveblasts.com/stations">fiveblasts.com/stations</a>, and get the stream and Five Blasts Pro free while their station is on watch. <a href="https://www.fiveblasts.com/">Five Blasts</a> is our free iPhone app: a live log of what just happened in your harbor, written from the ships' own signals. Pro adds alerts and history.</span>
+        <span class="hint">An AIS receiver near the water. Hosts get the stream and Five Blasts Pro free while their station is on watch.</span>
         <div class="choices">
           <label><input type="radio" name="can_host" value="yes" required> Yes</label>
           <label><input type="radio" name="can_host" value="no"> No</label>
@@ -109,6 +106,9 @@
           <a href="/privacy">Privacy</a>.</p>
       </div>
     </form>
+    <p class="fine host-more">About hosting: hosts sign up once, at <a href="https://www.fiveblasts.com/stations">fiveblasts.com/stations</a>.
+      <a href="https://www.fiveblasts.com/">Five Blasts</a> is our free iPhone app: a live log of what just happened in your harbor,
+      written from the ships' own signals. Pro adds alerts and history.</p>
     </section>
 
     <section class="paying" aria-labelledby="h-paying">
@@ -132,7 +132,7 @@
 </main>
 
 <footer>
-  <span>Personal keys free; plans from $19. Not for navigation.</span>
+  <span>Not for navigation.</span>
     <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by IberiaTech Solutions LLC, Charleston, SC</span>
 </footer>
 <script src="/key.js"></script>

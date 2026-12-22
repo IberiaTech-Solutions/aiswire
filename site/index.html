@@ -53,13 +53,14 @@
       <div class="diff" role="group" aria-label="The one change">
         <div class="del"><span aria-hidden="true">−</span> <span class="url"><span>wss://stream.aisstream.io</span><wbr><span>/v0/stream</span></span></div>
         <div class="add"><span aria-hidden="true">+</span> <span id="new-url" class="url"><span>wss://stream.aiswire.com</span><wbr><span>/v0/stream</span></span>
-          <button type="button" id="copy" aria-label="Copy the AISWire address">Copy</button></div>
+          <button type="button" id="copy"><span class="copy-label">Copy</span><span class="visually-hidden"> the AISWire address</span></button>
+          <span class="visually-hidden" id="copy-status" role="status"></span></div>
       </div>
       <div class="ctas">
         <a class="button" href="/key">Get a free key</a>
         <a class="quiet-link" href="#code">See the code</a>
       </div>
-      <p class="price-line">Personal use free. Port $19 a month, after 30 days free. AISStream closes December 31.</p>
+      <p class="price-line">Personal use free. Commercial from $19 a month, after 30 days free.</p>
       <p class="live-line" id="live-line" hidden></p>
     </div>
     <aside class="tape-wrap" aria-label="Messages as a client receives them">
@@ -68,7 +69,7 @@
     </aside>
     <p class="replay-note">
       <span class="replay-tag">Replay</span>
-      <span id="replay-clock">Sat, Oct 12, 2024</span> · real AIS from NOAA, played at 90×. Tap a ship to follow it.
+      <span id="replay-clock">Sat, Oct 12, 2024</span> · real AIS from NOAA, played at 90×. Click or tap a ship to follow it.
       Live messages also name the station that heard them.
     </p>
   </section>
@@ -236,8 +237,7 @@ func main() {
   <section id="pricing" class="sheet tint" aria-labelledby="h-price">
     <div class="sheet-inner">
       <h2 id="h-price">Plans</h2>
-      <p class="sub">Every plan carries the same stream. AISStream closes on December 31; a commercial key is free for 30
-        days from the day it's issued, and nobody pays anything before February 1, 2027.</p>
+      <p class="sub">Every plan carries the same stream.</p>
       <div class="price-grid">
         <div class="price">
           <h3>Personal</h3>
@@ -246,24 +246,17 @@ func main() {
           <p>Your own projects, learning and research. Not for a business.</p>
         </div>
         <div class="price">
-          <h3>Port</h3>
-          <p class="price-amount">$19 <span>a month</span></p>
-          <p class="price-detail">2 connections at a time</p>
-          <p>Commercial use. 30 days free first, and never charged before February 1, 2027.</p>
-        </div>
-        <div class="price">
-          <h3>Coast</h3>
-          <p class="price-amount">$49 <span>a month</span></p>
-          <p class="price-detail">10 connections at a time</p>
-          <p>Commercial use at more scale. The same free period first.</p>
-        </div>
-        <div class="price">
-          <h3>Business</h3>
-          <p class="price-amount"><span class="from">From</span> $499 <span>a month</span></p>
-          <p class="price-detail">Connections by agreement</p>
-          <p>Not open yet. <a href="mailto:support@aiswire.com?subject=AISWire%20Business">Write to us</a> and we'll keep your note at the top of the list.</p>
+          <h3>Commercial</h3>
+          <p class="price-amount">30 days free</p>
+          <p>No card needed, and nobody pays before February 1, 2027. Then one of two plans, chosen when you subscribe:</p>
+          <dl class="price-tiers">
+            <div><dt>Port</dt><dd>$19 a month</dd><dd>2 connections at a time</dd></div>
+            <div><dt>Coast</dt><dd>$49 a month</dd><dd>10 connections at a time</dd></div>
+          </dl>
         </div>
       </div>
+      <p class="price-more">More than 10 connections? <strong>Business</strong>, from $499 a month, connections by agreement.
+        Not open yet: <a href="mailto:support@aiswire.com?subject=AISWire%20Business">write to us</a> and we'll keep your note at the top of the list.</p>
       <p class="caption">Hosts' keys are free while their station is on watch. Prices in US dollars, before any tax added at checkout. We never hold a card: nothing is charged
         unless you subscribe, and you can cancel in one click. <a href="/key">Get a key</a> · <a href="/terms">Terms</a></p>
     </div>
@@ -310,7 +303,7 @@ func main() {
 </main>
 
 <footer>
-  <span>Personal keys free; plans from $19. Not for navigation.</span>
+  <span>Not for navigation.</span>
   <span><a href="/status">Status</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://billing.stripe.com/p/login/fZu00ieGJffAdQz6Ox2sM00">Manage plan</a> · <a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/LICENSE">AGPL-3.0</a> · <a href="mailto:support@aiswire.com">support@aiswire.com</a> · Run by IberiaTech Solutions LLC, Charleston, SC</span>
   <span class="credits">Chart: US Census Bureau TIGER/Line and Natural Earth. Replay: NOAA Office for Coastal Management, MarineCadastre.gov. All public domain.</span>
 </footer>

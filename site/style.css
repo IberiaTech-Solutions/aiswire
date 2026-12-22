@@ -41,6 +41,7 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px;
   --gutter: clamp(20px, 4vw, 56px);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --focus: var(--accent-ink);   /* the keyboard focus ring: 3:1 or more on paper (the /key audit, Dec 21, 2026) */
 }
 /* Dark: the system's setting, unless the visitor chose with the header switch (theme.js sets data-theme). Secondary
    text and links sit past WCAG AAA's 7:1 in both themes (grey text 9:1 on light, 10:1 on dark), with room for glare
@@ -49,14 +50,14 @@
     --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250); --band: oklch(0.265 0.028 250);
     --ink: oklch(0.94 0.012 85); --quiet: oklch(0.84 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
     --accent-ink: oklch(0.82 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
-    color-scheme: dark;
+    --focus: var(--accent); color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: oklch(0.205 0.022 250); --paper-2: oklch(0.235 0.024 250); --band: oklch(0.265 0.028 250);
     --ink: oklch(0.94 0.012 85); --quiet: oklch(0.84 0.02 240); --rule: oklch(0.94 0.012 85 / 0.13);
     --accent-ink: oklch(0.82 0.11 210); --online: oklch(0.80 0.14 160); --alarm: oklch(0.75 0.13 30);
-    color-scheme: dark;
+    --focus: var(--accent); color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
@@ -65,7 +66,11 @@ html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-t
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.65 var(--body); font-feature-settings: "tnum" 0; }
 a { color: var(--accent-ink); text-underline-offset: 4px; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
+/* On the night surfaces the bright accent rings focus; the hero's day chart (light theme) keeps the dark one. */
+:is(.top, footer, .closing, .code, .hero) { --focus: var(--accent); }
+:root[data-theme="light"] .hero { --focus: var(--accent-ink); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .hero { --focus: var(--accent-ink); } }
 code, pre { font-family: var(--mono); }
 p code, li code { overflow-wrap: anywhere; }   /* a long address in running text breaks rather than run off a phone */
 h1, h2, h3 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
@@ -124,14 +129,17 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .diff .add { color: var(--add); background: oklch(0.83 0.12 165 / 0.09); }
 .diff span[aria-hidden] { flex: none; width: 1ch; opacity: .8; }
 .diff button { margin-left: auto; flex: none; font: 600 12px/1 var(--body); color: var(--on-night); background: none;
-               border: 1px solid oklch(1 0 0 / 0.25); border-radius: 999px; padding: 6px 10px; cursor: pointer; min-height: 28px; }
+               border: 1px solid oklch(1 0 0 / 0.25); border-radius: 999px; padding: 6px 12px; cursor: pointer; min-height: 32px; }
+@media (pointer: coarse) { .diff button { min-height: 44px; min-width: 64px; padding: 6px 14px; } }   /* a thumb's size (the home page audit) */
 .diff button:hover { border-color: var(--on-night); }
 .ctas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s5); }
 .ctas .quiet-link { color: var(--on-night); }
 .price-line { margin: var(--s4) 0 0; font-size: 14px; color: var(--on-night-quiet); }
 
 .tape-wrap { position: relative; z-index: 2; grid-column: 3; grid-row: 1; align-self: start; }
-.tape-head { margin: 0 0 var(--s2); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-night-quiet); }
+.tape-head { margin: 0 0 var(--s2); font: 600 13px/1.2 var(--body); color: var(--on-night-quiet); }
+/* No message yet (the first, or a still frame under reduced motion): no heading over an empty space. */
+.tape-wrap:not(:has(.tape pre)) .tape-head { visibility: hidden; }
 .tape { display: grid; gap: var(--s2); min-height: 360px; align-content: start; }
 .tape pre { margin: 0; padding: 12px 14px; background: oklch(0.14 0.025 250 / 0.86); border: 1px solid oklch(1 0 0 / 0.08);
             font-size: 10.5px; font-stretch: 75%; line-height: 1.6; color: var(--on-night-quiet); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 4px; }   /* a long line wraps, never cut */
@@ -141,7 +149,7 @@ h1 { font-size: clamp(40px, 4.4vw, 64px); line-height: 0.98; letter-spacing: -0.
 .tape pre.in { animation: tape-in .5s var(--ease-out); }
 @keyframes tape-in { from { opacity: 0; transform: translateY(-8px); } }
 .replay-note { position: relative; z-index: 2; grid-column: 1 / -1; grid-row: 2; margin: 0; font-size: 13px; color: var(--on-night-quiet); max-width: 60em; }
-.replay-tag { display: inline-block; font: 600 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--on-night);
+.replay-tag { display: inline-block; font: 600 12px/1 var(--body); color: var(--on-night);
               border: 1px solid oklch(1 0 0 / 0.35); padding: 4px 6px; margin-right: 6px; border-radius: 2px; vertical-align: 1px; }
 #replay-clock { font-family: var(--mono); font-size: 12px; color: var(--on-night); }
 .harbor-off .tape-wrap { display: none; }
@@ -262,7 +270,7 @@ th, td { text-align: left; padding: 12px 12px 12px 0; border-bottom: 1px solid v
   .plans td:nth-child(3)::before, .prose table td:nth-child(3)::before { content: "Connections"; }
   .plans td:nth-child(4)::before, .prose table td:nth-child(4)::before { content: "For"; }
 }
-thead th { font: 500 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--quiet); }
+thead th { font: 600 13px/1.3 var(--body); color: var(--quiet); }
 .stations th .area { display: block; font-weight: 400; font-size: 14px; color: var(--quiet); }
 .stations td.num { font-family: var(--mono); font-size: 14px; }
 .quiet { color: var(--quiet); }
@@ -321,8 +329,11 @@ form { margin-top: var(--s6); display: grid; gap: var(--s6); }
 label, legend { display: block; font-weight: 600; margin: 0 0 var(--s2); padding: 0; }
 .hint { display: block; font-size: 15px; color: var(--quiet); margin: -4px 0 10px; font-weight: 400; }
 input[type=email], input[type=text], input[type=password] { width: 100%; min-height: 48px; padding: 10px 14px; font: 17px var(--body); color: var(--ink);
-  background: var(--paper-2); border: 1px solid color-mix(in oklch, var(--ink) 38%, transparent); border-radius: 4px; }
-input[type=email]:focus, input[type=text]:focus, input[type=password]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  background: var(--paper-2); border: 1px solid color-mix(in oklch, var(--ink) 58%, transparent); border-radius: 4px; }
+input[type=email]:focus, input[type=text]:focus, input[type=password]:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: transparent; }
+input[aria-invalid=true] { border-color: var(--alarm); border-width: 2px; }
+.field-error { margin: 8px 0 0; font-size: 15px; font-weight: 600; color: var(--alarm); }
+.field-error[hidden] { display: none; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; }
 .choices label { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; margin: 0; font-weight: 500;
@@ -341,8 +352,8 @@ form .button[disabled] { opacity: .6; cursor: default; }
                  font-size: 15px; color: var(--ink); }
 .stations-note[hidden] { display: none; }
 .stations.stale .state, .stations.stale .num { opacity: .7; }
-/* /key (Dec 21, 2026, Luis: "make it simple"): one column, one choice. The plans live in the form's "What it's for",
-   each a card: its name and price on one line, a sentence under it; Commercial lists its two paid plans. */
+/* /key (Dec 21, 2026, Luis: "make it simple"; the UI/UX audit): one column, one choice. The form sits on the page under
+   its heading, not in a box, so the plan cards are the only boxes in it: name and price on one line, a sentence under. */
 .keypage .lede { margin-bottom: var(--s6); }
 .keypage h2 { font-size: 26px; font-stretch: 108%; line-height: 1.15; margin: 0 0 var(--s3); }
 
@@ -354,28 +365,28 @@ form .button[disabled] { opacity: .6; cursor: default; }
 .holder-link span { color: var(--quiet); font-weight: 400; font-size: 15px; }
 .holder-link:hover { border-color: var(--ink); }
 
-.request { padding: var(--s6); background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 var(--s7); }
+.request { margin: 0 0 var(--s7); padding-top: var(--s6); border-top: 1px solid var(--rule); }
 .request h2 { margin-bottom: 0; }
 .request form { margin-top: var(--s5); gap: var(--s5); }
-.request input[type=email], .request input[type=text] { background: var(--paper); }
-@media (max-width: 560px) { .request { padding: var(--s5) var(--s4); margin-inline: calc(var(--s4) * -1); border-radius: 0; border-inline: 0; } }
+.host-more { margin-top: var(--s5); }
 
 .plan-options { display: grid; gap: var(--s2); }
 .plan-option { display: grid; grid-template-columns: 20px 1fr auto; column-gap: var(--s3); row-gap: 4px; align-items: baseline;
-               margin: 0; padding: var(--s4); background: var(--paper); border: 1px solid var(--rule); border-radius: 6px;
+               margin: 0; padding: var(--s4); border: 1px solid color-mix(in oklch, var(--ink) 30%, transparent); border-radius: 6px;
                font-weight: 400; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
-.plan-option:hover { border-color: color-mix(in oklch, var(--ink) 45%, transparent); }
+.plan-option:hover { border-color: color-mix(in oklch, var(--ink) 60%, transparent); }
 .plan-option:has(input:checked) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+.plan-option:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .plan-option input { accent-color: var(--accent-ink); width: 18px; height: 18px; margin: 0; align-self: center; }
+.plan-option input:focus-visible { outline: none; }
 .po-name { font-weight: 650; font-size: 17px; }
 .po-price { font: 700 17px/1.2 var(--display); font-stretch: 108%; text-align: right; }
 .po-body { grid-column: 2 / -1; font-size: 15px; line-height: 1.5; color: var(--quiet); }
-.po-tiers { display: grid; margin-top: var(--s2); border-top: 1px solid var(--rule); }
-.po-tiers > span { display: grid; grid-template-columns: 5em 1fr auto; gap: var(--s3); padding: 6px 0; border-bottom: 1px solid var(--rule); }
-.po-tiers b { color: var(--ink); font-weight: 600; }
-.po-tiers > span > span:first-of-type { color: var(--ink); }
-.po-tiers > span > span:last-child { font: 500 13px/1.9 var(--mono); }
+.po-body b { color: var(--ink); font-weight: 600; }
+.po-tiers { display: block; margin-top: 4px; }
+.po-tiers > span { display: block; }
 .po-more { margin-top: var(--s3); }
+fieldset[aria-invalid=true] .plan-option, fieldset[aria-invalid=true] .choices label { border-color: var(--alarm); }
 @media (prefers-reduced-motion: reduce) { .plan-option, .holder-link { transition: none; } }
 .key-status { margin: var(--s6) 0 var(--s7); }
 .key-status .fine { margin-top: var(--s3); }
@@ -393,21 +404,29 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 .prose ul { padding-left: 20px; margin: 0 0 var(--s4); }
 .prose li { margin: 0 0 var(--s2); }
 
-/* Plans on the home page (Luis's Dec 23 list, item 6) */
-.price-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); margin: 0 0 var(--s5); }
+/* Plans on the home page (Luis's Dec 23 list, item 6; the home page audit, Dec 21, 2026): as on /key, Personal or
+   Commercial, Commercial holding Port and Coast; Business, not open yet, a line under them. */
+.price-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); margin: 0 0 var(--s4); max-width: 56rem; }
+.price-tiers { margin: var(--s4) 0 0; }
+.price-tiers div { display: grid; grid-template-columns: 4.5em auto 1fr; gap: var(--s3); align-items: baseline; padding: 10px 0; border-top: 1px solid var(--rule); }
+.price-tiers dt { font-weight: 650; }
+.price-tiers dd { margin: 0; }
+.price-tiers dd + dd { justify-self: end; color: var(--quiet); font-size: 15px; }
+.price-more { margin: 0 0 var(--s5); max-width: 56rem; color: var(--quiet); font-size: 15px; }
+.price-more strong { color: var(--ink); }
 .price-amount .from { font-size: 15px; font-weight: 400; color: var(--quiet); }
 .price { background: var(--paper); border: 1px solid var(--rule); border-radius: 6px; padding: var(--s5); }
 .price h3 { margin: 0 0 var(--s3); }
 .price-amount { font: 700 34px/1 var(--display); font-stretch: 112%; margin: 0 0 var(--s2); }
 .price-amount span { font: 400 15px var(--body); color: var(--quiet); }
-.price-detail { font: 500 13px/1.4 var(--mono); color: var(--quiet); margin: 0 0 var(--s4); }
-.price p:last-child { margin: 0; color: var(--quiet); font-size: 15px; }
+.price-detail { font: 500 15px/1.4 var(--body); color: var(--quiet); margin: 0 0 var(--s4); }
+.price > p:last-child, .price > p:not([class]) { margin: 0; color: var(--quiet); font-size: 15px; }
 /* How data is handled, one strip (item 7) */
 .data-strip { padding-block: var(--s7); }
 .data-points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); }
 .data-points li { font-size: 15px; color: var(--quiet); border-top: 2px solid var(--accent-ink); padding-top: var(--s3); }
 .data-points strong { display: block; color: var(--ink); margin-bottom: var(--s1); }
-@media (max-width: 1100px) { .price-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .data-points { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .data-points { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 860px) {
   .price-grid { grid-template-columns: 1fr; }
   .data-points { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -430,6 +449,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
   .tape-wrap { padding: var(--s4) var(--gutter) 0; margin: 0; }
   .tape { min-height: 0; }
   .tape pre:nth-child(n+2) { display: none; }
+  .tape-wrap:not(:has(.tape pre)) { display: none; }   /* no space held for a message that hasn't come */
   .replay-note { padding: var(--s3) var(--gutter) var(--s6); }
   #code .sheet-inner, .anatomy, .cov, .station, .faq-grid { grid-template-columns: 1fr; gap: var(--s5); }
   .faq-grid > :first-child, .code-intro, .anatomy .message { position: static; }
@@ -449,6 +469,7 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
   .stations td[data-label]::before { content: attr(data-label); font-family: var(--body); color: var(--quiet); }
   .compare th[scope="row"] { width: auto; }
   .diff { font-size: 12px; }
+  .code .hl { white-space: pre-wrap; overflow-wrap: anywhere; }   /* the one line that changes is never cut off */
   /* The comparison stacks on a phone: each row's name, then AISStream and AISWire on their own labelled lines. */
   .compare.vs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .compare.vs tr { display: grid; grid-template-columns: 6.5em 1fr; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
@@ -487,7 +508,9 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 .st-figs div { padding: var(--s4) var(--s4) var(--s4) 0; border-bottom: 1px solid var(--rule); }
 .st-figs dt { font-size: 13px; color: var(--quiet); }
 .st-figs dd { margin: var(--s1) 0 0; font-family: var(--mono); font-size: 26px; line-height: 1.2; }
+.st-defs { margin: calc(-1 * var(--s5)) 0 var(--s7); max-width: 46em; }   /* under the figures it defines, clear of the next heading */
 .st-check { margin: 0 0 var(--s7); max-width: 720px; }
+.st-check[hidden] { display: none; }
 .st-check h2, .st-sec h2 { font-size: 24px; font-stretch: 105%; margin: 0 0 var(--s3); }
 .st-check ul { margin: 0; padding-left: 20px; }
 .st-check li { margin: 0 0 var(--s2); }
@@ -501,7 +524,8 @@ pre.curl { white-space: pre-wrap; overflow-wrap: anywhere; padding: var(--s3) va
 .ch-bar.now { opacity: 1; }
 .ch-axis { stroke: var(--rule); }
 .ch-rule { stroke: var(--quiet); stroke-dasharray: 3 3; }
-.ch-label { font: 500 10px var(--mono); fill: var(--quiet); }
+.ch-label { font: 500 12px var(--body); fill: var(--quiet); }
+.rose-label { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
 .st-empty { color: var(--quiet); font-size: 15px; border: 1px dashed var(--rule); border-radius: 8px; padding: var(--s5);
   margin: 0; }
 .st-range { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: var(--s6); align-items: start; }

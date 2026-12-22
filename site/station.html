@@ -38,11 +38,11 @@
       <div><dt>Hours on watch</dt><dd data-k="hours_on_watch">&nbsp;</dd></div>
       <div><dt>Days in a row at 90%+</dt><dd data-k="streak_days">&nbsp;</dd></div>
       <div><dt>Ships, last hour</dt><dd data-k="ships_last_hour">&nbsp;</dd></div>
-      <div><dt>Heard only here</dt><dd data-k="only_here_last_hour">&nbsp;</dd></div>
+      <div data-only-here hidden><dt>Heard only here</dt><dd data-k="only_here_last_hour">&nbsp;</dd></div>
     </dl>
     <p class="fine st-defs" id="st-defs"></p>
 
-    <section class="st-check" aria-labelledby="h-check">
+    <section class="st-check" id="st-check-sec" aria-labelledby="h-check">
       <h2 id="h-check">What to check</h2>
       <ul id="st-check"><li class="quiet">Reading from the server…</li></ul>
     </section>
@@ -69,7 +69,7 @@
     </section>
 
     <section class="st-sec st-rules" aria-labelledby="h-rules">
-      <h2 id="h-rules">Lines that can't be right</h2>
+      <h2 id="h-rules">Messages left out</h2>
       <p class="caption" id="st-rules-note">Every message this station sends is checked before it reaches the stream. A
         message from an MMSI no ITU format allows, or a position a ship couldn't have reached from her last one, is left
         out: not sent, not counted as a ship, not used for range (<a href="https://github.com/IberiaTech-Solutions/aiswire/blob/main/docs/SUPPRESSION.md">the
@@ -82,7 +82,7 @@
       <h2 id="h-days">Day by day</h2>
       <p class="caption">Ship counts began on December 20, 2026, 10:04 PM ET; days and hours before that show uptime and
         messages only. Uptime is the share of minutes in which the station sent at least one good message. The dashed
-        line is 90%: days at or above it count toward the streak.</p>
+        line is 90%: days at or above it count toward the streak. The last bar is today, still under way.</p>
       <div class="st-two">
         <figure><figcaption>Uptime by day</figcaption><div class="st-chart" id="ch-uptime"></div></figure>
         <figure><figcaption>Ships by day</figcaption><div class="st-chart" id="ch-days"></div></figure>

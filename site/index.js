@@ -80,10 +80,12 @@
     : days === 1 ? "AISStream closes today." : "AISStream has closed. AISWire is running.";
 
   const copy = document.getElementById("copy");
+  // The button's words change for the eye; the status line says it to a screen reader (the home page audit).
+  const copyLabel = copy.querySelector(".copy-label"), copyStatus = document.getElementById("copy-status");
   copy.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(document.getElementById("new-url").textContent); copy.textContent = "Copied"; }
-    catch (e) { copy.textContent = "Select it"; }
-    setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+    try { await navigator.clipboard.writeText(document.getElementById("new-url").textContent); copyLabel.textContent = "Copied"; copyStatus.textContent = "Address copied."; }
+    catch (e) { copyLabel.textContent = "Select it"; copyStatus.textContent = "Couldn't copy. Select the address and copy it."; }
+    setTimeout(() => { copyLabel.textContent = "Copy"; copyStatus.textContent = ""; }, 1600);
   });
 
   // Language tabs.

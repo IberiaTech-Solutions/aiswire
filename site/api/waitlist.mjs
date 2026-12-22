@@ -50,7 +50,7 @@ export async function POST(request) {
   if (name.length < 1 || name.length > 120) return reply(400, "Give your name, up to 120 characters.");
   if (email.length > 254 || !EMAIL.test(email)) return reply(400, "Check the email address.");
   if (port.length < 1 || port.length > 120) return reply(400, "Name the port or area, up to 120 characters.");
-  if (project.length > 200) return reply(400, "Shorten the website or project to 200 characters.");
+  if (project.length > 200) return reply(400, "Shorten what you're building to 200 characters.");
   if (!PLANS.has(plan)) return reply(400, "Choose what it's for.");
   if (typeof canHost !== "boolean") return reply(400, "Say whether you could host a station.");
 

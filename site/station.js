@@ -24,11 +24,14 @@
     return `${Math.round(s / 86400)} days ago`;
   }
 
-  // A bar chart in SVG: one value per bar, null drawn as no bar (no data), a label under some bars.
+  // A bar chart in SVG: one value per bar, null drawn as no bar (no data), a label under some bars. Drawn at the box's
+  // own width, so a label is the same size on any screen; a few bars stay bars, not blocks (opts.maxBar). Every bar is
+  // named (names), and the numbers follow as a table for screen readers (the station page audit, Dec 21, 2026).
   function bars(el, values, labels, opts = {}) {
-    const W = opts.w || 520, H = opts.h || 150, padB = 22, padT = 16;
+    const W = Math.round(el.clientWidth) || opts.w || 520, H = opts.h || 150, padB = 24, padT = 18;
+    const names = opts.names || labels;
     const max = Math.max(opts.max || 0, ...values.filter((v) => v !== null), 1);
-    const n = values.length, gap = n > 26 ? 2 : 3, bw = (W - gap * (n - 1)) / n;
+    const n = values.length, gap = n > 26 ? 2 : 3, bw = Math.min((W - gap * (n - 1)) / n, opts.maxBar || Infinity);
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("role", "img");
@@ -51,14 +54,18 @@
         const r = add("rect", { x, y: H - padB - h, width: bw, height: h, rx: 1.5,
                                 class: opts.lastIsNow && i === n - 1 ? "ch-bar now" : "ch-bar" });
         const t = document.createElementNS(NS, "title");
-        t.textContent = `${labels[i] || ""}: ${opts.unit ? v + opts.unit : fmt(v)}`;
+        t.textContent = `${names[i] || ""}: ${opts.unit ? v + opts.unit : fmt(v)}`;
         r.appendChild(t);
       }
       if (labels[i] && (opts.every ? i % opts.every === 0 : true))
         add("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle", class: "ch-label" }, labels[i]);
     });
-    add("text", { x: 0, y: 11, class: "ch-label" }, opts.unit ? `${max}${opts.unit}` : fmt(max));
-    el.replaceChildren(svg);
+    add("text", { x: 0, y: 12, class: "ch-label" }, opts.unit ? `${max}${opts.unit}` : fmt(max));
+    const table = document.createElement("table");
+    table.className = "visually-hidden";
+    table.innerHTML = `<caption>${esc(opts.label || "")}</caption><tbody>` + values.map((v, i) =>
+      `<tr><th scope="row">${esc(names[i] || "")}</th><td>${v === null ? "no data" : opts.unit ? esc(v + opts.unit) : fmt(v)}</td></tr>`).join("") + "</tbody>";
+    el.replaceChildren(svg, table);
   }
 
   function empty(el, text) { el.innerHTML = `<p class="st-empty">${esc(text)}</p>`; }
@@ -98,11 +105,13 @@
         add("path", { d, class: "rose-water", "fill-rule": "evenodd" });
       }
     } catch (e) { /* no coastline: the rose alone */ }
-    for (let km = step; km <= reach; km += step) {
-      add("circle", { cx: C, cy: C, r: km * k, class: "rose-ring" });
-      const a = Math.PI / 4;   // ring labels along the northeast diagonal, clear of the N
-      add("text", { x: C + km * k * Math.cos(a) + 3, y: C - km * k * Math.sin(a) - 3, class: "ch-label" }, `${km} km`);
-    }
+    const rings = [];
+    for (let km = step; km <= reach; km += step) { add("circle", { cx: C, cy: C, r: km * k, class: "rose-ring" }); rings.push(km); }
+    // Ring labels along the northeast diagonal, clear of the N: every other ring counted from the outermost, each on a
+    // halo of the page's colour so a wedge under it never hides it (the station page audit).
+    const a = Math.PI / 4;
+    rings.forEach((km, i) => { if ((rings.length - 1 - i) % 2 === 0)
+      add("text", { x: C + km * k * Math.cos(a) + 3, y: C - km * k * Math.sin(a) - 3, class: "ch-label rose-label" }, `${km} km`); });
     let d = "";
     r.sectors_km.forEach((km, i) => {
       if (!km) return;
@@ -127,11 +136,11 @@
       out.push("A station counts as online once it has sent a good message in the last 10 minutes.");
     } else if (today && today.uptime !== null && today.uptime < 90) {
       out.push(`Online now, but today's uptime is ${today.uptime}%. Gaps usually mean the Pi lost power or its network for a while.`);
-    } else {
-      out.push(`Nothing to check: heard ${ago(d.last_heard)}.`);
     }
     if (d.state === "online" && d.ships_last_hour === 0)
       out.push("No ships in the last hour. That can be a quiet harbor; if it lasts, check the antenna and its cable.");
+    // All well: the status line above already says online and when last heard, so no section saying nothing.
+    $("st-check-sec").hidden = !out.length;
     $("st-check").innerHTML = out.map((t) => `<li>${esc(t)}</li>`).join("");
   }
 
@@ -149,6 +158,7 @@
       if (!r.ok) throw new Error(r.status);
       d = await r.json();
     } catch (e) {
+      $("st-check-sec").hidden = false;
       $("st-check").innerHTML = '<li>The server could not be read just now. <a href="/status">Server status</a></li>';
       return;
     }
@@ -172,6 +182,10 @@
                    streak_days: fmt(d.streak_days), ships_last_hour: fmt(d.ships_last_hour),
                    only_here_last_hour: fmt(d.only_here_last_hour) };
     for (const dd of $("st-figs").querySelectorAll("dd")) dd.textContent = figs[dd.dataset.k];
+    // "Heard only here" means something once a second station is on the stream; with one it repeats the ships.
+    fetch("/stations.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((list) => {
+      $("st-figs").querySelector("[data-only-here]").hidden = !(list && list.stations && list.stations.length > 1);
+    }).catch(() => {});
     // One definition for every live ship count on the site, said where the number is (Luis's Dec 23 list).
     const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
     $("st-defs").textContent = `Ships, last hour: different vessels this station heard in the last 60 minutes, as of ${clock(d.as_of)}`
@@ -181,25 +195,29 @@
 
     $("st-24-note").textContent = `Messages and ships per hour, in the station's time (${zoneName}). The last bar is the hour under way.`;
     if (d.last_24h.length) {
-      const lab = d.last_24h.map((h, i) => (i % 6 === 0 ? hourFmt.format(new Date(h.hour)) : ""));
-      bars($("ch-msgs"), d.last_24h.map((h) => h.messages), lab, { label: "Messages this station heard per hour, last 24 hours (every type, before the stream's rules)", lastIsNow: true });
+      const names = d.last_24h.map((h) => hourFmt.format(new Date(h.hour)));
+      const lab = names.map((x, i) => (i % 6 === 0 ? x : ""));
+      bars($("ch-msgs"), d.last_24h.map((h) => h.messages), lab, { names, label: "Messages this station heard per hour, last 24 hours (every type, before the stream's rules)", lastIsNow: true });
       if (d.last_24h.some((h) => h.ships !== null))
-        bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { label: "Different ships heard in each clock hour, last 24 hours", lastIsNow: true });
+        bars($("ch-ships"), d.last_24h.map((h) => h.ships), lab, { names, label: "Different ships heard in each clock hour, last 24 hours", lastIsNow: true });
       else empty($("ch-ships"), "Ship counts start with the next minute's write; hours before counting began stay blank.");
     } else { empty($("ch-msgs"), "Nothing heard yet."); empty($("ch-ships"), "Nothing heard yet."); }
 
     if (d.days.length) {
       const every = Math.ceil(d.days.length / 6);
-      const lab = d.days.map((x, i) => (i % every === 0 ? dayFmt.format(new Date(x.day + "T00:00:00Z")) : ""));
-      bars($("ch-uptime"), d.days.map((x) => x.uptime), lab, { label: "Uptime by day", max: 100, unit: "%", rule: 90, ruleLabel: "90%", lastIsNow: true });
+      const names = d.days.map((x) => dayFmt.format(new Date(x.day + "T00:00:00Z")));
+      const lab = names.map((x, i) => (i % every === 0 ? x : ""));
+      bars($("ch-uptime"), d.days.map((x) => x.uptime), lab, { names, maxBar: 44, label: "Uptime by day", max: 100, unit: "%", rule: 90, ruleLabel: "90%", lastIsNow: true });
       if (d.days.some((x) => x.ships !== null))
-        bars($("ch-days"), d.days.map((x) => x.ships), lab, { label: "Ships by day", lastIsNow: true });
+        bars($("ch-days"), d.days.map((x) => x.ships), lab, { names, maxBar: 44, label: "Ships by day", lastIsNow: true });
       else empty($("ch-days"), "No day counted yet.");
     } else { empty($("ch-uptime"), "No full day yet."); empty($("ch-days"), "No full day yet."); }
 
     if (d.busiest_hours.some((v) => v > 0)) {
-      const lab = d.busiest_hours.map((_, h) => (h % 3 === 0 ? (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`) : ""));
-      bars($("ch-busy"), d.busiest_hours, lab, { label: "Messages by hour of the day", w: 1040, h: 160 });
+      const names = d.busiest_hours.map((_, h) => (h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`));
+      const every = $("ch-busy").clientWidth < 600 ? 6 : 3;
+      const lab = names.map((x, h) => (h % every === 0 ? x : ""));
+      bars($("ch-busy"), d.busiest_hours, lab, { names, label: "Messages by hour of the day", w: 1040, h: 160 });
     } else empty($("ch-busy"), "Not enough yet.");
 
     const c = d.checks;
