@@ -53,7 +53,7 @@
         body: JSON.stringify({ name, email, port, project, plan: f.get("plan"), can_host: f.get("can_host") === "yes", website: f.get("website") || "" }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.message || "That didn't go through. Try again in a minute.");
-      form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
-      say("Thanks. We'll write to " + email + " when your key is ready.");
+      // Its own page, as /host has (Luis, Dec 22, 2026). The address stays out of the URL.
+      location.assign("/key/requested");
     } catch (err) { send.disabled = false; say(err.message, true); }
   });
