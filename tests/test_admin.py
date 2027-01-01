@@ -388,7 +388,22 @@ class AdminOn(unittest.IsolatedAsyncioTestCase):
         self.assertIn("&lt;b&gt;Savannah&lt;/b&gt;", page, "escaped")
         self.assertIn("&lt;i&gt;Ana&lt;/i&gt;", page, "the name, escaped")
         self.assertIn("&lt;b&gt;shipco&lt;/b&gt;.example", page, "the website or project, escaped")
-        self.assertEqual(page.count("action=\"/admin/waitlist/"), 1, "no name, no approval")
+        self.assertEqual(page.count('class="approve"'), 1, "no name, no approval")
+
+        rid = next(r.id for r in self.db.waitlist_ if r.email == "first@example.org")
+        csrf, path = b.csrf(page), f"/admin/waitlist/{rid}/note"
+        row = lambda: next(r for r in self.db.waitlist_ if r.id == rid)
+        self.assertEqual((await b.post(path, {"note": "x"}))[0], 403, "no CSRF token")
+        self.assertEqual((await b.post(path, {"csrf": csrf, "note": "x" * 1001}))[0], 400)
+        self.assertIsNone(row().note)
+        self.assertEqual((await b.post(path, {"csrf": csrf, "note": " Wrote <b>first</b>\r\nPorto "}))[0], 303)
+        self.assertEqual(row().note, "Wrote <b>first</b>\nPorto")
+        _, page, _ = await b.get("/admin/waitlist")
+        self.assertIn("Wrote &lt;b&gt;first&lt;/b&gt;", page, "the note, escaped")
+        self.assertIn("Saved 20", page)
+        self.assertEqual(page.count('class="approve"'), 1, "a note doesn't change what waits")
+        self.assertEqual((await b.post(path, {"csrf": csrf, "note": " "}))[0], 303)
+        self.assertEqual((row().note, row().noted_at), (None, None), "empty removes it")
 
     async def test_hosts_approve_from_the_application(self):
         """aiswire.com/host's applications on /admin → Hosts: Approve adds the station and records the acceptance from

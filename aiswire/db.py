@@ -172,6 +172,8 @@ class WaitlistRow:
     id: str = ""
     country: str | None = None           # two letters; requests from before Dec 22, 2026 have none
     invite: "KeyInvite | None" = None    # the latest link sent for it, once it is approved
+    note: str | None = None              # the operator's own note, from /admin
+    noted_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -334,6 +336,7 @@ class Database(Protocol):
     async def reminded_since(self, since: datetime) -> int: ...
     async def key_reminded(self, key_id: str, at: datetime) -> None: ...
     async def waitlist(self) -> list[WaitlistRow]: ...           # newest first, each with its latest key link
+    async def waitlist_note(self, waitlist_id: str, note: str | None, at: datetime) -> None: ...   # None clears it
     # The link that shows an approved request's key (aiswire/key_invites.py): sent from /admin, used once.
     async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str,
                              screened_at: datetime, screen_note: str, expires_at: datetime) -> int: ...
@@ -761,17 +764,22 @@ class PgDatabase:
 
     async def waitlist(self) -> list[WaitlistRow]:
         rows = await self._p().fetch(
-            "select w.id, w.email, w.name, w.port, w.plan, w.can_host, w.created_at, w.project, w.country, "
+            "select w.id, w.email, w.name, w.port, w.plan, w.can_host, w.created_at, w.project, w.country, w.note, w.noted_at, "
             "i.id as i_id, i.use_kind as i_use, i.country as i_country, i.screened_at as i_screened, "
             "i.screen_note as i_note, i.created_at as i_created, i.expires_at as i_expires, i.used_at as i_used "
             "from public.waitlist w left join lateral (select * from public.key_invites x where x.waitlist_id = w.id "
             "order by x.id desc limit 1) i on true order by w.created_at desc")
         return [WaitlistRow(id=str(r["id"]), email=r["email"], name=r["name"], port=r["port"], plan=r["plan"],
                             can_host=r["can_host"], created_at=r["created_at"], project=r["project"],
-                            country=r["country"], invite=None if r["i_id"] is None else KeyInvite(
+                            country=r["country"], note=r["note"], noted_at=r["noted_at"],
+                            invite=None if r["i_id"] is None else KeyInvite(
                                 id=r["i_id"], use_kind=r["i_use"], country=r["i_country"],
                                 screened_at=r["i_screened"], screen_note=r["i_note"], created_at=r["i_created"],
                                 expires_at=r["i_expires"], used_at=r["i_used"])) for r in rows]
+
+    async def waitlist_note(self, waitlist_id: str, note: str | None, at: datetime) -> None:
+        await self._p().execute("update public.waitlist set note = $2, noted_at = $3 where id = $1",
+                                waitlist_id, note, None if note is None else utc(at))
 
     async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str,
                              screened_at: datetime, screen_note: str, expires_at: datetime) -> int:

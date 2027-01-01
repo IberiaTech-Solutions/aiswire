@@ -247,6 +247,8 @@ form.approve .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}fo
 .note+.table{margin-top:18px}td select{font:inherit;padding:5px 8px;border:1px solid oklch(.22 .025 250/.25);border-radius:8px;background:#fff;color:var(--ink)}
 td input[type=text]{width:7.5em;padding:5px 8px}td input[name=country]{width:3.5em}
 td label{flex-direction:row;align-items:center;gap:6px;font-weight:500;color:var(--ink)}
+td textarea{font:inherit;flex:1 1 32em;max-width:80ch;min-height:2.6em;padding:6px 8px;border:1px solid oklch(.22 .025 250/.25);
+border-radius:8px;background:#fff;color:var(--ink);resize:vertical}td textarea:focus-visible{outline:2px solid var(--sig);outline-offset:2px}
 tr.off td{color:var(--quiet)}
 .state{display:inline-flex;align-items:center;gap:7px;font-weight:600}
 .state::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--quiet);opacity:.55}
@@ -298,6 +300,9 @@ SECURITY_HEADERS = {
 
 def redirect(location: str) -> web.Response:
     return web.Response(status=303, headers={**SECURITY_HEADERS, "Location": location})
+
+
+NOTE_MAX = 1000   # as public.waitlist.note's check
 
 
 def esc(v) -> str:
@@ -392,6 +397,7 @@ class Admin:
             web.post("/admin/stations/{id}/point", self.station_point),
             web.get("/admin/waitlist", self.waitlist_page), web.post("/admin/waitlist/{id}", self.request_approve),
             web.post("/admin/waitlist/{id}/link", self.request_link),
+            web.post("/admin/waitlist/{id}/note", self.request_note),
             web.get("/admin/hosts", self.hosts_page), web.post("/admin/hosts/{id}", self.host_approve),
             web.post("/admin/hosts/{id}/link", self.host_link),
         ]
@@ -1162,6 +1168,11 @@ class Admin:
                           f'<label>Country <input type="text" name="country" maxlength="2" size="3" '
                           f'pattern="[A-Za-z]{{2}}" value="{esc(r.country or "")}" required></label>'
                           f'<button>Approve and send the key link</button></div></form>')
+            saved = f'<span class="note">Saved {when(r.noted_at)}</span>' if r.note else ""
+            action += (f'<form method="post" action="/admin/waitlist/{esc(r.id)}/note"><input type="hidden" name="csrf" '
+                       f'value="{csrf}"><textarea name="note" rows="2" maxlength="{NOTE_MAX}" aria-label="Your note on '
+                       f'this request" placeholder="Your note: what you wrote, what you promised">{esc(r.note or "")}'
+                       f'</textarea><button>Save note</button>{saved}</form>')
             out.append(f'<tr><td><strong>{esc(r.name or "(no name)")}</strong><br>{esc(r.email)}</td><td>{esc(r.port)}</td>'
                        f'<td>{esc(r.country or "not asked")}</td><td>{esc(r.plan)}</td><td>{esc(r.project or "")}</td>'
                        f'<td>{"yes" if r.can_host else "no"}</td><td>{when(r.created_at)}</td></tr>'
@@ -1173,7 +1184,8 @@ class Admin:
                 + '<p class="note">From aiswire.com/key, newest first. Approve emails the person a link that shows their '
                   f'key once, for {hosts.LINK_DAYS} days. The key is made when they open it; nothing secret is emailed or '
                   f'stored.{mail} A website or project that looks like a business on a request marked personal: ask '
-                  'before approving. A port with no station: they will see no ships, so write first.</p>'
+                  'before approving. A port with no station: they will see no ships, so write first. '
+                  'Notes are only seen here; an empty one is removed.</p>'
                 + table('<th>Who</th><th>Port or area</th><th>Country</th><th>Asked for</th><th>Website or project</th>'
                         '<th>Could host</th><th>Asked</th>', "".join(out),
                         "Nobody yet. Key requests come from aiswire.com/key."))
@@ -1231,6 +1243,16 @@ class Admin:
         return self._page("Request approved", f'<p>Approved for <strong>{esc(r.name)}</strong>: {esc(use)}, '
                           f'{esc(country)}. {esc(sc.note())}</p>{sent}<p><a href="/admin/waitlist">Back to the waitlist'
                           '</a></p>', nonce)
+
+    async def request_note(self, request: web.Request) -> web.Response:
+        """Save the operator's note on a request (empty: remove it). Nobody is emailed."""
+        nonce, form = await self._guard(request, post=True)
+        r = await self._request(request)
+        note = str(form.get("note", "")).replace("\r\n", "\n").replace("\x00", "").strip()
+        if len(note) > NOTE_MAX:
+            return await self._waitlist(nonce, f"Note: at most {NOTE_MAX} characters.", 400)
+        await self.db.waitlist_note(r.id, note or None, datetime.fromtimestamp(self.clock(), timezone.utc))
+        raise web.HTTPSeeOther("/admin/waitlist", headers=SECURITY_HEADERS)
 
     async def request_link(self, request: web.Request) -> web.Response:
         """A new link for an approved request whose link is unused (lost, or run out): the old one stops."""

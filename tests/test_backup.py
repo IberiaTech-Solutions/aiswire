@@ -226,9 +226,9 @@ echo "pg_dump $* PGPASSWORD=${{PGPASSWORD:+set}}" >> "{log}"
 
         kept = {p.name[8:24] for p in self.dest.glob("aiswire-*.sql.gz.gpg")}
         self.assertEqual(kept - {new[0][8:24]},
-                         {"20261219T044500Z", "20261218T044500Z", "20261201T044500Z", "20261001T044500Z"},
+                         {"20261219T044500Z", "20261218T044500Z", "20261201T044500Z"},
                          "the newest three (today's among them), plus the first of each of the two newest months "
-                         "(December, October); September and October's second go")
+                         "(today's, whose only dump is today's, and December); October and September go")
         self.assertTrue((self.dest / "aiswire-20261219T044500Z-other.sql.gz.gpg").exists(), "not its own file")
         self.assertTrue((self.dest / "unrelated.txt").exists())
         self.assertFalse((self.dest / "aiswire-20260901T044500Z.manifest").exists(), "a dump goes with its manifest")

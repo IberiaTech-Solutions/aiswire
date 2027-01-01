@@ -242,6 +242,13 @@ class Contract:
         self.assertFalse(await self.waitlist_insert("first@example.org", "Elsewhere", "unsure", False),
                          "an address already there is refused (the form reads it as success)")
         rows = await self.db.waitlist()
+        self.assertEqual((rows[0].note, rows[0].noted_at), (None, None))
+        at = datetime(2027, 1, 1, 12, 0, tzinfo=timezone.utc)
+        await self.db.waitlist_note(rows[0].id, "Wrote first", at)
+        noted = (await self.db.waitlist())[0]
+        self.assertEqual((noted.id, noted.note, noted.noted_at), (rows[0].id, "Wrote first", at))
+        await self.db.waitlist_note(rows[0].id, None, at)
+        self.assertEqual((await self.db.waitlist())[0], rows[0], "cleared")
         self.assertEqual([r.email for r in rows], ["second@example.org", "first@example.org"], "newest first")
         self.assertEqual((rows[1].name, rows[1].port, rows[1].plan, rows[1].can_host),
                          ("Ana", "Charleston", "personal", True))

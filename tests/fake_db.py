@@ -400,6 +400,13 @@ class MemoryDatabase:
                 if i else None))
         return out
 
+    async def waitlist_note(self, waitlist_id: str, note: str | None, at) -> None:
+        self._call("waitlist_note", waitlist_id)
+        if note is not None and not 1 <= len(note) <= 1000:
+            raise ValueError("check: note")
+        self.waitlist_ = [dataclasses.replace(r, note=note, noted_at=None if note is None else utc(at))
+                          if r.id == waitlist_id else r for r in self.waitlist_]
+
     async def key_invite_add(self, waitlist_id: str, token_hash: str, *, use_kind: str, country: str, screened_at,
                              screen_note: str, expires_at) -> int:
         self._call("key_invite_add", waitlist_id, token_hash)

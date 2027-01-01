@@ -20,6 +20,9 @@ asked when the name is one word or not in Latin letters, or when the lists are m
 is made again when Approve is pressed, and its result is recorded with the approval (`screen_note`). It is a help to the
 operator, not legal advice, and it can miss a name.
 
+**Your note.** Each request has a note of up to 1,000 characters, for what you wrote to the person and what you
+promised. Only `/admin` shows it, nobody is emailed, and saving it empty removes it (`waitlist.note`, `noted_at`).
+
 **Asked before?** A waiting request lists earlier requests and keys with the same name, or the same inbox (a `+tag`, and
 Gmail's dots, ignored). Only the operator sees it, and it blocks nothing: two people can share a name.
 
@@ -165,5 +168,5 @@ it; any limit left blank takes the demo's:
 ## What the server's database login can do
 
 `aiswire_server` reads the twelve tables; inserts stations, keys, links, minutes and usage; updates a key's `revoked_at`,
-`reminded_at` and `last_seen_at`, a station's switches, its point and last post, and adds to the counts. It deletes nothing and can touch no other
+`reminded_at` and `last_seen_at`, a request's note, a station's switches, its point and last post, and adds to the counts. It deletes nothing and can touch no other
 table. The public (publishable) key can only insert into the waitlist. `tests/test_migration.py` checks all of it.

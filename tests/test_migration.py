@@ -123,7 +123,9 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
                          {"revoked_at", "last_seen_at", "reminded_at"}, "a key's hash and limits never change")
         self.assertFalse({t for t, _, _ in server} - {"stations", "station_minutes", "stream_keys", "key_usage",
                                                      "station_hours", "station_days", "station_acceptances",
-                                                     "stripe_subscriptions", "host_invites", "key_invites"})
+                                                     "stripe_subscriptions", "host_invites", "key_invites", "waitlist"})
+        self.assertEqual({(c, pv) for tb, c, pv in server if tb == "waitlist"},
+                         {("note", "UPDATE"), ("noted_at", "UPDATE")}, "the server writes only its note on a request")
         self.assertNotIn(("stripe_subscriptions", "id", "UPDATE"), server, "a subscription's id never changes")
         for c in ("use_kind", "free_until", "country", "screened_at"):
             self.assertIn(("stream_keys", c, "INSERT"), server)
@@ -198,7 +200,7 @@ class LiveGrants(unittest.IsolatedAsyncioTestCase):
         import asyncpg
         await self.con.execute("insert into public.stream_keys (key_hash, label) values (repeat('b', 64), 'k')")
         for sql in ("delete from public.stream_keys", "delete from public.waitlist",
-                    "update public.host_applications set town = 'x'", "delete from public.host_applications",
+                    "update public.waitlist set email = 'x'", "update public.host_applications set town = 'x'", "delete from public.host_applications",
                     "update public.stream_keys set key_hash = repeat('c', 64)", "truncate public.key_usage",
                     "select count(*) from pg_catalog.pg_authid"):
             with self.subTest(sql=sql):
